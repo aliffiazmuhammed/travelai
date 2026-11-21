@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -49,6 +49,8 @@ export default function TravelerProfileScreen() {
     enabled: Boolean(handle),
     retry: 1,
   });
+
+  const [following, setFollowing] = useState(false);
 
   const traveler = travelerQuery.data;
   const trips = useMemo(() => traveler?.trips ?? [], [traveler?.trips]);
@@ -209,8 +211,43 @@ export default function TravelerProfileScreen() {
                 </>
               ) : null}
             </View>
+
+            {/* Follow & Message Action Row */}
+            <View style={styles.actionRow}>
+              <Button
+                label={following ? 'Following' : 'Follow'}
+                variant={following ? 'secondary' : 'primary'}
+                size="md"
+                onPress={() => setFollowing((f) => !f)}
+                style={styles.actionBtn}
+              />
+              <Button
+                label="Message"
+                variant="secondary"
+                size="md"
+                onPress={() => router.push('/enquiries')}
+                style={styles.actionBtn}
+              />
+            </View>
           </View>
         </Card>
+
+        {/* Badges Section */}
+        <View style={styles.badgesSection}>
+          <AppText variant="caption" tone="muted" style={styles.badgeHeader}>
+            COMMUNITY BADGES
+          </AppText>
+          <View style={styles.badgesRow}>
+            <View style={[styles.badgeChip, { backgroundColor: palette.muted }]}>
+              <Ionicons name="sparkles" size={13} color={palette.primary} />
+              <AppText variant="caption" tone="primary">Founding traveller</AppText>
+            </View>
+            <View style={[styles.badgeChip, { backgroundColor: palette.muted }]}>
+              <Ionicons name="footsteps" size={13} color={palette.primary} />
+              <AppText variant="caption" tone="primary">Trail explorer</AppText>
+            </View>
+          </View>
+        </View>
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
@@ -287,6 +324,36 @@ const styles = StyleSheet.create({
   },
   stat: { gap: 1, alignItems: 'center' },
   statDivider: { width: 1, height: 30 },
+  actionRow: {
+    flexDirection: 'row',
+    gap: space.md,
+    marginTop: space.md,
+    width: '100%',
+  },
+  actionBtn: {
+    flex: 1,
+  },
+  badgesSection: {
+    gap: space.xs,
+    paddingVertical: space.xs,
+  },
+  badgeHeader: {
+    letterSpacing: 0.8,
+    fontWeight: '600',
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+    flexWrap: 'wrap',
+  },
+  badgeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
   section: { gap: space.lg },
   sectionHead: { gap: space.xs },
   empty: { alignItems: 'flex-start', gap: space.sm },

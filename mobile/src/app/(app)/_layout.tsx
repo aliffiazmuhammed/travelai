@@ -9,6 +9,9 @@ export default function AppGroupLayout() {
 
   if (status === 'loading') return <BootScreen />;
   if (status === 'signedOut') {
+    if (!pathname || pathname === '/') {
+      return <Redirect href="/welcome" />;
+    }
     return (
       <Redirect href={{ pathname: '/sign-in', params: { next: pathname } }} />
     );

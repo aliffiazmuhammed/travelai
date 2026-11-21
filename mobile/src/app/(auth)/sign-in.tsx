@@ -1,11 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Pressable, StyleSheet, TextInput } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { useSession } from '@/auth/SessionProvider';
 import { AuthFooter, AuthNotice, AuthShell } from '@/components/auth/AuthShell';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { AppText, Button, InlineError, TextField } from '@/ui';
 
 const EMAIL = /^\S+@\S+\.\S+$/;
@@ -149,6 +150,33 @@ export default function SignInScreen() {
         onPress={submit}
         style={styles.submit}
       />
+      <View style={styles.orDivider}>
+        <View style={styles.dividerLine} />
+        <View style={styles.orBadge}>
+          <AppText variant="caption" tone="muted">or</AppText>
+        </View>
+        <View style={styles.dividerLine} />
+      </View>
+      <View style={styles.socialRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Google"
+          onPress={() => setError('Google sign-in is available on web. Use your email and password on mobile.')}
+          style={({ pressed }) => [styles.socialBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="logo-google" size={18} color="#ea4335" />
+          <AppText variant="label">Google</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Apple"
+          onPress={() => setError('Apple sign-in is available on web. Use your email and password on mobile.')}
+          style={({ pressed }) => [styles.socialBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="logo-apple" size={18} color="#000000" />
+          <AppText variant="label">Apple</AppText>
+        </Pressable>
+      </View>
     </AuthShell>
   );
 }
@@ -156,4 +184,40 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   forgot: { alignSelf: 'flex-end', marginTop: -4 },
   submit: { marginTop: space.sm },
+  orDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: space.md,
+    gap: space.sm,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+  },
+  orBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#eb6646',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  socialRow: {
+    flexDirection: 'row',
+    gap: space.md,
+    marginBottom: space.sm,
+  },
+  socialBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.15)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    backgroundColor: '#ffffff',
+  },
 });

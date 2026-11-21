@@ -363,6 +363,13 @@ export default function MyTripScreen() {
           />
 
           <View style={styles.tiles}>
+            <StatTile
+              icon="map-outline"
+              value={`${days.length} ${days.length === 1 ? 'day' : 'days'}`}
+              label="trail & stops map"
+              onPress={() => router.navigate(`/my-trip/${tripId}/map`)}
+              accessibilityLabel="View map and day trail"
+            />
             {typeof budget === 'number' && budget > 0 ? (
               <StatTile
                 icon="wallet-outline"

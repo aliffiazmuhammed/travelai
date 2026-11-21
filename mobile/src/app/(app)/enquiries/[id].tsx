@@ -453,6 +453,16 @@ export default function EnquiryThreadScreen() {
                       onAsk={() => askAbout(proposal)}
                     />
                   ))}
+                  {proposals.length >= 2 ? (
+                    <Button
+                      label="Compare proposals"
+                      variant="accent"
+                      size="sm"
+                      icon={<Ionicons name="git-compare-outline" size={16} color="#ffffff" />}
+                      onPress={() => router.push({ pathname: '/proposals/compare', params: { enquiryId: id } })}
+                      style={{ marginTop: space.xs }}
+                    />
+                  ) : null}
                 </View>
               ) : null}
 

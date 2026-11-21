@@ -1471,6 +1471,20 @@ function DiscussionContent() {
             ) : null}
             <InlineError message={composeError} />
             <View style={styles.composerRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Voice dictation"
+                onPress={() => {
+                  setComposeError('Voice input uses your keyboard microphone for on-device dictation.');
+                }}
+                style={({ pressed }) => [
+                  styles.micBtn,
+                  { backgroundColor: palette.card, borderColor: palette.border },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name="mic-outline" size={18} color={palette.foreground} />
+              </Pressable>
               <View
                 style={[styles.composerField, { backgroundColor: palette.card, borderColor: palette.border }]}
               >
@@ -1478,7 +1492,7 @@ function DiscussionContent() {
                   accessibilityLabel="Message the group"
                   value={draft}
                   onChangeText={setDraft}
-                  placeholder="Message the group…"
+                  placeholder={draft.includes('@waytowalk') ? 'Ask AI about this trip…' : 'Message the group…'}
                   placeholderTextColor={palette.mutedForeground}
                   selectionColor={palette.primary}
                   multiline
@@ -1513,6 +1527,38 @@ function DiscussionContent() {
               </Pressable>
             </View>
             <View style={styles.composerMeta}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ask AI assistant"
+                onPress={() => {
+                  if (!draft.includes('@waytowalk')) {
+                    setDraft((prev) => `@waytowalk ${prev}`.trim() + ' ');
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.anchorChip,
+                  {
+                    backgroundColor: draft.includes('@waytowalk') ? '#eb6646' : palette.muted,
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="sparkles"
+                  size={11}
+                  color={draft.includes('@waytowalk') ? '#ffffff' : palette.primary}
+                />
+                <AppText
+                  variant="caption"
+                  style={{
+                    color: draft.includes('@waytowalk') ? '#ffffff' : palette.primary,
+                    fontWeight: '600',
+                  }}
+                >
+                  @waytowalk
+                </AppText>
+              </Pressable>
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -1851,6 +1897,14 @@ const styles = StyleSheet.create({
   },
   composerNoticeText: { flex: 1 },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  micBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
   composerField: {
     flex: 1,
     minHeight: 46,

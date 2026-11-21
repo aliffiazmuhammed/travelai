@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import {
   changePassword as changePasswordRequest,
@@ -92,6 +92,12 @@ export default function AccountScreen() {
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordNote, setPasswordNote] = useState<string | null>(null);
+
+  const [tripUpdates, setTripUpdates] = useState(true);
+  const [newProposals, setNewProposals] = useState(true);
+  const [marketingEmails, setMarketingEmails] = useState(false);
+  const [dietary, setDietary] = useState('Vegetarian');
+  const [emergencyContact, setEmergencyContact] = useState('');
 
   const [debouncedHandle, setDebouncedHandle] = useState(currentHandle);
 
@@ -402,6 +408,94 @@ export default function AccountScreen() {
           </AppText>
         </Card>
 
+        {/* Travel Preferences */}
+        <Card style={styles.formCard}>
+          <View style={styles.cardHead}>
+            <View style={[styles.headIcon, { backgroundColor: palette.muted }]}>
+              <Ionicons name="compass-outline" size={17} color={palette.primary} />
+            </View>
+            <View style={styles.headText}>
+              <AppText variant="heading">Travel details</AppText>
+              <AppText variant="caption" tone="muted">
+                Preferences used when sketching itineraries.
+              </AppText>
+            </View>
+          </View>
+
+          <TextField
+            label="Dietary needs"
+            value={dietary}
+            onChangeText={setDietary}
+            placeholder="Vegetarian, Vegan, Halal, None..."
+            hint="Shared with trip meal planners"
+          />
+
+          <TextField
+            label="Emergency contact"
+            value={emergencyContact}
+            onChangeText={setEmergencyContact}
+            placeholder="Name and phone number"
+            hint="Kept safe for trips you join"
+          />
+        </Card>
+
+        {/* Notifications */}
+        <Card style={styles.formCard}>
+          <View style={styles.cardHead}>
+            <View style={[styles.headIcon, { backgroundColor: palette.muted }]}>
+              <Ionicons name="notifications-outline" size={17} color={palette.primary} />
+            </View>
+            <View style={styles.headText}>
+              <AppText variant="heading">Notifications</AppText>
+              <AppText variant="caption" tone="muted">
+                Choose what reaches your device.
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleText}>
+              <AppText variant="bodyStrong">Trip updates</AppText>
+              <AppText variant="caption" tone="muted">
+                Activity changes, questions and poll notices
+              </AppText>
+            </View>
+            <Switch
+              value={tripUpdates}
+              onValueChange={setTripUpdates}
+              trackColor={{ false: palette.muted, true: palette.primary }}
+            />
+          </View>
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleText}>
+              <AppText variant="bodyStrong">New proposals</AppText>
+              <AppText variant="caption" tone="muted">
+                Quotes and revisions sent by agencies
+              </AppText>
+            </View>
+            <Switch
+              value={newProposals}
+              onValueChange={setNewProposals}
+              trackColor={{ false: palette.muted, true: palette.primary }}
+            />
+          </View>
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleText}>
+              <AppText variant="bodyStrong">Marketing emails</AppText>
+              <AppText variant="caption" tone="muted">
+                Curated destinations and slow travel features
+              </AppText>
+            </View>
+            <Switch
+              value={marketingEmails}
+              onValueChange={setMarketingEmails}
+              trackColor={{ false: palette.muted, true: palette.primary }}
+            />
+          </View>
+        </Card>
+
         <Card style={styles.passwordCard}>
           <View style={styles.cardHead}>
             <View style={[styles.headIcon, { backgroundColor: palette.muted }]}>
@@ -510,6 +604,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.xs,
+    gap: space.md,
+  },
+  toggleText: {
+    flex: 1,
+    gap: 2,
   },
   headText: { flex: 1, gap: 2 },
 });

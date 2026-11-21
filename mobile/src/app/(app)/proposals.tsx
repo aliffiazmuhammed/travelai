@@ -280,6 +280,17 @@ export default function ProposalsScreen() {
           </AppText>
         ) : null}
 
+        {counts.all >= 2 ? (
+          <Button
+            label="Compare proposals"
+            size="lg"
+            variant="accent"
+            icon={<Ionicons name="git-compare-outline" size={18} color="#ffffff" />}
+            onPress={() => router.navigate('/proposals/compare')}
+            style={styles.compareBtn}
+          />
+        ) : null}
+
         <View style={styles.footer}>
           <Button
             label="Message agencies"
@@ -294,6 +305,10 @@ export default function ProposalsScreen() {
 }
 
 const styles = StyleSheet.create({
+  compareBtn: {
+    width: '100%',
+    marginTop: space.sm,
+  },
   content: { paddingTop: space.sm, paddingBottom: space.xxl, gap: space.lg },
   page: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: space.lg },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
