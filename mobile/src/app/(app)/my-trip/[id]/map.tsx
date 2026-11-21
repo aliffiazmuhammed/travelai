@@ -257,7 +257,7 @@ export default function TripMapScreen() {
                   Stop {selectedStopIndex + 1} · {activeStop.time || 'Morning'} ·{' '}
                   {activeStop.location || destination}
                 </AppText>
-                <AppText variant="caption" tone="muted" numberOfLines={2} style={styles.stopDesc}>
+                <AppText variant="caption" tone="muted" style={styles.stopDesc}>
                   {activeStop.description || 'Scenic highlight and curated stop along the trail.'}
                 </AppText>
               </View>

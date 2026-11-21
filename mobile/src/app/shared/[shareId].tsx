@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { fetchSharedTrip } from '@/api/sharedTrips';
@@ -36,6 +36,9 @@ export default function SharedTripScreen() {
   const title = trip?.title?.trim() || details?.trip_title?.trim() || 'Shared itinerary';
   const days = useMemo(() => toGalleryDays(details?.day_by_day_itinerary), [details]);
   const routes = useMemo(() => toGalleryRoutes(trip?.customRoutes), [trip]);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const safeDayIndex = Math.min(Math.max(0, selectedDayIndex), Math.max(0, days.length - 1));
+  const currentDay = days[safeDayIndex] ?? days[0];
   const dayCount = days.length || details?.duration_days || 0;
   const nightCount = Math.max(0, dayCount - 1);
 
@@ -163,12 +166,82 @@ export default function SharedTripScreen() {
               <View style={styles.planHead}>
                 <AppText variant="title">The plan</AppText>
                 <AppText variant="caption" tone="muted">
-                  Tap a day to open it.
+                  {days.length} {days.length === 1 ? 'day' : 'days'}
                 </AppText>
               </View>
-              {days.map((day) => (
-                <DayCard key={day.day} day={day} routes={routes} first={day.day === days[0].day} />
-              ))}
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chipScroller}
+                contentContainerStyle={styles.chipRow}
+              >
+                {days.map((day, index) => {
+                  const active = safeDayIndex === index;
+                  return (
+                    <Pressable
+                      key={`chip-${day.day}-${index}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Show day ${day.day}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setSelectedDayIndex(index)}
+                      style={({ pressed }) => [
+                        styles.dayChip,
+                        {
+                          backgroundColor: active ? palette.primary : palette.card,
+                          borderColor: active ? palette.primary : palette.border,
+                        },
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <AppText
+                        variant="label"
+                        style={{
+                          color: active ? palette.primaryForeground : palette.mutedForeground,
+                        }}
+                      >
+                        Day {day.day}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {currentDay ? (
+                <View style={styles.selectedDayPlan}>
+                  <DayCard
+                    key={`${currentDay.day}-${safeDayIndex}`}
+                    day={currentDay}
+                    routes={routes}
+                    first={safeDayIndex === 0}
+                    standalone
+                  />
+
+                  {days.length > 1 ? (
+                    <View style={styles.dayNavRow}>
+                      <Button
+                        label={safeDayIndex > 0 ? `← Day ${days[safeDayIndex - 1]?.day}` : 'Previous'}
+                        variant="secondary"
+                        size="sm"
+                        disabled={safeDayIndex === 0}
+                        onPress={() => setSelectedDayIndex((prev) => Math.max(0, prev - 1))}
+                        style={styles.dayNavBtn}
+                      />
+                      <AppText variant="caption" tone="muted" style={styles.dayNavIndicator}>
+                        Day {currentDay.day} of {days.length}
+                      </AppText>
+                      <Button
+                        label={safeDayIndex < days.length - 1 ? `Day ${days[safeDayIndex + 1]?.day} →` : 'Next'}
+                        variant="secondary"
+                        size="sm"
+                        disabled={safeDayIndex === days.length - 1}
+                        onPress={() => setSelectedDayIndex((prev) => Math.min(days.length - 1, prev + 1))}
+                        style={styles.dayNavBtn}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           ) : (
             <Card>
@@ -250,6 +323,24 @@ const styles = StyleSheet.create({
   },
   plan: { gap: space.md },
   planHead: { gap: 1 },
+  chipScroller: { marginHorizontal: -space.lg, flexGrow: 0 },
+  chipRow: { paddingHorizontal: space.lg, gap: space.sm },
+  dayChip: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  selectedDayPlan: { gap: space.md },
+  dayNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.xs,
+    paddingTop: space.xs,
+  },
+  dayNavBtn: { minWidth: 90 },
+  dayNavIndicator: { fontSize: 12, fontWeight: '600' },
   cta: { gap: space.sm },
   ctaHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   ctaText: { flex: 1 },

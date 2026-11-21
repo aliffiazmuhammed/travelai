@@ -789,7 +789,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                       const stayPrice =
                         typeof stay === "object" && stay !== null ? stay.price_per_night : null;
                       return (
-                        <li key={idx} className="line-clamp-2 font-medium text-foreground/80">
+                        <li key={idx} className="font-medium text-foreground/80 leading-relaxed">
                           • {stayName} {stayPrice ? `(${stayPrice})` : ""}
                         </li>
                       );
@@ -805,7 +805,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                   </div>
                   <ul className="text-xs text-muted-foreground space-y-1">
                     {dayData.food_spots.map((spot, idx) => (
-                      <li key={idx} className="line-clamp-2 font-medium text-foreground/80">
+                      <li key={idx} className="font-medium text-foreground/80 leading-relaxed">
                         • {typeof spot === "object" && spot !== null ? spot.name : String(spot)}
                       </li>
                     ))}

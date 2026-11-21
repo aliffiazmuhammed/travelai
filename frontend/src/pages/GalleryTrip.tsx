@@ -851,7 +851,7 @@ const GalleryTrip = () => {
                                 )}
                               </div>
                               {theme && (
-                                <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                                   {theme}
                                 </p>
                               )}
@@ -887,7 +887,7 @@ const GalleryTrip = () => {
                                     className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/80"
                                     aria-hidden="true"
                                   />
-                                  <span className="line-clamp-2">
+                                  <span className="text-xs leading-relaxed">
                                     {route.transport}
                                   </span>
                                 </span>
@@ -966,7 +966,7 @@ const GalleryTrip = () => {
                               {(stay.location ||
                                 stay.vibe ||
                                 stay.description) && (
-                                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                <p className="text-xs leading-relaxed text-muted-foreground">
                                   {[
                                     stay.location,
                                     stay.vibe || stay.description,
@@ -980,7 +980,7 @@ const GalleryTrip = () => {
                         ))}
                       </div>
                       {stays.length > 2 && (
-                        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                           Also on the plan:{" "}
                           {stays
                             .slice(2)
@@ -1021,7 +1021,7 @@ const GalleryTrip = () => {
                         ))}
                       </div>
                       {eats.length > 2 && (
-                        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                           Also on the plan: {eats.slice(2).join(" · ")}
                         </p>
                       )}

@@ -360,7 +360,7 @@ For each day, include:
 - **Activities**: Structured objects with realistic geographical details:
   * title: Specific activity name (e.g., "Trek to Chembra Peak & Heart-Shaped Lake")
   * time: Optimal time slot (e.g., "Morning (08:30 AM)")
-  * description: 1–2 engaging sentences detailing what to do
+  * description: 1–2 concise, punchy sentences detailing what to do (keep strictly within 20–35 words; direct and informative, no filler, so it displays cleanly on mobile screens)
   * location_name: Exact location/town name
   * approx_cost: Approximate entry/activity cost in ₹ INR per person (number)
   * coordinates: Real-world GPS [latitude, longitude] numbers (e.g., [11.5516, 76.0874])
@@ -558,7 +558,7 @@ Reply with ONLY this JSON (no markdown fences, no commentary):
     {
       "title": "string",
       "time": "string (e.g. '9:00 AM')",
-      "description": "string (1-2 sentences, specific and practical)",
+      "description": "string (1-2 sentences, specific and practical, under 30 words)",
       "location_name": "string",
       "approx_cost": "number (INR, 0 for free)"
     }

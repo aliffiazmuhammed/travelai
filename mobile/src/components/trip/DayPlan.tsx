@@ -64,7 +64,7 @@ function StayRow({ stay, tripId }: { stay: GalleryStay; tripId?: string }) {
           {stay.name}
         </AppText>
         {detail ? (
-          <AppText variant="caption" tone="muted" numberOfLines={2}>
+          <AppText variant="caption" tone="muted">
             {detail}
           </AppText>
         ) : null}
@@ -137,6 +137,37 @@ function DayRouteLine({
   );
 }
 
+function ActivityDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const isLong = text.length > 110;
+
+  return (
+    <View style={styles.descWrap}>
+      <AppText
+        variant="caption"
+        tone="muted"
+        numberOfLines={expanded || !isLong ? undefined : 3}
+        style={styles.stopDesc}
+      >
+        {text}
+      </AppText>
+      {isLong ? (
+        <Pressable
+          hitSlop={8}
+          onPress={() => setExpanded((v) => !v)}
+          style={styles.expandHit}
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? 'Show less' : 'Read full description'}
+        >
+          <AppText variant="caption" tone="primary" style={styles.expandText}>
+            {expanded ? 'Show less' : 'Read more'}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * One day of the plan as a time rail: the start time sits in a left gutter and
  * the stops share hairline dividers instead of one bordered card each, so a
@@ -152,6 +183,7 @@ export function DayCard({
   tripId,
   open: openProp,
   onToggle,
+  standalone = false,
 }: {
   day: GalleryDay;
   routes: GalleryRoute[];
@@ -160,11 +192,14 @@ export function DayCard({
   tripId?: string;
   open?: boolean;
   onToggle?: () => void;
+  /** When standalone is true, day is always rendered open without accordion collapse toggle. */
+  standalone?: boolean;
 }) {
   const { palette } = useTheme();
   const [selfOpen, setSelfOpen] = useState(first);
-  const open = openProp ?? selfOpen;
+  const open = standalone ? true : (openProp ?? selfOpen);
   const toggle = () => {
+    if (standalone) return;
     setSelfOpen((value) => !value);
     onToggle?.();
   };
@@ -178,33 +213,51 @@ export function DayCard({
 
   return (
     <Card style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Day ${day.day}${title ? `: ${title}` : ''}`}
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        onPress={toggle}
-        style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
-      >
-        <View style={styles.headerText}>
-          <AppText variant="caption" tone="primary" style={styles.dayEyebrow}>
-            DAY {day.day}
-          </AppText>
-          <AppText variant="heading" numberOfLines={open ? 2 : 1}>
-            {title || `Day ${day.day}`}
-          </AppText>
-          <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {stopCount > 0 ? `${stopCount} ${stopCount === 1 ? 'stop' : 'stops'}` : 'A day to wander'}
-            {places.length > 1 ? ` · ${places[0]} to ${places[places.length - 1]}` : ''}
-            {day.permit_required ? ' · Permit needed' : ''}
-          </AppText>
+      {standalone ? (
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <AppText variant="caption" tone="primary" style={styles.dayEyebrow}>
+              DAY {day.day}
+            </AppText>
+            <AppText variant="heading" numberOfLines={2}>
+              {title || `Day ${day.day}`}
+            </AppText>
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
+              {stopCount > 0 ? `${stopCount} ${stopCount === 1 ? 'stop' : 'stops'}` : 'A day to wander'}
+              {places.length > 1 ? ` · ${places[0]} to ${places[places.length - 1]}` : ''}
+              {day.permit_required ? ' · Permit needed' : ''}
+            </AppText>
+          </View>
         </View>
-        <Ionicons
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={palette.mutedForeground}
-        />
-      </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Day ${day.day}${title ? `: ${title}` : ''}`}
+          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
+          onPress={toggle}
+          style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
+        >
+          <View style={styles.headerText}>
+            <AppText variant="caption" tone="primary" style={styles.dayEyebrow}>
+              DAY {day.day}
+            </AppText>
+            <AppText variant="heading" numberOfLines={open ? 2 : 1}>
+              {title || `Day ${day.day}`}
+            </AppText>
+            <AppText variant="caption" tone="muted" numberOfLines={1}>
+              {stopCount > 0 ? `${stopCount} ${stopCount === 1 ? 'stop' : 'stops'}` : 'A day to wander'}
+              {places.length > 1 ? ` · ${places[0]} to ${places[places.length - 1]}` : ''}
+              {day.permit_required ? ' · Permit needed' : ''}
+            </AppText>
+          </View>
+          <Ionicons
+            name={open ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={palette.mutedForeground}
+          />
+        </Pressable>
+      )}
 
       {open ? (
         <>
@@ -274,14 +327,7 @@ export function DayCard({
                         </AppText>
                       ) : null}
                       {activity.description ? (
-                        <AppText
-                          variant="caption"
-                          tone="muted"
-                          numberOfLines={2}
-                          style={styles.stopDesc}
-                        >
-                          {activity.description}
-                        </AppText>
+                        <ActivityDescription text={activity.description} />
                       ) : null}
                     </View>
 
@@ -381,6 +427,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   stopBody: { flex: 1, gap: 2 },
+  descWrap: { marginTop: 1 },
+  expandHit: { alignSelf: 'flex-start', marginTop: 2, paddingVertical: 2 },
+  expandText: { fontSize: 11, fontWeight: '600' },
   stopDesc: { lineHeight: 17 },
   section: { gap: space.sm },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

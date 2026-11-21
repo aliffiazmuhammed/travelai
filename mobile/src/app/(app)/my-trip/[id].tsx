@@ -76,12 +76,11 @@ export default function MyTripScreen() {
   const days = useMemo(() => toGalleryDays(trip?.tripDetails?.day_by_day_itinerary), [trip]);
   const routes = useMemo(() => toGalleryRoutes(trip?.customRoutes), [trip]);
 
-  // One day open at a time: the chips act as a switcher for the plan, so a
-  // ten-day trip never becomes a wall of open cards.
-  const [openDay, setOpenDay] = useState<number | null>(0);
-  const toggleDay = (index: number) => {
-    setOpenDay((current) => (current === index ? null : index));
-  };
+  // Dedicated active day viewer: selecting a day shows ONLY that day's complete plan
+  // without any collapsed accordion clutter.
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const safeDayIndex = Math.min(Math.max(0, selectedDayIndex), Math.max(0, days.length - 1));
+  const currentDay = days[safeDayIndex] ?? days[0];
 
   // Owners see how many people are waiting on them before they open People.
   const joinQueueQuery = useQuery({
@@ -304,14 +303,14 @@ export default function MyTripScreen() {
                 contentContainerStyle={styles.chipRow}
               >
                 {days.map((day, index) => {
-                  const active = openDay === index;
+                  const active = safeDayIndex === index;
                   return (
                     <Pressable
                       key={`chip-${day.day}-${index}`}
                       accessibilityRole="button"
                       accessibilityLabel={`Show day ${day.day}`}
                       accessibilityState={{ selected: active }}
-                      onPress={() => toggleDay(index)}
+                      onPress={() => setSelectedDayIndex(index)}
                       style={({ pressed }) => [
                         styles.dayChip,
                         {
@@ -335,18 +334,41 @@ export default function MyTripScreen() {
               </ScrollView>
             ) : null}
 
-            {days.length > 0 ? (
-              days.map((day, index) => (
+            {currentDay ? (
+              <View style={styles.selectedDayPlan}>
                 <DayCard
-                  key={`${day.day}-${index}`}
-                  day={day}
+                  key={`${currentDay.day}-${safeDayIndex}`}
+                  day={currentDay}
                   routes={routes}
-                  first={index === 0}
+                  first={safeDayIndex === 0}
                   tripId={tripId}
-                  open={openDay === index}
-                  onToggle={() => toggleDay(index)}
+                  standalone
                 />
-              ))
+
+                {days.length > 1 ? (
+                  <View style={styles.dayNavRow}>
+                    <Button
+                      label={safeDayIndex > 0 ? `← Day ${days[safeDayIndex - 1]?.day}` : 'Previous'}
+                      variant="secondary"
+                      size="sm"
+                      disabled={safeDayIndex === 0}
+                      onPress={() => setSelectedDayIndex((prev) => Math.max(0, prev - 1))}
+                      style={styles.dayNavBtn}
+                    />
+                    <AppText variant="caption" tone="muted" style={styles.dayNavIndicator}>
+                      Day {currentDay.day} of {days.length}
+                    </AppText>
+                    <Button
+                      label={safeDayIndex < days.length - 1 ? `Day ${days[safeDayIndex + 1]?.day} →` : 'Next'}
+                      variant="secondary"
+                      size="sm"
+                      disabled={safeDayIndex === days.length - 1}
+                      onPress={() => setSelectedDayIndex((prev) => Math.min(days.length - 1, prev + 1))}
+                      style={styles.dayNavBtn}
+                    />
+                  </View>
+                ) : null}
+              </View>
             ) : (
               <EmptyState
                 icon="map-outline"
@@ -497,6 +519,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
+  selectedDayPlan: { gap: space.md },
+  dayNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.xs,
+    paddingTop: space.xs,
+  },
+  dayNavBtn: { minWidth: 90 },
+  dayNavIndicator: { fontSize: 12, fontWeight: '600' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   footer: { alignItems: 'stretch' },
   errorCard: { alignItems: 'flex-start', gap: space.sm },
