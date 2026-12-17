@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Loader2, Link2, Check } from "lucide-react";
 import { CopyableLink } from "./TripMembers";
 import { roleLabel } from "@/hooks/useTripAccess";
+import { formatDateTime } from "@/lib/date";
 import type { TripInviteInfo, TripRole } from "@/types/trip";
 
 interface InviteDialogProps {
@@ -45,7 +46,7 @@ type CreatedState = { invite: TripInviteInfo; link: string } | null;
  * there is no SMTP/Resend wiring (recorded as an explicit scope decision).
  */
 export const InviteDialog: React.FC<InviteDialogProps> = ({ open, onClose, tripId }) => {
-  const [role, setRole] = useState<Exclude<TripRole, "owner">>("editor");
+  const [role, setRole] = useState<Exclude<TripRole, "owner">>("viewer");
   const [maxUses, setMaxUses] = useState(1);
   const [ttlHours, setTtlHours] = useState(168);
   const [creating, setCreating] = useState(false);
@@ -61,16 +62,19 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({ open, onClose, tripI
         ttlHours,
       });
       setCreated({ invite: result.invite, link: result.link });
-    } catch (err: any) {
-      toast.error(err.message || "Could not create the invite. Please try again.");
+    } catch (error) {
+      toast.error(error instanceof Error && error.message ? error.message : "Could not create the invite. Please try again.");
     } finally {
       setCreating(false);
     }
   };
 
   const handleClose = (nextOpen: boolean) => {
-    if (nextOpen) return;
+    if (nextOpen || creating) return;
     setCreated(null);
+    setRole("viewer");
+    setMaxUses(1);
+    setTtlHours(168);
     onClose();
   };
 
@@ -80,12 +84,10 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({ open, onClose, tripI
         <DialogHeader className="space-y-1.5">
           <DialogTitle className="text-xl font-bold flex items-center gap-2">
             <Link2 className="w-4 h-4 text-primary" />
-            Invite collaborators
+            Invite people to join
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
-            Share a link that lets people join this trip. Choose what they will
-            be able to do — the server enforces it, the link can be revoked and
-            expires on its own.
+            People who sign in and accept this link become members with the role you choose.
           </DialogDescription>
         </DialogHeader>
 
@@ -94,12 +96,15 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({ open, onClose, tripI
             <div className="p-3 rounded-2xl bg-success/10 border border-success/30 dark:border-success/40 text-xs text-success-ink flex items-start gap-2 font-medium">
               <Check className="w-4 h-4 mt-0.5 shrink-0" />
               <span>
-                {roleLabel(created.invite.role)} invite ready for{" "}
-                {created.invite.maxUses === 1 ? "one person" : `up to ${created.invite.maxUses} people`}.
-                The raw link is shown only once — store it if you plan to share it later.
+                {roleLabel(created.invite.role)} access
+                {" · "}
+                {created.invite.maxUses} {created.invite.maxUses === 1 ? "use" : "uses"}
+                {" · "}
+                Expires {formatDateTime(created.invite.expiresAt)}
               </span>
             </div>
             <CopyableLink link={created.link} />
+            <p className="text-xs text-muted-foreground">Copy the link before closing. It’s shown only once.</p>
             <Button
               type="button"
               variant="hero"
@@ -118,14 +123,14 @@ export const InviteDialog: React.FC<InviteDialogProps> = ({ open, onClose, tripI
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="editor" className="text-xs">
-                    Editor — edit everything except members
+                  <SelectItem value="viewer" className="text-xs">
+                    Viewer — read-only access
                   </SelectItem>
                   <SelectItem value="commenter" className="text-xs">
                     Commenter — chat, comment and vote in polls
                   </SelectItem>
-                  <SelectItem value="viewer" className="text-xs">
-                    Viewer — read-only access
+                  <SelectItem value="editor" className="text-xs">
+                    Editor — edit the trip plan
                   </SelectItem>
                 </SelectContent>
               </Select>

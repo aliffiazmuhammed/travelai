@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +37,8 @@ import type { ActivityItem, DailyWeather, ItineraryData, MediaRef } from "@/type
 
 interface DayTimelineProps {
   itinerary: ItineraryData["day_by_day_itinerary"];
+  agencyEditing?: boolean;
+  focusDay?: number;
   /** Owning trip — enables day and activity photo uploads when present. */
   tripId?: string;
   onUpdateItinerary?: (updated: ItineraryData["day_by_day_itinerary"]) => void;
@@ -86,6 +88,8 @@ function activityCoords(activity: ActivityItem | string): LatLng | null {
 
 export const DayTimeline: React.FC<DayTimelineProps> = ({
   itinerary,
+  agencyEditing,
+  focusDay,
   tripId,
   onUpdateItinerary,
   onUpdateActivity,
@@ -106,6 +110,23 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
   const [editingText, setEditingText] = useState<string>("");
   const [newActivityText, setNewActivityText] = useState<string>("");
   const [activeNewDay, setActiveNewDay] = useState<number | null>(null);
+  const [dayEntry, setDayEntry] = useState<{ day: number; kind: "stay" | "note"; value: string } | null>(null);
+  const [removedActivity, setRemovedActivity] = useState<{
+    day: number;
+    dayTitle: string;
+    index: number;
+    activity: ActivityItem | string;
+  } | null>(null);
+  const hasRequestedDay = itinerary.some((day) => day.day === focusDay);
+
+  useEffect(() => {
+    if (!focusDay || !hasRequestedDay) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`agency-itinerary-day-${focusDay}`)?.focus();
+    });
+    setSelectedDay(focusDay);
+    return () => cancelAnimationFrame(frame);
+  }, [focusDay, hasRequestedDay]);
   const [editorTarget, setEditorTarget] = useState<DragState | null>(null);
   // M7.4: deletion asks first. It is saved immediately through the itinerary
   // blob, so the dialog is the only chance to catch a mis-tap.
@@ -147,9 +168,40 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
 
   const handleDeleteActivity = (dayIndex: number, actIndex: number) => {
     if (!onUpdateItinerary) return;
-    const cloned = JSON.parse(JSON.stringify(itinerary));
-    cloned[dayIndex].activities.splice(actIndex, 1);
-    onUpdateItinerary(cloned);
+    const target = itinerary[dayIndex];
+    if (!target || target.activities[actIndex] === undefined) return;
+    const activities = [...target.activities];
+    const [removed] = activities.splice(actIndex, 1);
+    const next = itinerary.map((day, index) => index === dayIndex ? { ...day, activities } : day);
+    onUpdateItinerary(next);
+    if (agencyEditing) {
+      setRemovedActivity({ day: target.day, dayTitle: target.title, index: actIndex, activity: removed });
+    }
+  };
+
+  const undoDay = removedActivity && (
+    itinerary.find((day) => day.day === removedActivity.day && day.title === removedActivity.dayTitle) ??
+    itinerary.find((day) => day.title === removedActivity.dayTitle)
+  );
+
+  const undoRemoveActivity = () => {
+    if (!onUpdateItinerary || !removedActivity || !undoDay) return;
+    const restored = [...undoDay.activities];
+    restored.splice(removedActivity.index, 0, removedActivity.activity);
+    onUpdateItinerary(itinerary.map((day) => day === undoDay ? { ...day, activities: restored } : day));
+    setRemovedActivity(null);
+  };
+
+  const saveDayEntry = () => {
+    if (!dayEntry?.value.trim() || !onUpdateItinerary) return;
+    const value = dayEntry.value.trim();
+    onUpdateItinerary(itinerary.map((day) => {
+      if (day.day !== dayEntry.day) return day;
+      return dayEntry.kind === "stay"
+        ? { ...day, stay_recommendations: [...day.stay_recommendations, { name: value }] }
+        : { ...day, pro_tip: [...day.pro_tip, value] };
+    }));
+    setDayEntry(null);
   };
 
   const handleAddActivity = (dayIndex: number) => {
@@ -223,6 +275,12 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
 
   return (
     <div className="space-y-8">
+      {removedActivity && undoDay && canEdit && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
+          <span role="status" className="text-sm">Activity removed from Day {undoDay.day}.</span>
+          <Button type="button" variant="outline" size="sm" onClick={undoRemoveActivity}>Undo</Button>
+        </div>
+      )}
       {/* Horizontal Day Selector Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         <Button
@@ -306,7 +364,12 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
           }
 
           return (
-            <div key={dayData.day} className="relative space-y-6">
+            <div
+              key={dayData.day}
+              id={agencyEditing ? `agency-itinerary-day-${dayData.day}` : undefined}
+              tabIndex={agencyEditing ? -1 : undefined}
+              className="relative scroll-mt-36 space-y-6"
+            >
               {/* Day Milestone Marker */}
               {/* Two layers so the badge stays opaque: the rail behind it is
                   continuous, and a translucent fill alone let it show through. */}
@@ -637,30 +700,32 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                             touch, and a right column would starve the text),
                             the familiar right-hand stack on sm+. */}
                         {canEdit && !isEditing && (
-                          <div className="flex items-center gap-1 border-t border-border/40 pt-2 -mb-0.5 sm:border-0 sm:pt-0 sm:mb-0 shrink-0 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity">
+                          <div className="flex flex-wrap items-center gap-1 border-t border-border/40 pt-2 -mb-0.5 sm:border-0 sm:pt-0 sm:mb-0 shrink-0 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity">
                             <Button
                               type="button"
-                              size="icon"
+                              size={agencyEditing ? "sm" : "icon"}
                               variant="ghost"
                               aria-label="Move activity up"
                               title="Reorder up"
                               disabled={actIdx === 0}
-                              className="h-9 w-9 sm:h-8 sm:w-8 text-muted-foreground hover:text-primary rounded-lg inline-flex coarse:h-11 coarse:w-11"
+                              className={cn("h-9 text-muted-foreground hover:text-primary rounded-lg inline-flex coarse:h-11 coarse:w-11", agencyEditing ? "w-auto gap-1 px-2 coarse:w-auto" : "w-9 sm:h-8 sm:w-8")}
                               onClick={() => applyReorder(actualDayIndex, actIdx, actIdx - 1)}
                             >
                               <ChevronUp className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+                              {agencyEditing && <span>Move up</span>}
                             </Button>
                             <Button
                               type="button"
-                              size="icon"
+                              size={agencyEditing ? "sm" : "icon"}
                               variant="ghost"
                               aria-label="Move activity down"
                               title="Reorder down"
                               disabled={actIdx === dayData.activities.length - 1}
-                              className="h-9 w-9 sm:h-8 sm:w-8 text-muted-foreground hover:text-primary rounded-lg inline-flex coarse:h-11 coarse:w-11"
+                              className={cn("h-9 text-muted-foreground hover:text-primary rounded-lg inline-flex coarse:h-11 coarse:w-11", agencyEditing ? "w-auto gap-1 px-2 coarse:w-auto" : "w-9 sm:h-8 sm:w-8")}
                               onClick={() => applyReorder(actualDayIndex, actIdx, actIdx + 1)}
                             >
                               <ChevronDown className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+                              {agencyEditing && <span>Move down</span>}
                             </Button>
                             <Button
                               type="button"
@@ -727,6 +792,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                       <div className="flex items-center gap-2 p-3 bg-muted/40 rounded-2xl border border-dashed border-primary/40">
                         <Input
                           placeholder="e.g. Visit local sunset viewpoint or cafe..."
+                          aria-label={`Activity for Day ${dayData.day}`}
                           value={newActivityText}
                           onChange={(e) => setNewActivityText(e.target.value)}
                           className="h-8 text-xs bg-card"
@@ -767,12 +833,36 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                         className="text-xs text-primary hover:text-primary/90 hover:bg-primary/5 rounded-xl gap-1.5 h-8 font-semibold"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Add custom activity to Day {dayData.day}</span>
+                        <span>{agencyEditing ? 'Add activity' : `Add custom activity to Day ${dayData.day}`}</span>
                       </Button>
                     )}
                   </div>
                 )}
               </div>
+
+              {agencyEditing && canEdit && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setDayEntry({ day: dayData.day, kind: "stay", value: "" })}>Add stay</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setDayEntry({ day: dayData.day, kind: "note", value: "" })}>Add notes</Button>
+                  {dayEntry?.day === dayData.day && (
+                    <form className="flex w-full flex-wrap items-center gap-2" onSubmit={(event) => {
+                      event.preventDefault();
+                      saveDayEntry();
+                    }}>
+                      <Input
+                        autoFocus
+                        className="min-w-40 flex-1"
+                        aria-label={dayEntry.kind === "stay" ? "Stay name" : "Day note"}
+                        placeholder={dayEntry.kind === "stay" ? "Stay name" : "Day note"}
+                        value={dayEntry.value}
+                        onChange={(event) => setDayEntry({ ...dayEntry, value: event.target.value })}
+                      />
+                      <Button type="submit" size="sm" disabled={!dayEntry.value.trim()}>Add</Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setDayEntry(null)}>Cancel</Button>
+                    </form>
+                  )}
+                </div>
+              )}
 
               {/* Day Supplementary Grid: Stay, Dining & Transit */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
@@ -849,7 +939,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
         }}
         icon={Trash2}
         title="Remove this activity?"
-        description="The plan updates immediately. History can restore the previous version, but there is no undo on this screen."
+        description={agencyEditing ? "You can undo this after removing the activity." : "The plan updates immediately. History can restore the previous version."}
         confirmLabel="Remove activity"
         cancelLabel="Keep it"
         detail={

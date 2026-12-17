@@ -319,7 +319,7 @@ function layoutSlotText(
   raw: string,
   slot: AgencyPdfSlot,
   font: PDFFont
-): { lines: string[]; size: number } {
+): { lines: string[]; size: number; overflow: boolean } {
   const maxWidth = Math.max(1, slot.w);
   const size = slot.size ?? 11;
   const minSize = slot.minSize ?? Math.max(6, size * 0.6);
@@ -332,8 +332,10 @@ function layoutSlotText(
       Math.floor(slot.h / (candidate * lineHeight))
     );
     const lines = wrapText(raw, font, candidate, maxWidth);
-    if (lines.length <= Math.min(maxLines, heightLines)) {
-      return { lines, size: Math.round(candidate * 100) / 100 };
+    if (lines.length <= Math.min(maxLines, heightLines) &&
+        lines.every((line) => font.widthOfTextAtSize(line, candidate) <= maxWidth) &&
+        slot.h >= candidate) {
+      return { lines, size: Math.round(candidate * 100) / 100, overflow: false };
     }
   }
 
@@ -343,6 +345,8 @@ function layoutSlotText(
   );
   const allowed = Math.max(1, Math.min(maxLines, heightLines));
   const lines = wrapText(raw, font, minSize, maxWidth);
+  const overflow = lines.length > allowed || slot.h < minSize ||
+    lines.some((line) => font.widthOfTextAtSize(line, minSize) > maxWidth);
   if (lines.length > allowed) {
     lines.length = allowed;
     lines[allowed - 1] = ellipsize(
@@ -352,7 +356,7 @@ function layoutSlotText(
       maxWidth
     );
   }
-  return { lines, size: minSize };
+  return { lines, size: minSize, overflow };
 }
 
 async function embedDataUrlImage(
@@ -419,13 +423,13 @@ function drawSlotText(
   value: string,
   font: PDFFont,
   standard: boolean
-): void {
+): boolean {
   const raw = value.trim();
-  if (!raw) return;
+  if (!raw) return false;
   const text = standard ? sanitizeForStandardFont(raw, font) : raw;
-  if (!text.trim()) return;
+  if (!text.trim()) return false;
 
-  const { lines, size } = layoutSlotText(text, slot, font);
+  const { lines, size, overflow } = layoutSlotText(text, slot, font);
   const lineHeight = slot.lineHeight ?? 1.25;
   const align = slot.align ?? 'left';
   const colour = hexColour(slot.color);
@@ -446,6 +450,7 @@ function drawSlotText(
       color: colour,
     });
   }
+  return overflow;
 }
 
 /**
@@ -496,6 +501,16 @@ export interface RenderedAgencyPdfTemplate {
   pdf: Buffer;
   pageCount: number;
   tokens: string[];
+  overflowWarnings: PdfSlotOverflow[];
+}
+
+export interface PdfSlotOverflow {
+  page: number;
+  templatePage: number;
+  slotId: string;
+  token: string;
+  field: string;
+  day?: number;
 }
 
 /**
@@ -571,6 +586,7 @@ export async function renderAgencyPdfTemplate(
   );
 
   const imageCache = new Map<string, PDFImage>();
+  const overflowWarnings: PdfSlotOverflow[] = [];
   const pageSizeByNumber = new Map(
     plan.map((entry, index) => [index, pageSizes[entry.sourceIndex]])
   );
@@ -607,7 +623,7 @@ export async function renderAgencyPdfTemplate(
       );
       if (!value) continue;
       const chosen = slot.font === 'heading' ? heading : body;
-      drawSlotText(
+      const overflow = drawSlotText(
         page,
         size.height,
         slot,
@@ -615,6 +631,16 @@ export async function renderAgencyPdfTemplate(
         chosen.font,
         chosen.standard
       );
+      if (overflow) {
+        overflowWarnings.push({
+          page: index + 1,
+          templatePage: mapped.page,
+          slotId: slot.id,
+          token: slot.token,
+          field: AGENCY_PDF_SLOT_TOKENS[slot.token].label,
+          ...(entry.day ? { day: entry.day.day } : {}),
+        });
+      }
     }
   }
 
@@ -648,6 +674,7 @@ export async function renderAgencyPdfTemplate(
     pdf,
     pageCount: doc.getPageCount(),
     tokens: slotMapTokens(slotMap),
+    overflowWarnings,
   };
 }
 

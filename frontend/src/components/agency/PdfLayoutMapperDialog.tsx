@@ -74,6 +74,7 @@ interface PdfLayoutMapperDialogProps {
   audience: 'client' | 'internal';
   tokens: AgencyPdfTokenOption[];
   initialSlotMap?: AgencyPdfSlotMap | null;
+  initialSelection?: { page: number; slotId: string };
   saving?: boolean;
   saveLabel?: string;
   title: string;
@@ -94,6 +95,7 @@ const PdfLayoutMapperDialog: React.FC<PdfLayoutMapperDialogProps> = ({
   audience,
   tokens,
   initialSlotMap = null,
+  initialSelection,
   saving = false,
   saveLabel = 'Save layout',
   title,
@@ -105,8 +107,8 @@ const PdfLayoutMapperDialog: React.FC<PdfLayoutMapperDialogProps> = ({
     Array<{ width: number; height: number }>
   >([]);
   const [pages, setPages] = useState<AgencyPdfPage[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(initialSelection?.page ?? 1);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(initialSelection?.slotId ?? null);
   const [loading, setLoading] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,8 +116,10 @@ const PdfLayoutMapperDialog: React.FC<PdfLayoutMapperDialogProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const initialRef = useRef(initialSlotMap);
+  const selectionRef = useRef(initialSelection);
 
   initialRef.current = initialSlotMap;
+  selectionRef.current = initialSelection;
 
   // The loading state swaps the whole layout out, so the observed node is a new
   // element every time the PDF finishes loading; observe it again or the canvas
@@ -167,10 +171,11 @@ const PdfLayoutMapperDialog: React.FC<PdfLayoutMapperDialogProps> = ({
         setPages(restored);
         setCurrentPage(
           Math.min(
-            Math.max(restored[0]?.page ?? 1, 1),
+            Math.max(selectionRef.current?.page ?? restored[0]?.page ?? 1, 1),
             Math.max(loaded.numPages, 1)
           )
         );
+        setSelectedSlotId(selectionRef.current?.slotId ?? null);
       } catch (error) {
         setLoadError(
           errorMessage(

@@ -240,8 +240,11 @@ const PdfDocumentViewer: React.FC<PdfDocumentViewerProps> = ({
 
   return (
     <div
+      role="region"
+      aria-label={`${title} PDF pages`}
+      tabIndex={0}
       className={cn(
-        'max-h-[60vh] space-y-3 overflow-y-auto rounded-2xl border border-border bg-muted/60 p-3 dark:bg-background/40',
+        'max-h-[60vh] space-y-3 overflow-y-auto rounded-2xl border border-border bg-muted/60 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-background/40',
         className
       )}
     >
@@ -269,7 +272,7 @@ const PdfDocumentViewer: React.FC<PdfDocumentViewerProps> = ({
             type="button"
             onClick={() => void showMore()}
             disabled={renderingMore}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             {renderingMore ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

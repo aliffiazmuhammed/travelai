@@ -356,9 +356,13 @@ export interface CreateAgencyTripInput {
   userId: string;
   role: AgencyRole;
   title: string;
+  destination?: string;
+  startEmpty?: boolean;
   startDate?: string;
   endDate?: string;
   assignedTo?: string;
+  /** An inherited lead assignment can fall back to the creator. */
+  preferredAssignee?: string;
   clientId?: string | null;
   /**
    * Pre-generated id for callers that must claim the id before creating the
@@ -471,7 +475,7 @@ function cloneAgencyItinerary(
     : [];
   const blankDay = blankAgencyItinerary(title, 1).day_by_day_itinerary[0];
   cloned.day_by_day_itinerary = Array.from({ length: days }, (_, index) => ({
-    ...(rows[index] ?? JSON.parse(JSON.stringify(blankDay))),
+    ...(rows[index] ?? { ...JSON.parse(JSON.stringify(blankDay)), title: `Day ${index + 1}` }),
     day: index + 1,
   }));
   return cloned;
@@ -511,13 +515,22 @@ export async function createAgencyTrip(input: CreateAgencyTripInput) {
     throw new AppError('The end date cannot be before the start date.', 400);
   }
 
-  const assignedTo = input.assignedTo || input.userId;
-  await assertAgencyAssignee(input.agencyId, assignedTo);
+  const preferred = input.preferredAssignee;
+  const inherited = !input.assignedTo && preferred && Types.ObjectId.isValid(preferred)
+    && await AgencyMember.exists({
+      agencyId: input.agencyId,
+      userId: preferred,
+      role: { $in: ['owner', 'admin', 'planner'] },
+    });
+  const assignedTo = inherited && preferred ? preferred : input.assignedTo || input.userId;
+  if (!inherited) await assertAgencyAssignee(input.agencyId, assignedTo);
   if (input.clientId) {
     await assertAgencyClient(input.agencyId, input.clientId);
   }
 
   let tripDetails = blankAgencyItinerary(title, dayCount(startDate, endDate));
+  if (input.startEmpty) tripDetails.day_by_day_itinerary = [];
+  if (input.destination) tripDetails.destination = input.destination;
   let clonedRoutes: any[] | undefined;
   if (input.cloneFromTripId) {
     const source = await loadCloneSource(input.agencyId, input.cloneFromTripId);
@@ -528,6 +541,14 @@ export async function createAgencyTrip(input: CreateAgencyTripInput) {
         startDate && endDate ? dayCount(startDate, endDate) : sourceDays;
       tripDetails = cloneAgencyItinerary(source.tripDetails, title, days);
       clonedRoutes = cloneCustomRoutes(source.customRoutes, days);
+      if (input.startEmpty && !tripDetails.day_by_day_itinerary.some((day: any) => {
+        const dayTitle = typeof day.title === 'string' ? day.title.trim() : '';
+        return (dayTitle && dayTitle !== `Day ${day.day}`) || day.image || day.permit_required ||
+          ['activities', 'stay_recommendations', 'transport', 'food_spots', 'pro_tip']
+            .some((key) => Array.isArray(day[key]) && day[key].length > 0);
+      })) {
+        tripDetails.day_by_day_itinerary = [];
+      }
     }
   }
 

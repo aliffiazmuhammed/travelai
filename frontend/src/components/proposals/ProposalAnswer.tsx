@@ -39,7 +39,9 @@ export function ProposalAnswer({
         )}
       >
         <p className="text-xs font-medium leading-5 text-foreground">
-          {accepting
+          {accepting && proposal.acceptancePending
+            ? 'Your acceptance was saved. Finish updating the enquiry.'
+            : accepting
             ? 'Accepting confirms this quote and tells the agency. No payment is taken here.'
             : 'Declining closes this version. The conversation stays open.'}
         </p>
@@ -59,7 +61,7 @@ export function ProposalAnswer({
             ) : (
               <XCircle className="h-3.5 w-3.5" />
             )}
-            {accepting ? 'Confirm acceptance' : 'Confirm decline'}
+            {accepting ? (proposal.acceptancePending ? 'Finish acceptance' : 'Confirm acceptance') : 'Confirm decline'}
           </Button>
           <Button
             type="button"
@@ -90,9 +92,9 @@ export function ProposalAnswer({
         onClick={() => answer.ask('accept')}
       >
         <CheckCircle2 className="h-3.5 w-3.5" />
-        Accept proposal
+        {proposal.acceptancePending ? 'Finish acceptance' : 'Accept proposal'}
       </Button>
-      <Button
+      {proposal.acceptancePending ? null : <Button
         type="button"
         size="sm"
         variant="ghost"
@@ -101,7 +103,7 @@ export function ProposalAnswer({
       >
         <XCircle className="h-3.5 w-3.5" />
         Not this one
-      </Button>
+      </Button>}
     </div>
   );
 }

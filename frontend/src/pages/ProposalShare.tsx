@@ -35,6 +35,7 @@ const ProposalShare: React.FC = () => {
   const [proposal, setProposal] = useState<AgencyProposalView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [acceptanceError, setAcceptanceError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
@@ -116,18 +117,20 @@ const ProposalShare: React.FC = () => {
 
   const handleAccept = async () => {
     if (!token || !proposal || !proposal.canAccept) return;
-    if (!confirming) {
+    if (!confirming && !proposal.acceptancePending) {
       setConfirming(true);
       return;
     }
     try {
       setAccepting(true);
+      setAcceptanceError(null);
       const data = await api.acceptAgencyProposal(token);
       setProposal((current) =>
         current
           ? {
               ...current,
               canAccept: false,
+              acceptancePending: false,
               accepted: true,
               acceptedAt: data.acceptance.acceptedAt,
               quote: data.acceptance.quote,
@@ -137,7 +140,7 @@ const ProposalShare: React.FC = () => {
       setConfirming(false);
     } catch (err: any) {
       console.error("Failed to accept proposal:", err);
-      setError(err.message || "The proposal could not be accepted right now.");
+      setAcceptanceError(err.message || "The proposal could not be accepted right now.");
       setConfirming(false);
     } finally {
       setAccepting(false);
@@ -195,7 +198,7 @@ const ProposalShare: React.FC = () => {
   // The one answer this surface offers: accept, in two steps. The panel sits
   // inside the document card so the page reads as one piece of paper.
   const answerPanel = proposal ? (
-    proposal.accepted ? (
+    proposal.accepted && !proposal.acceptancePending ? (
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/20 bg-accent/10 px-4 py-3.5 text-accent-ink">
         <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-0.5">
@@ -225,10 +228,12 @@ const ProposalShare: React.FC = () => {
             </span>
             <div className="space-y-1">
               <p className="font-display text-xl font-semibold tracking-tight text-foreground">
-                Ready when you are
+                {proposal.acceptancePending ? "Finish accepting your proposal" : "Ready when you are"}
               </p>
               <p className="max-w-md text-xs leading-5 text-muted-foreground">
-                Review the details and accept when you’re happy to go ahead.
+                {proposal.acceptancePending
+                  ? "Your acceptance was saved. Finish updating the enquiry."
+                  : "Review the details and accept when you’re happy to go ahead."}
               </p>
             </div>
           </div>
@@ -245,7 +250,9 @@ const ProposalShare: React.FC = () => {
                 ) : confirming ? (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 ) : null}
-                {confirming ? "Confirm acceptance" : "Accept proposal"}
+                {proposal.acceptancePending
+                  ? "Finish acceptance"
+                  : confirming ? "Confirm acceptance" : "Accept proposal"}
               </Button>
               {confirming ? (
                 <Button
@@ -334,6 +341,7 @@ const ProposalShare: React.FC = () => {
           <div className="space-y-5">
             {liveDocument ? (
               <LiveProposalDocument document={liveDocument}>
+                {acceptanceError ? <p role="alert" className="text-sm text-destructive">{acceptanceError}</p> : null}
                 {answerPanel}
               </LiveProposalDocument>
             ) : (
@@ -367,6 +375,7 @@ const ProposalShare: React.FC = () => {
                   </p>
                 </div>
 
+                {acceptanceError ? <p role="alert" className="text-sm text-destructive">{acceptanceError}</p> : null}
                 {answerPanel}
 
                 {quote ? (

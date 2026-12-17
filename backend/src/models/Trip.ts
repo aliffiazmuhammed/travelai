@@ -181,6 +181,8 @@ export interface ITrip extends Document {
    * creator/audit field only.
    */
   members: ITripMember[];
+  appliedEnquiryInviteHashes?: string[];
+  appliedGroupInviteClaims?: string[];
   /**
    * Optimistic-concurrency counter (Milestone 6 §3.6). Bumped by schema hooks
    * on every write; clients send `baseRev` and get a 409 when it is stale.
@@ -443,6 +445,8 @@ const tripSchema = new Schema<ITrip>(
       type: [tripMemberSchema],
       default: [],
     },
+    appliedEnquiryInviteHashes: { type: [String], default: undefined, select: false },
+    appliedGroupInviteClaims: { type: [String], default: undefined, select: false },
     rev: {
       type: Number,
       default: 1,

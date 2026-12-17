@@ -11,6 +11,7 @@ import Trip from '../../models/Trip.js';
 import {
   acceptAgencyProposal,
   createAgencyProposalLink,
+  markAgencyProposalSentExternally,
 } from './proposals.js';
 import { acceptQuote } from './quotes.js';
 import {
@@ -54,6 +55,7 @@ const original = {
   enquiryFindOneAndUpdate: AgencyEnquiry.findOneAndUpdate,
   linkCreate: AgencyProposalLink.create,
   linkFindOne: AgencyProposalLink.findOne,
+  linkFindOneAndUpdate: AgencyProposalLink.findOneAndUpdate,
   linkUpdateOne: AgencyProposalLink.updateOne,
   agencyFindById: Agency.findById,
   tripFindOne: Trip.findOne,
@@ -91,6 +93,7 @@ function quoteQuery(value: any): any {
   quoteNumber: 'QT-2026-0077',
   quoteVersion: 2,
   templateName: 'Classic',
+  expiresAt: new Date('2099-12-31T00:00:00.000Z'),
 });
 (AgencyQuote as any).findOne = (filter: any) => {
   if (!quoteRow) return quoteQuery(null);
@@ -154,7 +157,7 @@ let tripLinked = true;
   }
   return chain({ ...enquiryRow });
 };
-(AgencyProposalLink as any).create = async (doc: any) => ({
+(AgencyProposalLink as any).create = async (doc: any) => (linkRow = {
   _id: LINK_ID,
   createdAt: new Date('2026-10-29T09:00:00.000Z'),
   revokedAt: null,
@@ -162,6 +165,13 @@ let tripLinked = true;
   ...doc,
 });
 (AgencyProposalLink as any).findOne = async () => linkRow;
+(AgencyProposalLink as any).findOneAndUpdate = async (filter: any, update: any) => {
+  if (!linkRow || (filter.acceptedAt === null && linkRow.acceptedAt) ||
+      (filter.externalSentAt === null && linkRow.externalSentAt)) return null;
+  Object.assign(linkRow, update.$set);
+  if (update.$unset?.deliveryPending) delete linkRow.deliveryPending;
+  return linkRow;
+};
 (AgencyProposalLink as any).updateOne = async (_filter: any, update: any) => {
   if (linkRow && update?.$set) Object.assign(linkRow, update.$set);
   return { matchedCount: 1 };
@@ -227,8 +237,7 @@ function collect(channel: string): EnquiryEvent[] {
   return events;
 }
 
-async function mint(): Promise<string[]> {
-  const events = collect(userChannel(USER_ID));
+async function sendPdf() {
   await createAgencyProposalLink({
     agencyId: AGENCY_ID,
     tripId: TRIP_ID,
@@ -236,6 +245,18 @@ async function mint(): Promise<string[]> {
     actorId: ACTOR_ID,
     role: 'planner',
   });
+  await markAgencyProposalSentExternally({
+    agencyId: AGENCY_ID,
+    tripId: TRIP_ID,
+    linkId: LINK_ID,
+    actorId: ACTOR_ID,
+    role: 'planner',
+  });
+}
+
+async function mint(): Promise<string[]> {
+  const events = collect(userChannel(USER_ID));
+  await sendPdf();
   return events.map((event) => event.type);
 }
 
@@ -243,13 +264,7 @@ test('sending a proposal moves the lead to quoted, then notifies the traveller',
   reset();
   const events = collect(userChannel(USER_ID));
 
-  await createAgencyProposalLink({
-    agencyId: AGENCY_ID,
-    tripId: TRIP_ID,
-    exportId: EXPORT_ID,
-    actorId: ACTOR_ID,
-    role: 'planner',
-  });
+  await sendPdf();
 
   // The status frame comes first so every screen resyncs to "quoted".
   assert.deepEqual(
@@ -275,13 +290,7 @@ test('a won lead keeps its status when another proposal goes out', async () => {
   enquiryRow.status = 'won';
   const events = collect(userChannel(USER_ID));
 
-  await createAgencyProposalLink({
-    agencyId: AGENCY_ID,
-    tripId: TRIP_ID,
-    exportId: EXPORT_ID,
-    actorId: ACTOR_ID,
-    role: 'planner',
-  });
+  await sendPdf();
 
   assert.equal(enquiryRow.status, 'won');
   assert.deepEqual(
@@ -339,6 +348,22 @@ test('the traveller accepting a proposal wins the lead behind it', async () => {
   assert.equal(events.length, 1);
 });
 
+test('a shared proposal retry completes an acceptance interrupted before the lead write', async () => {
+  reset();
+  enquiryRow.status = 'quoted';
+  const acceptedAt = new Date('2026-10-29T09:00:00.000Z');
+  Object.assign(quoteRow, { status: 'accepted', acceptedAt, acceptedViaProposalLinkId: LINK_ID });
+  const events = collect(userChannel(USER_ID));
+
+  assert.equal((await acceptAgencyProposal('raw-token')).acceptedAt, acceptedAt);
+  assert.equal(enquiryRow.status, 'won');
+  assert.equal(linkRow.acceptedAt, acceptedAt);
+  enquiryRow.status = 'lost';
+  await acceptAgencyProposal('raw-token');
+  assert.equal(enquiryRow.status, 'lost');
+  assert.equal(events.length, 1);
+});
+
 test('a quote accepted on the phone closes the lead its client came from', async () => {
   reset();
   enquiryRow.status = 'quoted';
@@ -383,6 +408,7 @@ process.on('exit', () => {
   (AgencyProposalLink as any).create = original.linkCreate;
   (AgencyProposalLink as any).findOne = original.linkFindOne;
   (AgencyProposalLink as any).updateOne = original.linkUpdateOne;
+  (AgencyProposalLink as any).findOneAndUpdate = original.linkFindOneAndUpdate;
   (Agency as any).findById = original.agencyFindById;
   (Trip as any).findOne = original.tripFindOne;
   (AgencyAudit as any).create = original.auditCreate;

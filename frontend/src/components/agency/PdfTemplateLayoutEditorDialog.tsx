@@ -27,7 +27,8 @@ interface PdfTemplateLayoutEditorDialogProps {
   onOpenChange: (open: boolean) => void;
   agencyId: string;
   template: AgencyTemplate;
-  version: AgencyTemplateVersion;
+  version: Pick<AgencyTemplateVersion, 'version'>;
+  initialSelection?: { page: number; slotId: string };
   onSaved: (result: {
     template: AgencyTemplate;
     version: AgencyTemplateVersion;
@@ -42,7 +43,7 @@ interface PdfTemplateLayoutEditorDialogProps {
  */
 const PdfTemplateLayoutEditorDialog: React.FC<
   PdfTemplateLayoutEditorDialogProps
-> = ({ open, onOpenChange, agencyId, template, version, onSaved }) => {
+> = ({ open, onOpenChange, agencyId, template, version, initialSelection, onSaved }) => {
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [slotMap, setSlotMap] = useState<AgencyPdfSlotMap | null>(null);
   const [tokens, setTokens] = useState<AgencyPdfTokenOption[]>([]);
@@ -112,6 +113,7 @@ const PdfTemplateLayoutEditorDialog: React.FC<
         audience={template.audience}
         tokens={tokens}
         initialSlotMap={slotMap}
+        initialSelection={initialSelection}
         saving={saving}
         saveLabel="Save as new version"
         title={`Edit layout · ${template.name} v${version.version}`}

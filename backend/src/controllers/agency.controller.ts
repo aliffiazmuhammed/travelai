@@ -66,16 +66,19 @@ import {
   createAgencyExport,
   listAgencyExports,
   previewAgencyExport,
+  previewBuiltinProposalDesign,
   projectAgencyExport,
   readAgencyExportDownload,
   retryAgencyExport,
 } from '../services/agency/exports/exports.js';
+import { proposalDesignSchema } from '../schemas/agency.schema.js';
 import {
   acceptAgencyProposal,
   createAgencyProposalLink,
   getAgencyProposal,
   getAgencyProposalSharePreview,
   listAgencyProposalLinks,
+  markAgencyProposalSentExternally,
   projectAgencyProposalLink,
   readAgencyProposalPdf,
   revokeAgencyProposalLink,
@@ -291,6 +294,8 @@ export const createAgencyTripHandler = catchAsync(
       userId: req.userId!,
       role,
       title: String(req.body?.title || ''),
+      destination: req.body?.destination,
+      startEmpty: req.body?.startEmpty,
       startDate: req.body?.startDate,
       endDate: req.body?.endDate,
       assignedTo: req.body?.assignedTo,
@@ -561,13 +566,13 @@ export const saveAgencyQuoteHandler = catchAsync(
 export const sendAgencyQuoteHandler = catchAsync(
   async (req: AgencyAccessRequest, res: Response) => {
     const { agency, role } = agencyContext(req);
-    const { quote, proposal } = await sendQuote({
+    const { quote, proposal, delivery } = await sendQuote({
       agencyId: String(agency._id),
       tripId: guardedTripId(req),
       role,
       actorId: req.userId!,
     });
-    res.json({ success: true, quote: projectQuote(quote, role), proposal });
+    res.json({ success: true, quote: projectQuote(quote, role), proposal, delivery });
   }
 );
 
@@ -583,6 +588,7 @@ export const shareAgencyQuoteHandler = catchAsync(
       tripId: guardedTripId(req),
       actorId: req.userId!,
       role,
+      expectedQuoteId: typeof req.body?.quoteId === 'string' ? req.body.quoteId : undefined,
     });
     res.json({
       success: true,
@@ -976,6 +982,18 @@ export const listAgencyExportsHandler = catchAsync(
   }
 );
 
+export const previewBuiltinProposalDesignHandler = catchAsync(
+  async (req: AgencyAccessRequest, res: Response) => {
+    const { agency } = agencyContext(req);
+    const { html, pageCount } = await previewBuiltinProposalDesign(
+      String(agency._id),
+      { name: agency.name, branding: agency.toObject().branding },
+      proposalDesignSchema.parse(req.body),
+    );
+    res.json({ success: true, html, pageCount });
+  }
+);
+
 export const previewAgencyExportHandler = catchAsync(
   async (req: AgencyAccessRequest, res: Response) => {
     const { agency, role } = agencyContext(req);
@@ -1012,6 +1030,8 @@ export const createAgencyExportHandler = catchAsync(
       trip: req.trip,
       templateId: req.body?.templateId,
       quoteId: req.body?.quoteId,
+      expectedTemplateVersion: req.body?.expectedTemplateVersion,
+      expectedQuoteUpdatedAt: req.body?.expectedQuoteUpdatedAt,
     });
     res.status(202).json({
       success: true,
@@ -1142,6 +1162,20 @@ export const listAgencyProposalLinksHandler = catchAsync(
       role,
     });
     res.json({ success: true, links });
+  }
+);
+
+export const markAgencyProposalSentExternallyHandler = catchAsync(
+  async (req: AgencyAccessRequest, res: Response) => {
+    const { agency, role } = agencyContext(req);
+    const link = await markAgencyProposalSentExternally({
+      agencyId: String(agency._id),
+      tripId: guardedTripId(req),
+      linkId: String(req.params.shareId || ''),
+      actorId: req.userId!,
+      role,
+    });
+    res.json({ success: true, link });
   }
 );
 

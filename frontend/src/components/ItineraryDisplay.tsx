@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef, useImperativeHandle } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Calendar,
@@ -13,10 +13,12 @@ import {
   Maximize2,
   ChevronDown,
   MoreHorizontal,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDestructive } from "@/components/ui/confirm-destructive";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +61,7 @@ import type { LatLng } from "@/lib/geo";
 import { avatarSrc } from "@/lib/avatar";
 import { swapDayPlans } from "@/lib/weatherRouting";
 import { applyActivityEdit, applyStayEdit } from "@/lib/proposalApply";
+import { reapplyAgencyItineraryEdits } from "@/lib/agencyItineraryConflict";
 import type {
   ActivityItem,
   CustomRoute,
@@ -122,7 +125,13 @@ interface ItineraryDisplayProps {
   /** The viewer's user id — used to drop their own entry from the stack. */
   currentUserId?: string;
   onStatusChange?: (newStatus: "draft" | "planned" | "ongoing" | "completed") => void;
-  onSave?: (updatedDetails: ItineraryData) => Promise<void>;
+  onSave?: (updatedDetails: ItineraryData, baseRev?: number) => Promise<void | Trip>;
+  tripRevision?: number;
+  flushSaveRef?: React.Ref<() => Promise<boolean>>;
+  onOpenExport?: () => void;
+  focusDay?: number;
+  startAtJoinRequests?: boolean;
+  onJoinRequestsChanged?: () => void;
   isSaving?: boolean;
   /** Called whenever the server returns an updated trip (granular edit or version restore). */
   onTripUpdated?: (trip: Trip) => void;
@@ -140,6 +149,7 @@ interface ItineraryDisplayProps {
   customRoutes?: CustomRoute[];
   /** Planned trip start date — drives per-day weather advisories (Milestone 4.4). */
   startDate?: string;
+  endDate?: string;
   /** Whether the feedback/rating cards may render (defaults to true). */
   canRate?: boolean;
   /** Called after the user rates the itinerary. */
@@ -270,6 +280,12 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   currentUserId,
   onStatusChange,
   onSave,
+  tripRevision,
+  flushSaveRef,
+  onOpenExport,
+  focusDay,
+  startAtJoinRequests,
+  onJoinRequestsChanged,
   isSaving,
   onTripUpdated,
   feedback,
@@ -279,6 +295,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   finance,
   customRoutes,
   startDate,
+  endDate,
   canRate = true,
   onFeedbackSubmitted,
   onBackToList,
@@ -300,7 +317,85 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     safeData.day_by_day_itinerary
   );
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [agencySaving, setAgencySaving] = useState(false);
+  const [agencySaveError, setAgencySaveError] = useState<"failed" | "conflict" | null>(null);
+  const [resolveConflictOpen, setResolveConflictOpen] = useState(false);
+  const agencyDraft = useRef<{
+    details: ItineraryData;
+    base: ItineraryData;
+    baseRev?: number;
+  } | null>(null);
+  const agencySaveInFlight = useRef<Promise<boolean> | null>(null);
+  const agencyConflict = useRef(false);
   const railMapVisible = useRailMapVisible();
+
+  const stageAgencyEdit = useCallback((details: ItineraryData) => {
+    agencyDraft.current = {
+      details,
+      base: agencyDraft.current?.base ?? { ...data, ...safeData },
+      baseRev: agencyDraft.current ? agencyDraft.current.baseRev : tripRevision,
+    };
+    setItinerary(details.day_by_day_itinerary);
+    setHasUnsavedChanges(true);
+    if (!agencyConflict.current) setAgencySaveError(null);
+  }, [data, safeData, tripRevision]);
+
+  const flushAgencySave = useCallback((): Promise<boolean> => {
+    if (agencySaveInFlight.current) return agencySaveInFlight.current;
+    if (!agencyDraft.current) return Promise.resolve(true);
+    if (!onSave || agencyConflict.current) return Promise.resolve(false);
+
+    const save = async () => {
+      setAgencySaving(true);
+      setAgencySaveError(null);
+      try {
+        while (agencyDraft.current) {
+          const draft = agencyDraft.current;
+          const saved = await onSave(draft.details, draft.baseRev);
+          const pending = agencyDraft.current;
+          if (pending === draft) {
+            agencyDraft.current = null;
+            setHasUnsavedChanges(false);
+          } else if (pending && saved) {
+            pending.base = draft.details;
+            pending.baseRev = saved.rev;
+          }
+          if (saved) onTripUpdated?.(saved);
+        }
+        return true;
+      } catch (err) {
+        agencyConflict.current = isRevConflict(err);
+        setAgencySaveError(agencyConflict.current ? "conflict" : "failed");
+        return false;
+      } finally {
+        setAgencySaving(false);
+      }
+    };
+    agencySaveInFlight.current = save().finally(() => {
+      agencySaveInFlight.current = null;
+    });
+    return agencySaveInFlight.current;
+  }, [onSave, onTripUpdated]);
+
+  useImperativeHandle(flushSaveRef, () => flushAgencySave, [flushAgencySave]);
+
+  const resolveAgencyConflict = async () => {
+    if (!tripId) return;
+    try {
+      const fresh = await api.getTrip(tripId);
+      const draft = agencyDraft.current;
+      if (!draft) return;
+      const latest = { ...fresh.tripDetails, ...withItineraryDefaults(fresh.tripDetails) };
+      const details = reapplyAgencyItineraryEdits(draft.base, draft.details, latest);
+      agencyDraft.current = { details, base: latest, baseRev: fresh.rev };
+      agencyConflict.current = false;
+      setItinerary(details.day_by_day_itinerary);
+      setResolveConflictOpen(false);
+      await flushAgencySave();
+    } catch {
+      toast.error("Could not load the latest itinerary. Your edits are still here.");
+    }
+  };
 
   /**
    * F12b/F12d/F12f: compose a TravelAI proposal set into the itinerary snapshot
@@ -322,8 +417,9 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         itinerary.find((day) => day.day === dayNumber);
 
       let days = itinerary;
-      let tripTitle = safeData.trip_title;
-      let budget = safeData.budget_per_person;
+      const currentDetails = agencyDraft.current?.details ?? (agencyTrip ? { ...data, ...safeData } : safeData);
+      let tripTitle = currentDetails.trip_title;
+      let budget = currentDetails.budget_per_person;
 
       for (const proposal of proposals) {
         if (proposal.kind === "swap_days") {
@@ -392,14 +488,21 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
       }
 
       const next: ItineraryData = {
-        ...safeData,
+        ...currentDetails,
         trip_title: tripTitle,
         budget_per_person: budget,
         day_by_day_itinerary: days,
       };
-      await onSave(next); // throws on 409 REV_CONFLICT → upstream medicine applies
+      if (agencyTrip) {
+        stageAgencyEdit(next);
+        if (!await flushAgencySave()) {
+          throw new Error("Your changes are still in the itinerary. Check its save status.");
+        }
+        return;
+      }
+      await onSave(next);
     },
-    [onSave, safeData, itinerary]
+    [onSave, safeData, data, itinerary, agencyTrip, stageAgencyEdit, flushAgencySave]
   );
   /** Mirror for the live-tier callback (E4b): the SSE hook reads it from a ref. */
   const hasUnsavedChangesRef = useRef<boolean>(false);
@@ -421,10 +524,10 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
    * overwrites state while there are unsaved local edits (the conflict toast
    * is the reconciliation path instead). */
   const liveRefresh = async () => {
-    if (!isRealTrip || !tripId || hasUnsavedChangesRef.current) return;
+    if (!isRealTrip || !tripId || hasUnsavedChangesRef.current || agencyDraft.current) return;
     try {
       const fresh = await api.getTrip(tripId);
-      if (hasUnsavedChangesRef.current) return;
+      if (hasUnsavedChangesRef.current || agencyDraft.current) return;
       setItinerary(fresh.tripDetails.day_by_day_itinerary);
       onTripUpdated?.(fresh);
     } catch {
@@ -438,7 +541,10 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   // handed down to the chat drawer — frames land in it while the drawer is
   // closed, and duplicates are impossible because dedupe happens by `_id`.
   // Opening and closing the drawer is what drives the read marker upstream.
-  const [activeTab, setActiveTab] = useState<string>("timeline");
+  const [activeTab, setActiveTab] = useState<string>(startAtJoinRequests ? "people" : "timeline");
+  useEffect(() => {
+    if (focusDay) setActiveTab("timeline");
+  }, [focusDay]);
 
   const commentsController = useTripComments(
     showDiscussion ? tripId : undefined,
@@ -548,6 +654,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     window.requestAnimationFrame(() => {
       const node = timelineRef.current;
       if (!node) return;
+      node.focus({ preventScroll: true });
       const top = node.getBoundingClientRect().top + window.scrollY - 128;
       window.scrollTo({ top, behavior: "smooth" });
     });
@@ -723,6 +830,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   };
 
   useEffect(() => {
+    if (agencyDraft.current) return;
     setItinerary(safeData.day_by_day_itinerary);
     setHasUnsavedChanges(false);
   }, [safeData]);
@@ -730,12 +838,23 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   const handleUpdateItinerary = (
     updated: ItineraryData["day_by_day_itinerary"]
   ) => {
+    if (agencyTrip) {
+      stageAgencyEdit({
+        ...(agencyDraft.current?.details ?? { ...data, ...safeData }),
+        day_by_day_itinerary: updated,
+      });
+      return;
+    }
     setItinerary(updated);
     setHasUnsavedChanges(true);
   };
 
   const handleSaveTrigger = async () => {
     if (!onSave) return;
+    if (agencyTrip) {
+      await flushAgencySave();
+      return;
+    }
     const updatedDetails: ItineraryData = {
       ...safeData,
       day_by_day_itinerary: itinerary,
@@ -744,9 +863,30 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     setHasUnsavedChanges(false);
   };
 
+  const addAgencyDay = () => {
+    const day = itinerary.length + 1;
+    handleUpdateItinerary([...itinerary, {
+      day,
+      title: `Day ${day}`,
+      activities: [],
+      stay_recommendations: [],
+      transport: [],
+      food_spots: [],
+      pro_tip: [],
+      permit_required: false,
+    }]);
+    focusEditor();
+  };
+
   // Debounced autosave for local-only edits (add / delete / rename)
   useEffect(() => {
-    if (!hasUnsavedChanges || !autoSaveEnabled || !onSave || isSaving || isPersisting) {
+    if (!hasUnsavedChanges || !autoSaveEnabled || !onSave) return;
+    if (agencyTrip) {
+      if (agencySaving || agencySaveError) return;
+      const timer = setTimeout(() => void flushAgencySave(), AUTOSAVE_DELAY);
+      return () => clearTimeout(timer);
+    }
+    if (isSaving || isPersisting) {
       return;
     }
     const timer = setTimeout(() => {
@@ -757,7 +897,23 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         });
     }, AUTOSAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [hasUnsavedChanges, itinerary, autoSaveEnabled, onSave, isSaving, isPersisting, data]);
+  }, [hasUnsavedChanges, itinerary, autoSaveEnabled, onSave, isSaving, isPersisting, data, safeData, agencyTrip, agencySaving, agencySaveError, flushAgencySave]);
+
+  /** E4: "Reload latest" for a 409 conflict — replace local state wholesale. */
+  const reloadLatest = useCallback(async () => {
+    if (!isRealTrip || !tripId) return;
+    try {
+      const fresh = await api.getTrip(tripId);
+      setItinerary(fresh.tripDetails.day_by_day_itinerary);
+      setHasUnsavedChanges(false);
+      onTripUpdated?.(fresh);
+      toast.success("Reloaded the latest version of this trip.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not reload the trip."
+      );
+    }
+  }, [isRealTrip, tripId, onTripUpdated]);
 
   /**
    * Persists a granular change (single activity / reorder / day move).
@@ -800,30 +956,18 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         setIsPersisting(false);
       }
     },
-    [hasUnsavedChanges, onSave, safeData, itinerary, onTripUpdated]
+    [hasUnsavedChanges, onSave, safeData, itinerary, onTripUpdated, reloadLatest]
   );
-
-  /** E4: "Reload latest" for a 409 conflict — replace local state wholesale. */
-  const reloadLatest = async () => {
-    if (!isRealTrip || !tripId) return;
-    try {
-      const fresh = await api.getTrip(tripId);
-      setItinerary(fresh.tripDetails.day_by_day_itinerary);
-      setHasUnsavedChanges(false);
-      onTripUpdated?.(fresh);
-      toast.success("Reloaded the latest version of this trip.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Could not reload the trip."
-      );
-    }
-  };
 
   const handleUpdateActivity = (
     dayNumber: number,
     activityIndex: number,
     activity: ActivityItem
   ) => {
+    if (agencyTrip) {
+      handleUpdateItinerary(replaceActivity(itinerary, dayNumber, activityIndex, activity));
+      return;
+    }
     const previous = itinerary;
     setItinerary((prev) => replaceActivity(prev, dayNumber, activityIndex, activity));
 
@@ -844,6 +988,10 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
       if (Number(d.day) !== Number(dayNumber)) return d;
       return { ...d, activities: order.map((i) => d.activities[i]) };
     });
+    if (agencyTrip) {
+      handleUpdateItinerary(next);
+      return;
+    }
     setItinerary(next);
 
     if (!isRealTrip || !tripId) {
@@ -863,6 +1011,10 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     const [moved] = reordered.splice(fromIndex, 1);
     reordered.splice(toIndex, 0, moved);
     const renumbered = reordered.map((d, i) => ({ ...d, day: i + 1 }));
+    if (agencyTrip) {
+      handleUpdateItinerary(renumbered);
+      return;
+    }
     setItinerary(renumbered);
 
     if (!isRealTrip || !tripId) {
@@ -890,6 +1042,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   ];
   const activeSecondary = secondaryTabs.find((tab) => tab.value === activeTab);
   const ActiveSecondaryIcon = activeSecondary?.icon ?? MoreHorizontal;
+  const needsFirstDay = agencyTrip && itinerary.length === 0;
 
   return (
     <div className="space-y-8 animate-fade-in max-w-6xl mx-auto pb-16">
@@ -908,18 +1061,58 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
           currentUserId={currentUserId}
           onStatusChange={onStatusChange}
           onSave={onSave ? handleSaveTrigger : undefined}
-          isSaving={isSaving || isPersisting}
+          isSaving={isSaving || isPersisting || agencySaving}
           hasUnsavedChanges={hasUnsavedChanges}
           onBackToList={onBackToList}
           onNewPlan={onNewPlan}
           hideShare={agencyTrip}
           publication={publication}
           onPublicationChange={onPublicationChange}
+          onInvitePeople={showPeopleTab && isOwner && !agencyTrip ? () => setInviteOpen(true) : undefined}
           members={sortedRoster}
           memberCount={members?.length}
           startDate={startDate}
-          onEditPlan={onSave ? focusEditor : undefined}
+          endDate={endDate}
+          onOpenExport={onOpenExport}
+          onEditPlan={onSave ? (needsFirstDay ? addAgencyDay : focusEditor) : undefined}
+          editPlanLabel={needsFirstDay ? "Add first day" : undefined}
         />
+      )}
+
+      {agencyTrip && onSave && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p role="status" className={agencySaveError ? "text-destructive" : "text-muted-foreground"}>
+            {agencySaving
+              ? "Saving…"
+              : agencySaveError === "conflict"
+                ? "Save conflict. Someone updated this trip. Your edits are still here."
+                : agencySaveError
+                  ? "Save failed. Your edits are still here."
+                  : hasUnsavedChanges
+                    ? "Unsaved changes"
+                    : "All changes saved"}
+          </p>
+          {agencySaveError === "failed" && (
+            <Button type="button" size="sm" variant="outline" onClick={() => void flushAgencySave()}>
+              Retry
+            </Button>
+          )}
+          {agencySaveError === "conflict" && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setResolveConflictOpen(true)}>
+              Resolve conflict
+            </Button>
+          )}
+          <ConfirmDestructive
+            open={resolveConflictOpen}
+            onOpenChange={setResolveConflictOpen}
+            tone="warning"
+            title="Apply your edits to the latest itinerary?"
+            description="Your edits will replace any overlapping changes. If both versions changed the day list, your day list will be used. Other saved fields will be kept."
+            confirmLabel="Apply my edits"
+            cancelLabel="Back to itinerary"
+            onConfirm={resolveAgencyConflict}
+          />
+        </div>
       )}
 
       {/* Highlights — one quiet line of chips, not a second hero. */}
@@ -1041,9 +1234,22 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         {/* TAB 1: Day Timeline View */}
         <TabsContent value="timeline" className="outline-hidden animate-fade-in">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-            <div ref={timelineRef} className="min-w-0">
+            <div ref={timelineRef} tabIndex={-1} className="min-w-0">
+              {agencyTrip && onSave && !needsFirstDay && itinerary.length < safeData.duration_days && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mb-4 gap-2"
+                  onClick={addAgencyDay}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Add another day
+                </Button>
+              )}
               <DayTimeline
                 itinerary={itinerary}
+                agencyEditing={agencyTrip}
+                focusDay={focusDay}
                 tripId={tripId}
                 onUpdateItinerary={onSave ? handleUpdateItinerary : undefined}
                 onUpdateActivity={handleUpdateActivity}
@@ -1281,7 +1487,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
               tripId={tripId}
               currentVersion={version}
               hasEdited={hasEdited}
-              canRestore={Boolean(onSave)}
+              canRestore={Boolean(onSave) && !(agencyTrip && (hasUnsavedChanges || agencySaving))}
               onRestored={(updated) => {
                 // Legacy snapshots may predate the current itinerary contract.
                 setItinerary(withItineraryDefaults(updated.tripDetails).day_by_day_itinerary);
@@ -1300,6 +1506,8 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
               myRole={role!}
               agencyTrip={agencyTrip}
               agencyStaff={agencyStaff}
+              focusJoinRequests={startAtJoinRequests}
+              onJoinRequestsChanged={onJoinRequestsChanged}
             />
           </TabsContent>
         )}

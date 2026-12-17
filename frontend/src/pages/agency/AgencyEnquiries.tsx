@@ -95,7 +95,7 @@ import { toast } from 'sonner';
 const errorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
 
-type Filter = 'all' | AgencyEnquiryStatus;
+type Filter = 'all' | 'trip-access' | AgencyEnquiryStatus;
 
 const PAGE_SIZE = 10;
 
@@ -106,10 +106,10 @@ const LOST_REASON_PRESETS = [
   'No response',
 ];
 
-const FILTERS: Array<{ value: Filter; label: string }> = [
+const FILTERS: Array<{ value: Exclude<Filter, 'trip-access'>; label: string }> = [
   { value: 'all', label: 'All' },
   ...AGENCY_ENQUIRY_STATUSES.map((status) => ({
-    value: status as Filter,
+    value: status,
     label: AGENCY_ENQUIRY_STATUS_LABELS[status],
   })),
 ];
@@ -135,6 +135,55 @@ function percent(rate: number): string {
   return `${Math.round(rate * 1000) / 10}%`;
 }
 
+function TripAccessCard({ access, canGrant, busy, onGrant }: {
+  access: NonNullable<AgencyEnquiry['tripAccess']>;
+  canGrant: boolean;
+  busy: string | null;
+  onGrant: (role: 'viewer' | 'commenter') => void;
+}) {
+  const [role, setRole] = useState<'viewer' | 'commenter'>('viewer');
+  const labels = {
+    waiting: 'Awaiting trip access',
+    pending: 'Invite pending',
+    expired: 'Invite expired',
+    joined: 'Traveller joined',
+    unavailable: 'Trip access unavailable',
+  };
+  return (
+    <section aria-label="Traveller trip access" className="space-y-2 rounded-xl border border-agency-line p-3">
+      <h3 className="text-sm font-semibold">Traveller trip access</h3>
+      <p role="status" className="text-xs text-agency-muted">
+        {labels[access.status]}
+        {access.status === 'pending'
+          ? ` · ${access.role === 'viewer' ? 'Viewer' : 'Commenter'} until ${formatAgencyDate(access.expiresAt)}`
+          : null}
+      </p>
+      {access.status === 'unavailable' ? (
+        <p className="text-xs text-agency-muted">Inviting requires an active linked trip and a traveller account.</p>
+      ) : null}
+      {canGrant && (access.status === 'waiting' || access.status === 'expired') ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid gap-1 text-xs font-medium">
+            Access role
+            <select
+              className="h-9 rounded-md border border-agency-line bg-background px-2"
+              value={role}
+              onChange={(event) => setRole(event.target.value === 'commenter' ? 'commenter' : 'viewer')}
+              disabled={busy !== null}
+            >
+              <option value="viewer">Viewer</option>
+              <option value="commenter">Commenter</option>
+            </select>
+          </label>
+          <Button type="button" size="sm" disabled={busy !== null} onClick={() => onGrant(role)}>
+            {busy === 'grant-access' ? 'Granting access…' : 'Grant trip access'}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 interface EnquiryDetailProps {
   enquiry: AgencyEnquiry;
   myId: string | null;
@@ -151,6 +200,8 @@ interface EnquiryDetailProps {
   onAssign: (value: string) => void;
   onConvert: () => void;
   onStartTrip: () => void;
+  onRetryDelivery: () => void;
+  onGrantTripAccess: (role: 'viewer' | 'commenter') => void;
   onSendReply: (body: string) => Promise<void>;
 }
 
@@ -175,6 +226,8 @@ const EnquiryDetail: React.FC<EnquiryDetailProps> = ({
   onAssign,
   onConvert,
   onStartTrip,
+  onRetryDelivery,
+  onGrantTripAccess,
   onSendReply,
 }) => (
   <div className="space-y-5">
@@ -207,6 +260,24 @@ const EnquiryDetail: React.FC<EnquiryDetailProps> = ({
           </Badge>
         ) : null}
       </div>
+      {enquiry.delivery && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+          {enquiry.delivery.inApp === 'shared' && <Badge variant="outline">Shared in enquiry</Badge>}
+          {enquiry.delivery.inApp === 'failed' && (
+            <>
+              <span>Share failed</span>
+              {canPlan && (
+                <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={onRetryDelivery}>
+                  {busy === 'retry-delivery' ? 'Retrying…' : 'Retry'}
+                </Button>
+              )}
+            </>
+          )}
+          {enquiry.delivery.pdf && (
+            <Badge variant="outline">{enquiry.delivery.pdf === 'sent' ? 'Sent externally' : 'PDF link ready to send'}</Badge>
+          )}
+        </div>
+      )}
       <p className="text-xs text-agency-muted">
         {enquiry.createdAt
           ? `Received ${formatAgencyDate(enquiry.createdAt)}`
@@ -308,6 +379,16 @@ const EnquiryDetail: React.FC<EnquiryDetailProps> = ({
         </p>
       ) : null}
     </div>
+
+    {enquiry.tripAccess ? (
+      <TripAccessCard
+        key={enquiry.id}
+        access={enquiry.tripAccess}
+        canGrant={canAssign}
+        busy={busy}
+        onGrant={onGrantTripAccess}
+      />
+    ) : null}
 
     {enquiry.status === 'lost' && enquiry.lostReason ? (
       <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive-ink dark:border-destructive/40 dark:bg-destructive/20">
@@ -432,7 +513,7 @@ const EnquiryDetail: React.FC<EnquiryDetailProps> = ({
             <Button asChild size="sm" className="gap-1.5">
               <Link to={quoteHref}>
                 <Receipt className="h-3.5 w-3.5" />
-                Quote this trip
+                Open linked trip
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -459,10 +540,10 @@ const EnquiryDetail: React.FC<EnquiryDetailProps> = ({
             {enquiry.client
               ? enquiry.package
                 ? 'No client trip is linked to this lead yet. Starting one opens a copy of the package plan with these dates, ready to quote.'
-                : 'No trip is linked to this lead yet. Starting one opens a blank trip with these dates, ready to quote.'
+                : 'Start a trip with these dates and add the first itinerary day.'
               : enquiry.package
                 ? 'Starting a trip turns this lead into a client and opens a copy of the package plan with these dates, ready to quote.'
-                : 'Starting a trip turns this lead into a client and opens a blank trip with these dates, ready to quote.'}
+                : 'Starting a trip creates a client and opens the itinerary with these dates.'}
           </p>
         ) : null}
       </div>
@@ -487,6 +568,9 @@ const AgencyEnquiries: React.FC = () => {
 
   const [enquiries, setEnquiries] = useState<AgencyEnquiry[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
+  const accessQueue = filter === 'trip-access' && canAssign;
+  const statusFilter = filter === 'trip-access' ? (accessQueue ? 'won' : undefined)
+    : filter === 'all' ? undefined : filter;
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [owner, setOwner] = useState<'all' | 'me' | 'unassigned'>('all');
@@ -576,7 +660,8 @@ const AgencyEnquiries: React.FC = () => {
       }
       try {
         const page = await api.getAgencyEnquiries({
-          status: filter === 'all' ? undefined : filter,
+          status: statusFilter,
+          queue: accessQueue ? 'trip-access' : undefined,
           q: debouncedQuery || undefined,
           owner,
           sort,
@@ -601,7 +686,7 @@ const AgencyEnquiries: React.FC = () => {
         if (!quiet) setLoading(false);
       }
     },
-    [filter, pageIndex, debouncedQuery, owner, sort]
+    [accessQueue, statusFilter, pageIndex, debouncedQuery, owner, sort]
   );
 
   useEffect(() => {
@@ -773,12 +858,12 @@ const AgencyEnquiries: React.FC = () => {
         );
         setEnquiries((prev) => {
           const next = prev.map((row) => (row.id === updated.id ? updated : row));
-          if (filter !== 'all' && updated.status !== filter) {
+          if (statusFilter && updated.status !== statusFilter) {
             return next.filter((row) => row.id !== updated.id);
           }
           return next;
         });
-        if (filter !== 'all' && updated.status !== filter) {
+        if (statusFilter && updated.status !== statusFilter) {
           setTotal((count) => Math.max(0, count - 1));
         }
         if (result.claimed) toast.success('Enquiry claimed.');
@@ -789,7 +874,7 @@ const AgencyEnquiries: React.FC = () => {
         setBusy(null);
       }
     },
-    [filter, loadSummary]
+    [statusFilter, loadSummary]
   );
 
   const convert = useCallback(
@@ -803,7 +888,7 @@ const AgencyEnquiries: React.FC = () => {
         );
         setEnquiries((prev) => {
           const next = prev.map((row) => (row.id === updated.id ? updated : row));
-          if (filter !== 'all' && updated.status !== filter) {
+          if (statusFilter && updated.status !== statusFilter) {
             return next.filter((row) => row.id !== updated.id);
           }
           return next;
@@ -820,7 +905,7 @@ const AgencyEnquiries: React.FC = () => {
         setBusy(null);
       }
     },
-    [filter, loadSummary]
+    [statusFilter, loadSummary]
   );
 
   const openEnquiry = (enquiry: AgencyEnquiry) => {
@@ -841,7 +926,7 @@ const AgencyEnquiries: React.FC = () => {
         );
         await loadSummary();
         const params = new URLSearchParams({
-          tab: 'quote',
+          fromEnquiry: '1',
           ...(result.clientId ? { client: result.clientId } : {}),
           adults: String(result.enquiry.party.adults),
           children: String(result.enquiry.party.children),
@@ -857,6 +942,35 @@ const AgencyEnquiries: React.FC = () => {
     },
     [loadSummary, navigate]
   );
+
+  const retryDelivery = async () => {
+    if (!activeAgencyId || !selected?.tripId || !selected.delivery || busy) return;
+    const enquiryId = selected.id;
+    setBusy('retry-delivery');
+    try {
+      await api.shareAgencyQuote(activeAgencyId, selected.tripId, selected.delivery.quoteId);
+      await Promise.all([loadDetail(enquiryId, true), loadPage(true), loadSummary()]);
+      toast.success('Shared in enquiry.');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not share the proposal. Try again.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const grantTripAccess = async (accessRole: 'viewer' | 'commenter') => {
+    if (!selected || !canAssign || busy) return;
+    const enquiryId = selected.id;
+    setBusy('grant-access');
+    try {
+      await api.grantEnquiryTripAccess(enquiryId, accessRole);
+      await Promise.all([loadDetail(enquiryId, true), loadPage(true)]);
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not grant trip access. Try again.'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   // Status moves are available from a row and from the open thread. A loss
   // always asks for the reason first, whichever surface started it.
@@ -1113,17 +1227,17 @@ const AgencyEnquiries: React.FC = () => {
         const next = prev.map((row) =>
           row.id === conversation.id ? { ...row, ...patch } : row
         );
-        if (filter !== 'all' && conversation.status !== filter) {
+        if (statusFilter && conversation.status !== statusFilter) {
           return next.filter((row) => row.id !== conversation.id);
         }
         return next;
       });
-      if (filter !== 'all' && conversation.status !== filter) {
+      if (statusFilter && conversation.status !== statusFilter) {
         setTotal((count) => Math.max(0, count - 1));
       }
       await loadSummary();
     },
-    [filter, loadSummary, selected]
+    [statusFilter, loadSummary, selected]
   );
 
   // Always quote on the client's own trip. A package's source trip is the
@@ -1132,7 +1246,7 @@ const AgencyEnquiries: React.FC = () => {
   const quoteHref = useMemo(() => {
     if (!selected?.client || !selected.tripId) return null;
     const params = new URLSearchParams({
-      tab: 'quote',
+      fromEnquiry: '1',
       client: selected.client.id,
       adults: String(selected.party.adults),
       children: String(selected.party.children),
@@ -1493,16 +1607,16 @@ const AgencyEnquiries: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-agency-line px-3 py-2.5">
           <AgencySegmented
-            ariaLabel="Filter enquiries by status"
+            ariaLabel="Filter enquiries"
             value={filter}
             onChange={changeFilter}
-            options={FILTERS.map((option) => ({
+            options={[...FILTERS.map((option) => ({
               ...option,
               count:
                 option.value === 'all'
                   ? summary?.total ?? total
                   : summary?.byStatus[option.value],
-            }))}
+            })), ...(canAssign ? [{ value: 'trip-access' as const, label: 'Trip access to grant' }] : [])]}
           />
           <p className="text-xs tabular-nums text-agency-muted">
             {total} {total === 1 ? 'lead' : 'leads'}
@@ -1660,8 +1774,10 @@ const AgencyEnquiries: React.FC = () => {
         <AgencyEmptyState
           className="m-4"
           icon={Inbox}
-          title={filter === 'all' ? 'No enquiries yet' : 'Nothing in this status'}
-          body="Publish your directory profile and package cards; the enquiry button on both feeds this inbox. Every submission is rate-limited and consented."
+          title={accessQueue ? 'No trip access to grant' : filter === 'all' ? 'No enquiries yet' : 'Nothing in this status'}
+          body={accessQueue
+            ? 'Won enquiries that need a new or renewed trip invitation will appear here when they match your filters.'
+            : 'Publish your directory profile and package cards; the enquiry button on both feeds this inbox. Every submission is rate-limited and consented.'}
           action={
             filter === 'all' ? undefined : (
               <Button
@@ -1745,6 +1861,8 @@ const AgencyEnquiries: React.FC = () => {
                   onAssign={assignTo}
                   onConvert={() => void convert(selected)}
                   onStartTrip={() => void startTrip(selected)}
+                  onRetryDelivery={() => void retryDelivery()}
+                  onGrantTripAccess={(accessRole) => void grantTripAccess(accessRole)}
                   onSendReply={sendReply}
                 />
               </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import { TravellerBreadcrumbs } from "@/components/traveller/TravellerBreadcrumbs";
 import { api } from "@/services/api";
@@ -24,12 +25,14 @@ const Dashboard: React.FC = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [deletedTrips, setDeletedTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [openJoinQueue, setOpenJoinQueue] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Milestone 6 §3.8: role → UI gating. Cosmetic only — the server enforces.
   const access = useTripAccess(selectedTrip, user?._id);
+  const tripsWithRequests = trips.filter((trip) => trip.role === "owner" && (trip.pendingJoinRequests ?? 0) > 0);
 
   // Fetch all user trips on mount
   useEffect(() => {
@@ -154,10 +157,12 @@ const Dashboard: React.FC = () => {
 
   /** E5 (F16): open a trip from the library via the full-document fetch. */
   const [openingDetail, setOpeningDetail] = useState<boolean>(false);
-  const handleSelectTrip = async (trip: Trip) => {
+  const handleSelectTrip = async (trip: Trip, showJoinQueue = false) => {
     setOpeningDetail(true);
     try {
-      setSelectedTrip(await api.getTrip(trip._id));
+      const detail = await api.getTrip(trip._id);
+      setOpenJoinQueue(showJoinQueue && detail.role === "owner" && detail.workspace !== "agency");
+      setSelectedTrip(detail);
     } catch (err: any) {
       console.error("Failed to open trip:", err);
       toast.error(err.message || "Could not open this trip. Please try again.");
@@ -478,6 +483,8 @@ const Dashboard: React.FC = () => {
               </div>
             )}
             <ItineraryDisplay
+              startAtJoinRequests={openJoinQueue}
+              onJoinRequestsChanged={refreshTripsQuietly}
               data={selectedTrip.tripDetails}
               tripId={selectedTrip._id}
               status={selectedTrip.status || "planned"}
@@ -518,18 +525,36 @@ const Dashboard: React.FC = () => {
           </div>
         ) : (
           /* ALL TRIPS LIBRARY (GRID & LIST) VIEW */
-          <MyTripsView
-            trips={trips}
-            deletedTrips={deletedTrips}
-            onSelectTrip={handleSelectTrip}
-            onDuplicateTrip={handleDuplicateTrip}
-            onDeleteTrip={handleDeleteTrip}
-            onRestoreTrip={handleRestoreTrip}
-            onPurgeTrip={handlePurgeTrip}
-            onNewPlan={() => navigate("/plan")}
-            canDuplicateTrip={(trip) => trip.workspace !== "agency"}
-            travelPageHandle={user?.handle}
-          />
+          <>
+            {tripsWithRequests.length > 0 ? (
+              <section aria-labelledby="pending-join-requests" className="mx-auto mb-5 max-w-6xl space-y-2 rounded-2xl border bg-card p-4">
+                <h2 id="pending-join-requests" className="text-sm font-semibold">Pending join requests</h2>
+                <ul className="flex flex-wrap gap-2">
+                  {tripsWithRequests.map((trip) => (
+                    <li key={trip._id}>
+                      <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal text-left" onClick={() => void handleSelectTrip(trip, true)}>
+                        {trip.title || trip.tripDetails?.trip_title || "Untitled trip"}
+                        {" · "}
+                        {trip.pendingJoinRequests} pending
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <MyTripsView
+              trips={trips}
+              deletedTrips={deletedTrips}
+              onSelectTrip={handleSelectTrip}
+              onDuplicateTrip={handleDuplicateTrip}
+              onDeleteTrip={handleDeleteTrip}
+              onRestoreTrip={handleRestoreTrip}
+              onPurgeTrip={handlePurgeTrip}
+              onNewPlan={() => navigate("/plan")}
+              canDuplicateTrip={(trip) => trip.workspace !== "agency"}
+              travelPageHandle={user?.handle}
+            />
+          </>
         )}
       </main>
     </div>

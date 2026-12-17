@@ -71,6 +71,7 @@ export interface UpdateAgencyInput {
 const BRANDING_KEYS = [
   'logoUrl',
   'mascotUrl',
+  'proposalCoverUrl',
   'primaryColor',
   'accentColor',
   'fontHeading',
@@ -138,6 +139,10 @@ export function buildAgencyUpdate(updates: UpdateAgencyInput): AgencyUpdate {
   }
 
   if (updates.branding) {
+    for (const key of ['proposalShowOverview', 'proposalShowPricing', 'proposalShowPractical']) {
+      const value = updates.branding[key];
+      if (typeof value === 'boolean') $set[`branding.${key}`] = value;
+    }
     for (const key of BRANDING_KEYS) {
       const value = updates.branding[key];
       if (value === undefined || typeof value !== 'string') continue;

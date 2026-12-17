@@ -6,6 +6,8 @@ import {
 import type { AuthenticatedRequest } from '../types/index.js';
 import { AppError } from '../utils/AppError.js';
 import { catchAsync } from '../utils/catchAsync.js';
+import { agencyCan } from '../services/agency/access.js';
+import { acceptEnquiryTripAccess, grantEnquiryTripAccess } from '../services/directory/enquiryTripAccess.js';
 import { parseQuery } from '../utils/parseQuery.js';
 import {
   agencyEnquiryQuerySchema,
@@ -68,11 +70,15 @@ export const createAgencyEnquiryHandler = catchAsync(
 /** `GET /api/agency/enquiries` — the tenant inbox, newest first. */
 export const listAgencyEnquiriesHandler = catchAsync(
   async (req: AgencyAccessRequest, res: Response) => {
-    const { agency } = agencyContext(req);
+    const { agency, role } = agencyContext(req);
     const query = parseQuery(agencyEnquiryQuerySchema, req.query);
+    if (query.queue && !agencyCan(role, 'admin')) {
+      throw new AppError('Only an owner or admin can view the trip access queue.', 403);
+    }
     const page = await listAgencyEnquiries({
       agencyId: String(agency._id),
       status: query.status,
+      queue: query.queue,
       q: query.q,
       owner: query.owner,
       sort: query.sort,
@@ -200,6 +206,31 @@ export const listMyEnquiriesHandler = catchAsync(
 );
 
 /** `GET /api/enquiries/summary` — unread and proposal badges for the nav. */
+export const grantEnquiryTripAccessHandler = catchAsync(
+  async (req: AgencyAccessRequest, res: Response) => {
+    const { agency, role } = agencyContext(req);
+    const tripAccess = await grantEnquiryTripAccess({
+      agencyId: String(agency._id),
+      enquiryId: String(req.params.enquiryId || ''),
+      actorId: req.userId!,
+      actorRole: role,
+      role: req.body?.role,
+    });
+    res.json({ success: true, tripAccess });
+  }
+);
+
+export const acceptEnquiryTripAccessHandler = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!req.userId) throw new AppError('Please sign in to accept this invitation.', 401);
+    const tripAccess = await acceptEnquiryTripAccess({
+      enquiryId: String(req.params.id || ''),
+      userId: String(req.userId),
+    });
+    res.json({ success: true, tripAccess });
+  }
+);
+
 export const getMyEnquirySummaryHandler = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
     if (!req.userId) {

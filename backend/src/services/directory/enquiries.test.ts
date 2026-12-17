@@ -284,7 +284,10 @@ function matchesFilter(row: any, filter: any): boolean {
   thenable(savedTrips.find((row) => matchesFilter(row, filter)) ?? null);
 
 (AgencyMember as any).exists = async (filter: any) =>
-  memberIds.includes(String(filter?.userId)) ? { _id: 'member' } : null;
+  memberIds.includes(String(filter?.userId)) &&
+  (!filter.role || filter.role.$in.includes(String(filter.userId) === OTHER_MEMBER_ID ? inheritedMemberRole : 'planner'))
+    ? { _id: 'member' }
+    : null;
 
 (User as any).find = (filter: any) => {
   const ids = (filter?._id?.$in ?? []).map(String);
@@ -301,7 +304,10 @@ function matchesFilter(row: any, filter: any): boolean {
 (AgencyProposalLink as any).find = (filter: any) =>
   queryChain(proposalLinkRows.filter((row) => matchesFilter(row, filter)));
 
+let inheritedMemberRole = 'planner';
+
 function reset() {
+  inheritedMemberRole = 'planner';
   agencyRow = { _id: AGENCY_ID, name: 'Himalaya Trails', slug: 'himalaya-trails', status: 'active' };
   agencyProfileRow = { _id: PROFILE_ID, agencyId: AGENCY_ID, state: 'published' };
   packageRows = [
@@ -1229,6 +1235,9 @@ test('starting a trip turns the lead into a client and opens exactly one trip', 
   assert.equal(trip.workspace, 'agency');
   assert.equal(String(trip.clientId), CLIENT_ID);
   assert.equal(trip.startDate.toISOString(), '2027-01-10T00:00:00.000Z');
+  assert.equal(String(trip.assignedTo), ACTOR_ID);
+  assert.deepEqual(trip.tripDetails.day_by_day_itinerary, []);
+  assert.equal(trip.tripDetails.duration_days > 0, true);
 
   assert.equal(String(enquiryRows[0].tripId), started.tripId, 'the lead remembers its trip');
   assert.equal(enquiryRows[0].status, 'new', 'opening a trip is not a win');
@@ -1246,6 +1255,7 @@ test('starting a trip turns the lead into a client and opens exactly one trip', 
     role: 'planner',
   });
   assert.equal(again.tripId, started.tripId);
+  assert.equal(String(savedTrips[0].assignedTo), ACTOR_ID);
   assert.equal(savedTrips.length, 1);
   assert.equal(clientRows.length, 1);
 
@@ -1260,6 +1270,21 @@ test('starting a trip turns the lead into a client and opens exactly one trip', 
       }),
     (error: any) => error.statusCode === 404
   );
+});
+
+test('new enquiry trips inherit an eligible assignee and fall back for a viewer', async () => {
+  for (const role of ['planner', 'viewer']) {
+    reset();
+    inheritedMemberRole = role;
+    enquiryRows = [enquiryRow({ status: 'new', userId: USER_ID, assignedTo: OTHER_MEMBER_ID })];
+    await startTripFromEnquiry({
+      agencyId: AGENCY_ID,
+      enquiryId: ENQUIRY_ID,
+      actorId: ADMIN_ID,
+      role: 'admin',
+    });
+    assert.equal(String(savedTrips[0].assignedTo), role === 'planner' ? OTHER_MEMBER_ID : ADMIN_ID);
+  }
 });
 
 test('a package lead gets a copy of the plan and never the catalogue trip itself', async () => {

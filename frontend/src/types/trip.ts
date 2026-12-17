@@ -426,6 +426,8 @@ export interface TripClonedFrom {
 
 export interface Trip {
   _id: string;
+  /** Present on personal dashboard summaries for the trip owner. */
+  pendingJoinRequests?: number;
   title?: string;
   /** Creator's user id (audit trail; Milestone 6 keeps authorization in members[]). */
   userId?: string;
@@ -525,6 +527,7 @@ export interface TripMemberSummary {
 
 /** An invitation as seen in the owner's list — token hints, never raw tokens. */
 export interface TripInviteInfo {
+  enquiry?: { id: string; status: 'joined' | 'revoked' | 'expired' | 'access removed' | 'pending' };
   _id: string;
   role: Exclude<TripRole, 'owner'>;
   kind: 'link' | 'email';
@@ -773,6 +776,7 @@ export interface TripVersionDetails {
 
 export interface TripInput {
   destination: string;
+  title?: string;
   days: number;
   budget: number | string;
   startdate: string;

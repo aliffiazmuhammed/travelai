@@ -112,6 +112,7 @@ export type CreateAgencyEnquiryInput = z.infer<typeof createAgencyEnquirySchema>
 export const agencyEnquiryQuerySchema = z
   .object({
     status: z.enum(AGENCY_ENQUIRY_STATUSES).optional(),
+    queue: z.literal('trip-access').optional(),
     q: z.string().trim().max(120, 'Keep the search under 120 characters.').optional(),
     owner: z.enum(['all', 'me', 'unassigned']).optional(),
     sort: z.enum(['newest', 'oldest', 'activity']).optional(),

@@ -30,7 +30,8 @@ import {
   renderHtmlToPdf,
 } from './pdf.js';
 import { renderExportHtml, type ExportRenderBrand } from './render.js';
-import { renderAgencyPdfTemplate } from './pdfTemplateRender.js';
+import { renderAgencyPdfTemplate, type PdfSlotOverflow } from './pdfTemplateRender.js';
+import { projectClientProposalText } from './proposalText.js';
 import { exportDownloadPath, verifyExportDownload } from './signing.js';
 import {
   resolveAgencyTemplateVersion,
@@ -328,6 +329,7 @@ export type RenderedExportTemplate =
       pdf: Buffer;
       pageCount: number;
       tokens: string[];
+      overflowWarnings: PdfSlotOverflow[];
     };
 
 /**
@@ -358,6 +360,7 @@ async function renderResolvedTemplate(
         pdf: rendered.pdf,
         pageCount: rendered.pageCount,
         tokens: rendered.tokens,
+        overflowWarnings: rendered.overflowWarnings,
       };
     }
     const rendered = renderCustomTemplateHtml({
@@ -520,12 +523,15 @@ export interface AgencyExportPreview {
   /** PDF designs: base64 of the merged document for the browser viewer. */
   pdf?: string;
   pageCount: number;
+  overflowWarnings?: PdfSlotOverflow[];
+  readableProposal?: ReturnType<typeof projectClientProposalText>;
   audience: 'client' | 'internal';
   template: AgencyTemplateProjection;
   quote: {
     _id: string;
     number: string;
     version: number;
+    updatedAt: string | null;
     status: string;
     validUntil: Date | null;
     currency: string;
@@ -539,6 +545,48 @@ export interface AgencyExportPreview {
  * sandboxed iframe, so the page looks exactly like the eventual PDF without a
  * second preview engine drifting from the renderer.
  */
+export async function previewBuiltinProposalDesign(
+  agencyId: string,
+  agency: { name: string; branding?: Record<string, unknown> },
+  design: Record<string, unknown>,
+) {
+  const sampleAgency = { ...agency, branding: { ...agency.branding, ...design } };
+  const brand = await resolveExportBrand(agencyId, sampleAgency);
+  const document = buildExportDocument({
+    agency: sampleAgency,
+    brand: brand.documentAssets,
+    trip: {
+      title: 'A weekend in Jaipur',
+      tripDetails: {
+        trip_title: 'A weekend in Jaipur',
+        destination: 'Jaipur, Rajasthan',
+        duration_days: 2,
+        highlights: ['Historic palaces', 'Local markets'],
+        day_by_day_itinerary: [
+          { day: 1, title: 'Explore the old city', activities: ['Visit the City Palace', 'Browse the local markets'] },
+          { day: 2, title: 'A morning at Amber Fort', activities: ['Guided fort visit', 'Lunch before departure'] },
+        ],
+      },
+    },
+    client: { name: 'Sample traveller' },
+    quote: {
+      number: 'SAMPLE',
+      version: 1,
+      status: 'sent',
+      currency: 'INR',
+      total: 24000,
+      perPerson: 12000,
+      inclusions: ['Accommodation', 'Guided sightseeing'],
+    },
+  });
+  return renderExportHtml(document, {
+    builtinKey: 'brochure',
+    name: 'Signature brochure',
+    audience: 'client',
+    version: 1,
+  }, brand);
+}
+
 export async function previewAgencyExport(
   input: PreviewAgencyExportInput
 ): Promise<AgencyExportPreview> {
@@ -597,9 +645,12 @@ export async function previewAgencyExport(
     engine: rendered.engine,
     ...(rendered.engine === 'html'
       ? { html: rendered.html }
-      : { pdf: rendered.pdf.toString('base64') }),
+      : { pdf: rendered.pdf.toString('base64'), overflowWarnings: rendered.overflowWarnings }),
     pageCount: rendered.pageCount,
     audience: resolved.template.audience,
+    ...(resolved.template.audience === 'client'
+      ? { readableProposal: projectClientProposalText(doc, brand ?? {}) }
+      : {}),
     template: {
       ...projectAgencyTemplate(resolved.template),
       version: resolved.version,
@@ -609,6 +660,7 @@ export async function previewAgencyExport(
           _id: String(quote._id),
           number: quote.number,
           version: Number(quote.version ?? 1),
+          updatedAt: quote.updatedAt?.toISOString() ?? null,
           status: effectiveQuoteStatus(quote),
           validUntil: quote.validUntil ?? null,
           currency: String(quote.currency ?? 'INR'),
@@ -630,7 +682,23 @@ export interface CreateAgencyExportInput {
   trip: any;
   templateId: unknown;
   quoteId?: unknown;
+  expectedTemplateVersion?: number;
+  expectedQuoteUpdatedAt?: string | null;
   schedule?: boolean;
+}
+
+export function assertExportPreviewCurrent(
+  expected: { expectedTemplateVersion?: number; expectedQuoteUpdatedAt?: string | null },
+  actual: { templateVersion: number; quoteUpdatedAt: Date | undefined },
+): void {
+  if (expected.expectedTemplateVersion !== undefined &&
+      actual.templateVersion !== expected.expectedTemplateVersion) {
+    throw new AppError('The design changed. Refresh the preview before generating the PDF.', 409);
+  }
+  if (expected.expectedQuoteUpdatedAt !== undefined &&
+      (actual.quoteUpdatedAt?.toISOString() ?? null) !== expected.expectedQuoteUpdatedAt) {
+    throw new AppError('The quote changed. Refresh the preview before generating the PDF.', 409);
+  }
 }
 
 export async function createAgencyExport(
@@ -660,6 +728,10 @@ export async function createAgencyExport(
     input.quoteId
   );
   assertExportPolicy({ audience: template.audience, role: input.role, quote });
+  assertExportPreviewCurrent(input, {
+    templateVersion: resolved.version,
+    quoteUpdatedAt: quote?.updatedAt,
+  });
 
   const job = await AgencyExport.create({
     agencyId: input.agencyId,
@@ -669,6 +741,7 @@ export async function createAgencyExport(
           quoteId: quote._id,
           quoteNumber: quote.number,
           quoteVersion: quote.version,
+          ...(input.expectedQuoteUpdatedAt ? { quoteUpdatedAt: quote.updatedAt } : {}),
         }
       : {}),
     templateId: template._id,
@@ -850,6 +923,9 @@ export async function processAgencyExport(
         'The quote used by this export is no longer available.',
         409
       );
+    }
+    if (job.quoteUpdatedAt && quote?.updatedAt?.getTime() !== job.quoteUpdatedAt.getTime()) {
+      throw new AppError('The quote changed after preview. Preview the proposal again and generate a new PDF.', 409);
     }
 
     const client = trip.clientId

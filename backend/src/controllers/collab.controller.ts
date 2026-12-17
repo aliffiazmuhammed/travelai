@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import TripInvite from '../models/TripInvite.js';
+import Trip from '../models/Trip.js';
 import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -212,14 +213,33 @@ export const createTripInviteHandler = catchAsync(
 /** GET /api/itinerary/:id/invites — hints only; raw tokens never come back. */
 export const listTripInvites = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const { trip } = tripContext(req);
-    const invites = await TripInvite.find({ tripId: trip._id })
+    const { trip, agencyStaff } = tripContext(req);
+    const canViewEnquiryInvites = agencyStaff && trip.workspace === 'agency';
+    const invites = await TripInvite.find({
+      tripId: trip._id,
+      ...(canViewEnquiryInvites ? {} : { enquiryId: null }),
+    })
       .sort({ createdAt: -1 })
       .limit(50);
+    const applied = invites.some((invite) => invite.enquiryId)
+      ? (await Trip.findById(trip._id).select('+appliedEnquiryInviteHashes').lean())?.appliedEnquiryInviteHashes
+      : undefined;
 
     res.status(200).json({
       success: true,
-      invites: invites.map((invite) => projectInvite(invite)),
+      invites: invites.map((invite) => {
+        const projected = projectInvite(invite);
+        if (!invite.enquiryId) return projected;
+        const joined = trip.members?.some((member: { userId: unknown }) => String(member.userId) === String(invite.recipientId));
+        const used = applied?.includes(invite.tokenHash) || (!invite.enquiryClaimed && projected.usedCount > 0);
+        const status = joined ? 'joined' : invite.revokedAt ? 'revoked'
+          : invite.expiresAt <= new Date() ? 'expired' : used ? 'access removed' : 'pending';
+        return {
+          ...projected,
+          tokenHint: '',
+          enquiry: { id: String(invite.enquiryId), status },
+        };
+      }),
     });
   }
 );
@@ -563,8 +583,12 @@ export const acceptInvite = catchAsync(
     });
 
     // Link the ledger participant when names align (§3.9) — best effort only.
-    const linked = linkParticipant(result.trip, String(req.userId), user?.email);
-    if (linked) await result.trip.save();
+    try {
+      const linked = linkParticipant(result.trip, String(req.userId), user?.email);
+      if (linked) await result.trip.save();
+    } catch (error) {
+      console.warn('Could not link the invitee to a trip participant:', error);
+    }
 
     res.status(200).json({
       success: true,

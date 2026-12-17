@@ -1,11 +1,14 @@
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import Trip from '../../models/Trip.js';
+import TripInvite from '../../models/TripInvite.js';
 import {
   hashToken,
   inviteLinkFor,
   linkOriginHints,
   mintInviteToken,
   pickLinkOrigin,
+  redeemInvite,
   resolveMaxUses,
   resolveTtlHours,
   tokenHint,
@@ -44,6 +47,99 @@ function fakeTrip(): any {
     markModified() {},
   };
 }
+
+function mockGroupInvite(t: TestContext) {
+  const trip = { _id: 'trip-1', members: [] as Array<{ userId: string; role: string }> };
+  const invite = {
+    _id: 'group-invite-1', tripId: trip._id, role: 'viewer',
+    acceptedBy: new Set<string>(), reservedBy: new Set<string>(),
+  };
+  const applied = new Set<string>();
+  const state = { invalid: false, failTripWrite: false, beforeClaim: () => {} };
+  t.mock.method(TripInvite, 'findOne', async () => state.invalid ? null : invite);
+  t.mock.method(Trip, 'findOne', async () => trip);
+  t.mock.method(TripInvite, 'findOneAndUpdate', async (
+    filter: Record<string, unknown>,
+    update: { $addToSet: { acceptedBy: string; reservedBy: string } },
+  ) => {
+    state.beforeClaim();
+    const { acceptedBy: userId, reservedBy } = update.$addToSet;
+    assert.equal(reservedBy, userId);
+    assert.equal(filter.revokedAt, null);
+    assert.deepEqual(filter.$expr, { $gt: ['$expiresAt', '$$NOW'] });
+    assert.deepEqual(filter.$or, [
+      { reservedBy: userId },
+      {
+        acceptedBy: { $ne: userId },
+        $expr: { $lt: [{ $size: { $ifNull: ['$acceptedBy', []] } }, '$maxUses'] },
+      },
+    ]);
+    if (state.invalid || (!invite.reservedBy.has(userId) && invite.acceptedBy.size >= 1)) return null;
+    invite.acceptedBy.add(userId);
+    invite.reservedBy.add(userId);
+    return invite;
+  });
+  const writeMember = t.mock.method(Trip, 'updateOne', async (
+    filter: Record<string, unknown>,
+    update: {
+      $push: { members: { userId: string; role: string } };
+      $addToSet: { appliedGroupInviteClaims: string };
+    },
+  ) => {
+    const { members: member } = update.$push;
+    const key = update.$addToSet.appliedGroupInviteClaims;
+    assert.ok(invite.acceptedBy.has(member.userId));
+    assert.deepEqual(filter.appliedGroupInviteClaims, { $ne: key });
+    assert.deepEqual(filter[`members.${env.TRIP_MAX_MEMBERS - 1}`], { $exists: false });
+    if (state.failTripWrite) throw new Error('Interrupted trip write');
+    if (applied.has(key) || trip.members.some(({ userId }) => userId === member.userId)) return { modifiedCount: 0 };
+    trip.members.push(member);
+    applied.add(key);
+    return { modifiedCount: 1 };
+  });
+  return { invite, trip, state, writeMember };
+}
+
+test('only one traveller joins when two accounts claim the last group invite use', async (t) => {
+  const { trip, invite, writeMember } = mockGroupInvite(t);
+  const results = await Promise.allSettled([
+    redeemInvite('link', { id: 'first' }),
+    redeemInvite('link', { id: 'second' }),
+  ]);
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1);
+  const denied = results.find((result) => result.status === 'rejected');
+  assert.equal(denied?.reason.statusCode, 410);
+  assert.equal(trip.members.length, 1);
+  assert.equal(invite.acceptedBy.size, 1);
+  assert.equal(writeMember.mock.callCount(), 1);
+});
+
+test('an interrupted group invite can be retried by its holder without another use', async (t) => {
+  const { trip, invite, state } = mockGroupInvite(t);
+  const user = { id: 'traveller' };
+  state.failTripWrite = true;
+  await assert.rejects(redeemInvite('link', user), /Interrupted trip write/);
+  assert.equal(trip.members.length, 0);
+  await assert.rejects(redeemInvite('link', { id: 'another-traveller' }), { statusCode: 410 });
+  state.failTripWrite = false;
+  const results = await Promise.all([redeemInvite('link', user), redeemInvite('link', user)]);
+  assert.equal(results.filter(({ alreadyMember }) => !alreadyMember).length, 1);
+  assert.equal(trip.members.length, 1);
+  assert.equal(invite.acceptedBy.size, 1);
+  assert.equal((await redeemInvite('link', user)).alreadyMember, true);
+  trip.members.length = 0;
+  await assert.rejects(redeemInvite('link', user), { statusCode: 409 });
+  assert.equal(trip.members.length, 0);
+});
+
+test('a group invite that becomes invalid before the claim cannot add a member', async (t) => {
+  const { state, trip, invite, writeMember } = mockGroupInvite(t);
+  state.beforeClaim = () => { state.invalid = true; };
+  await assert.rejects(redeemInvite('link', { id: 'traveller' }), { statusCode: 410 });
+  assert.equal(trip.members.length, 0);
+  assert.equal(invite.acceptedBy.size, 0);
+  assert.equal(writeMember.mock.callCount(), 0);
+});
 
 /* -------------------------------------------------------------------------- */
 /*  Token hygiene                                                              */

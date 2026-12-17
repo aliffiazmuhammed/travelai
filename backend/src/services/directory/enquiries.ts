@@ -1,4 +1,4 @@
-import mongoose, { type FilterQuery, Types } from 'mongoose';
+import mongoose, { type FilterQuery, type PipelineStage, Types } from 'mongoose';
 import Agency from '../../models/Agency.js';
 import AgencyClient from '../../models/AgencyClient.js';
 import AgencyEnquiry, {
@@ -8,6 +8,7 @@ import AgencyEnquiry, {
   type AgencyEnquiryStatus,
 } from '../../models/AgencyEnquiry.js';
 import AgencyMember from '../../models/AgencyMember.js';
+import { getEnquiryTripAccess, tripAccessQueueStages, type EnquiryTripAccess } from './enquiryTripAccess.js';
 import AgencyPackage from '../../models/AgencyPackage.js';
 import AgencyProposalLink from '../../models/AgencyProposalLink.js';
 import AgencyQuote from '../../models/AgencyQuote.js';
@@ -102,6 +103,12 @@ export interface AgencyEnquiryProposalsView {
   lastDeclinedAt: string | null;
 }
 
+interface EnquiryDelivery {
+  quoteId: string;
+  inApp: 'shared' | 'failed' | 'not_sent';
+  pdf: 'ready' | 'sent' | null;
+}
+
 export interface AgencyEnquiryView {
   id: string;
   status: AgencyEnquiryStatus;
@@ -139,6 +146,8 @@ export interface AgencyEnquiryView {
    * traveller see that a plan was sent without opening every thread.
    */
   proposals?: AgencyEnquiryProposalsView;
+  delivery?: EnquiryDelivery;
+  tripAccess?: EnquiryTripAccess;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -666,6 +675,7 @@ export function viewAgencyEnquiry(
 export async function listAgencyEnquiries(input: {
   agencyId: string;
   status?: AgencyEnquiryStatus;
+  queue?: 'trip-access';
   q?: string;
   owner?: 'all' | 'me' | 'unassigned';
   sort?: 'newest' | 'oldest' | 'activity';
@@ -677,11 +687,15 @@ export async function listAgencyEnquiries(input: {
   const sortField = input.sort === 'activity' ? 'updatedAt' : 'createdAt';
   const direction = input.sort === 'oldest' ? 1 : -1;
 
-  const clauses: FilterQuery<any>[] = [{ agencyId: input.agencyId }];
+  const accessQueue = input.queue === 'trip-access';
+  const clauses: FilterQuery<any>[] = [
+    { agencyId: accessQueue ? new Types.ObjectId(input.agencyId) : input.agencyId },
+  ];
   if (input.status) clauses.push({ status: input.status });
 
   if (input.owner === 'me') {
-    clauses.push({ assignedTo: input.actorId ?? null });
+    const assignee = accessQueue && input.actorId ? new Types.ObjectId(input.actorId) : input.actorId;
+    clauses.push({ assignedTo: assignee ?? null });
   } else if (input.owner === 'unassigned') {
     clauses.push({ $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] });
   }
@@ -727,13 +741,13 @@ export async function listAgencyEnquiries(input: {
     });
   }
 
-  const [rows, total] = await Promise.all([
-    AgencyEnquiry.find({ $and: pageClauses })
-      .sort({ [sortField]: direction, _id: direction })
-      .limit(limit + 1)
-      .lean() as unknown as Promise<any[]>,
-    AgencyEnquiry.countDocuments({ $and: clauses }),
-  ]);
+  const order = { [sortField]: direction, _id: direction } as const;
+  const [rows, total] = accessQueue
+    ? await listTripAccessQueue(clauses, pageClauses.slice(clauses.length), order, limit)
+    : await Promise.all([
+        AgencyEnquiry.find({ $and: pageClauses }).sort(order).limit(limit + 1).lean(),
+        AgencyEnquiry.countDocuments({ $and: clauses }),
+      ]);
 
   const pageRows = rows.slice(0, limit);
   const [packages, relations, proposals] = await Promise.all([
@@ -760,6 +774,27 @@ export async function listAgencyEnquiries(input: {
   };
 }
 
+async function listTripAccessQueue(
+  clauses: FilterQuery<any>[],
+  cursorClauses: FilterQuery<any>[],
+  order: Record<string, 1 | -1>,
+  limit: number,
+) {
+  const page: PipelineStage.FacetPipelineStage[] = [{ $sort: order }, { $limit: limit + 1 }];
+  if (cursorClauses.length) page.unshift({ $match: { $and: cursorClauses } });
+  const [result] = await AgencyEnquiry.aggregate<{
+    rows: Array<Record<string, any>>;
+    totals: Array<{ count: number }>;
+  }>([
+    { $match: { $and: clauses } },
+    // Inbox rows need receipt metadata, so omit message bodies before the facet.
+    { $unset: 'messages.body' },
+    ...tripAccessQueueStages(),
+    { $facet: { rows: page, totals: [{ $count: 'count' }] } },
+  ]);
+  return [result?.rows ?? [], result?.totals[0]?.count ?? 0] as const;
+}
+
 /** One enquiry, narrowed to the owning tenant. */
 export async function getAgencyEnquiry(
   agencyId: string,
@@ -779,12 +814,14 @@ export async function getAgencyEnquiry(
   const now = await markAgencyConversationRead(agencyId, String(row._id));
   applyConversationRead(row, 'agency', now);
   if (hadUnread) emitEnquiryRead(row, 'agency');
-  const [packages, relations, proposals] = await Promise.all([
+  const [packages, relations, proposals, delivery, tripAccess] = await Promise.all([
     packageViews(agencyId, [row], true),
     loadEnquiryRelations(agencyId, [row]),
     liveProposalsByEnquiry([row]),
+    enquiryDelivery(agencyId, row.tripId),
+    getEnquiryTripAccess(row),
   ]);
-  return viewAgencyEnquiry(row as any, packages, undefined, relations, {
+  const enquiry = viewAgencyEnquiry(row as any, packages, undefined, relations, {
     includeMessages: true,
     proposals: proposals.get(String(row._id)) ?? {
       count: 0,
@@ -792,6 +829,24 @@ export async function getAgencyEnquiry(
       lastDeclinedAt: null,
     },
   });
+  return { ...enquiry, ...(delivery ? { delivery } : {}), ...(tripAccess ? { tripAccess } : {}) };
+}
+
+async function enquiryDelivery(agencyId: string, tripId?: unknown): Promise<EnquiryDelivery | undefined> {
+  if (!tripId) return;
+  const [quote] = await AgencyQuote.find({ agencyId, tripId })
+    .sort({ version: -1 }).limit(1).select('_id status validUntil').lean();
+  if (!quote) return;
+  const links = await AgencyProposalLink.find({
+    agencyId, tripId, quoteId: quote._id, revokedAt: null, expiresAt: { $gt: new Date() },
+  }).select('kind deliveryPending externalSentAt').lean();
+  return {
+    quoteId: String(quote._id),
+    inApp: links.some((link) => link.kind === 'live') ? 'shared'
+      : effectiveQuoteStatus(quote) === 'sent' ? 'failed' : 'not_sent',
+    pdf: links.some((link) => link.kind !== 'live' && link.externalSentAt) ? 'sent'
+      : links.some((link) => link.kind !== 'live' && link.deliveryPending) ? 'ready' : null,
+  };
 }
 
 /**
@@ -835,6 +890,7 @@ async function liveProposalsByEnquiry(
 
   const links = (await AgencyProposalLink.find({
     revokedAt: null,
+    deliveryPending: { $ne: true },
     expiresAt: { $gt: new Date() },
     ...(options.unansweredOnly ? { acceptedAt: null, declinedAt: null } : {}),
     $or: [
@@ -1631,7 +1687,14 @@ export async function markEnquiryWonByAcceptance(
     },
     { new: true }
   ).lean()) as any;
-  if (updated) emitEnquiryUpdated(updated);
+  if (updated) {
+    emitEnquiryUpdated(updated);
+  } else {
+    const latest = await AgencyEnquiry.findOne({ _id: enquiryId, agencyId }).select('status').lean();
+    if (latest && latest.status !== 'won') {
+      throw new AppError('The enquiry changed while recording acceptance. Retry to finish.', 409);
+    }
+  }
 }
 
 export interface StartTripFromEnquiryResult {
@@ -1648,7 +1711,7 @@ export interface StartTripFromEnquiryResult {
  * own trip carrying the dates the traveller asked for — a copy of the package
  * itinerary when there is one, a blank trip otherwise — so quoting and sending
  * never touch the catalogue trip behind the published package. The trip is
- * stamped on the lead so the inbox can hand it straight to the quote tab.
+ * stamped on the lead so the inbox can reopen the same trip.
  *
  * The trip id is generated first and claimed on the enquiry with a
  * compare-and-set, so a double click cannot leave two client trips behind; the
@@ -1756,6 +1819,8 @@ export async function startTripFromEnquiry(input: {
       clientId,
       tripId,
       cloneFromTripId,
+      startEmpty: true,
+      preferredAssignee: claimed.assignedTo ? String(claimed.assignedTo) : undefined,
     });
   } catch (error) {
     // The lead must not point at a trip that was never created.

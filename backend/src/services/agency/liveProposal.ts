@@ -14,6 +14,7 @@ import { emitProposalCreated } from '../realtime/enquiryEvents.js';
 import { agencyCan, type AgencyRole } from './access.js';
 import { recordAgencyAudit } from './audit.js';
 import { buildExportDocument } from './exports/document.js';
+import { markEnquiryQuotedByProposal } from '../directory/enquiries.js';
 
 /**
  * The in-app proposal behind a sent quote (M9 R9).
@@ -117,7 +118,10 @@ export async function ensureLiveProposalForQuote(input: {
   if (!enquiryId) return null;
 
   const existing = await findViewableLiveLink(input.agencyId, quote._id);
-  if (existing) return { link: existing, created: false };
+  if (existing) {
+    await markEnquiryQuotedByProposal(String(enquiryId));
+    return { link: existing, created: false };
+  }
 
   const [agency, trip] = await Promise.all([
     Agency.findById(input.agencyId),
@@ -141,6 +145,7 @@ export async function ensureLiveProposalForQuote(input: {
   const rawToken = mintInviteToken();
   const link = await AgencyProposalLink.create({
     kind: 'live',
+    liveDeliveryKey: String(quote._id),
     agencyId: input.agencyId,
     tripId: input.tripId,
     quoteId: quote._id,
@@ -154,7 +159,15 @@ export async function ensureLiveProposalForQuote(input: {
     quoteVersion: quote.version,
     templateName: null,
     itinerarySnapshot: snapshot,
+  }).catch(async (error: { code?: number }) => {
+    if (error.code !== 11000) throw error;
+    const winner = await findViewableLiveLink(input.agencyId, quote._id);
+    if (!winner) throw error;
+    return { duplicate: winner };
   });
+
+  await markEnquiryQuotedByProposal(String(enquiryId));
+  if ('duplicate' in link) return { link: link.duplicate, created: false };
 
   await recordAgencyAudit({
     agencyId: input.agencyId,
@@ -193,6 +206,7 @@ export async function shareLatestQuoteWithTraveller(input: {
   tripId: string;
   actorId: string;
   role: AgencyRole;
+  expectedQuoteId?: string;
 }): Promise<LiveProposalMintResult> {
   if (!agencyCan(input.role, 'planner')) {
     throw new AppError("You don't have permission to share this quote.", 403);
@@ -202,6 +216,9 @@ export async function shareLatestQuoteWithTraveller(input: {
     tripId: input.tripId,
   }).sort({ version: -1 });
   if (!quote) throw new AppError('Create a quote for this trip first.', 404);
+  if (input.expectedQuoteId && String(quote._id) !== input.expectedQuoteId) {
+    throw new AppError('The quote version changed. Reload the enquiry before retrying.', 409);
+  }
   if (quote.status !== 'sent') {
     throw new AppError('Send this quote before sharing it with the traveller.', 409);
   }

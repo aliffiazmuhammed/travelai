@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAgency } from '@/context/AgencyContext';
 import {
   AlertCircle,
   CalendarDays,
@@ -223,6 +225,18 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
   const [pkg, setPkg] = useState<AgencyPackage | null>(null);
   const [draft, setDraft] = useState<PackageDraft | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState('');
+  const { activeAgency } = useAgency();
+  const [profileVisible, setProfileVisible] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setProfileVisible(null);
+    void api.getAgencyDirectoryProfile(agencyId).then(({ profile }) => {
+      if (!cancelled) setProfileVisible(profile.state === 'published' && Boolean(profile.publishedAt) && !profile.underReview);
+    }).catch(() => {
+      if (!cancelled) setProfileVisible(null);
+    });
+    return () => { cancelled = true; };
+  }, [agencyId]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<
@@ -367,7 +381,7 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
       const saved = await persist();
       if (saved) {
         toast.success(
-          saved.state === 'published'
+          saved.state === 'published' && profileVisible && !saved.hidden
             ? 'Package updated — the public card changed too.'
             : 'Package saved.'
         );
@@ -397,7 +411,7 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
       toast.success(
         wasPublished
           ? "Package refreshed with this trip's current plan."
-          : 'Package is live with its day-by-day plan.'
+          : profileVisible ? 'Package is live with its day-by-day plan.' : 'Package published with its day-by-day plan.'
       );
     } catch (error) {
       toast.error(messageOf(error));
@@ -559,7 +573,11 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
                   : 'bg-agency-soft text-agency-muted hover:bg-agency-soft'
               )}
             >
-              {published ? 'Published' : 'Draft'}
+              {published ? (
+                pkg.hidden ? 'Published · package hidden'
+                  : profileVisible === false ? 'Published · profile hidden'
+                    : profileVisible === null ? 'Published · visibility unconfirmed' : 'Published'
+              ) : 'Draft'}
             </Badge>
             {busy ? (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -569,13 +587,17 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
             ) : null}
           </div>
           <CardDescription className="text-xs leading-5 text-agency-muted">
-            This card and its day-by-day plan are a snapshot. Publishing copies
-            the trip's current plan; re-saving or deleting the trip will not
-            change what visitors see.
             {published
-              ? ' It appears on your public profile while that page is published.'
-              : ''}
+              ? 'Saving card changes updates the public card immediately when it’s visible. Refresh the published itinerary to copy the trip’s current day-by-day plan.'
+              : 'Publish this package to copy the trip’s current day-by-day plan into its public listing.'}
           </CardDescription>
+          {published && profileVisible && !pkg.hidden && activeAgency?.slug ? (
+            <Button asChild size="sm" variant="outline" className="w-fit">
+              <Link to={`/agencies/${encodeURIComponent(activeAgency.slug)}?package=${encodeURIComponent(pkg.id)}`} target="_blank" rel="noopener noreferrer">
+                View public package
+              </Link>
+            </Button>
+          ) : null}
         </CardHeader>
 
         <CardContent className="space-y-5 pb-5">
@@ -758,9 +780,9 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
                   ) : (
                     <Send className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  Publish again
+                  Refresh published itinerary
                 </Button>
-              ) : (
+              ) : null}
                 <Button
                   type="button"
                   size="sm"
@@ -773,9 +795,8 @@ const AgencyPackagePanel: React.FC<AgencyPackagePanelProps> = ({
                   ) : (
                     <Save className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  Save
+                  {published ? 'Save card changes' : 'Save draft'}
                 </Button>
-              )}
 
               {canManage && !published ? (
                 <Button

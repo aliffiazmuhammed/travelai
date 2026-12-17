@@ -7,6 +7,7 @@ import UserBlock from '../../models/UserBlock.js';
 import TripJoinRequest from '../../models/TripJoinRequest.js';
 import itineraryRouter from '../../routes/itinerary.routes.js';
 import blocksRouter from '../../routes/blocks.routes.js';
+import { getUserTrips } from '../../controllers/itinerary.controller.js';
 import { AUTH_GUARD_TAG } from '../../middleware/auth.middleware.js';
 import { TRIP_GUARD_TAG } from '../../middleware/tripAccess.middleware.js';
 import {
@@ -290,6 +291,31 @@ test('join state reports my latest request and membership flags', async () => {
   assert.equal(owner.joinable, true);
 });
 
+test('the traveller sees owner decisions and their own withdrawal on the next state read', async () => {
+  reset();
+  requests = [pendingRequest()];
+  await approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
+  tripRow.members.push(membershipPushes[0].$push.members);
+  const approved = await getJoinRequestState(TRIP_ID, REQUESTER_ID);
+  assert.equal(approved.request?.status, 'approved');
+  assert.equal(approved.isMember, true);
+
+  reset();
+  requests = [pendingRequest()];
+  await declineJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
+  const declined = await getJoinRequestState(TRIP_ID, REQUESTER_ID);
+  assert.equal(declined.request?.status, 'declined');
+  assert.equal(declined.isMember, false);
+  assert.equal('blocked' in declined, false);
+
+  reset();
+  requests = [pendingRequest()];
+  await withdrawJoinRequest(TRIP_ID, REQUESTER_ID);
+  const withdrawn = await getJoinRequestState(TRIP_ID, REQUESTER_ID);
+  assert.equal(withdrawn.request?.status, 'withdrawn');
+  assert.equal(withdrawn.isMember, false);
+});
+
 test('join state still loads a finished trip, but reports it as closed', async () => {
   reset();
   tripRow = {
@@ -443,6 +469,35 @@ test('the owner queue is pending-only and carries requester identity', async () 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].requester?.label, 'Sam');
   assert.equal(rows[0].requester?.handle, 'sam');
+});
+
+test('dashboard counts are scoped to the caller’s personal owned trips', async (t) => {
+  const ownedIds = [new Types.ObjectId(), new Types.ObjectId()];
+  const collaboratorId = new Types.ObjectId();
+  const agencyId = new Types.ObjectId();
+  const trips = [
+    ...ownedIds.map((_id) => ({ _id, members: [{ userId: OWNER_ID, role: 'owner' }] })),
+    { _id: collaboratorId, members: [{ userId: OWNER_ID, role: 'commenter' }] },
+    { _id: agencyId, workspace: 'agency', members: [{ userId: OWNER_ID, role: 'owner' }] },
+  ];
+  t.mock.method(Trip, 'find', () => ({ sort: () => ({ select: async () => trips }) }));
+  t.mock.method(TripJoinRequest, 'aggregate', async (pipeline: unknown[]) => {
+    assert.deepEqual(pipeline, [
+      { $match: { tripId: { $in: ownedIds }, status: 'pending' } },
+      { $group: { _id: '$tripId', count: { $sum: 1 } } },
+    ]);
+    return [{ _id: ownedIds[0], count: 2 }];
+  });
+
+  const request = { userId: OWNER_ID, query: {} } as Parameters<typeof getUserTrips>[0];
+  const rows = await new Promise<Array<{ pendingJoinRequests?: number }>>((resolve, reject) => {
+    const response = { status: () => ({ json: resolve }) } as unknown as Parameters<typeof getUserTrips>[1];
+    getUserTrips(request, response, reject);
+  });
+  assert.equal(rows[0].pendingJoinRequests, 2);
+  assert.equal(rows[1].pendingJoinRequests, 0);
+  assert.equal('pendingJoinRequests' in rows[2], false);
+  assert.equal('pendingJoinRequests' in rows[3], false);
 });
 
 test('requester routes are personal + rate-limited; owner routes are owner-only', () => {

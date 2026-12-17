@@ -13,7 +13,7 @@ interface AgencySectionTabsProps<T extends string> {
   panelId: string;
   value: T;
   options: Array<AgencySectionTab<T>>;
-  onChange: (value: T) => void;
+  onChange: (value: T) => void | Promise<boolean>;
 }
 
 /**
@@ -30,6 +30,14 @@ export function AgencySectionTabs<T extends string>({
 }: AgencySectionTabsProps<T>) {
   const baseId = React.useId();
 
+  const selectTab = async (next: T, moveFocus: boolean) => {
+    const change = onChange(next);
+    const applied = change === undefined || await change;
+    if (moveFocus || !applied) {
+      document.getElementById(`${baseId}-tab-${applied ? next : value}`)?.focus();
+    }
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const index = options.findIndex((option) => option.value === value);
     if (index < 0) return;
@@ -40,8 +48,7 @@ export function AgencySectionTabs<T extends string>({
     else if (event.key === 'End') next = options.length - 1;
     else return;
     event.preventDefault();
-    onChange(options[next].value);
-    document.getElementById(`${baseId}-tab-${options[next].value}`)?.focus();
+    void selectTab(options[next].value, true);
   };
 
   return (
@@ -64,7 +71,7 @@ export function AgencySectionTabs<T extends string>({
               aria-selected={active}
               aria-controls={panelId}
               tabIndex={active ? 0 : -1}
-              onClick={() => onChange(option.value)}
+              onClick={() => void selectTab(option.value, false)}
               className={cn(
                 'relative inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-agency-accent focus-visible:ring-offset-2 focus-visible:ring-offset-agency-canvas',
                 active

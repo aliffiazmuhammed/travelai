@@ -40,11 +40,13 @@ import {
   listAgencyInvitesHandler,
   listAgencyMembersHandler,
   listAgencyProposalLinksHandler,
+  markAgencyProposalSentExternallyHandler,
   listAgencyQuoteVersionsHandler,
   listAgencyTemplatesHandler,
   listAgencyTemplateVersionsHandler,
   listAgencyTripsHandler,
   previewAgencyExportHandler,
+  previewBuiltinProposalDesignHandler,
   previewAgencyTemplateVersionHandler,
   removeAgencyMemberHandler,
   retryAgencyExportHandler,
@@ -96,6 +98,7 @@ import {
   bulkUpdateAgencyEnquiriesHandler,
   convertAgencyEnquiryHandler,
   getAgencyEnquiryHandler,
+  grantEnquiryTripAccessHandler,
   getAgencyEnquirySummaryHandler,
   listAgencyEnquiriesHandler,
   markAgencyEnquiryReadHandler,
@@ -147,6 +150,7 @@ import {
   createAgencyTemplateSchema,
   createAgencyTripSchema,
   previewAgencyTemplateVersionSchema,
+  proposalDesignSchema,
   saveAgencyQuoteSchema,
   saveAgencyTemplateLayoutSchema,
   saveAgencyTemplateSourceSchema,
@@ -288,6 +292,12 @@ router.post(
   protectAgency,
   requireAgencyRole('planner'),
   startAgencyEnquiryTripHandler
+);
+router.post(
+  '/enquiries/:enquiryId/trip-access',
+  protectAgency,
+  requireAgencyRole('admin'),
+  grantEnquiryTripAccessHandler
 );
 // Two-way thread reply (M9 D8). Same rank as moving a lead: a reply changes
 // `new → replied` and stamps the reply time the public profile advertises.
@@ -561,6 +571,15 @@ router.get(
   listAgencyTemplatesHandler
 );
 router.post(
+  '/:agencyId/templates/brochure-preview',
+  protectAgency,
+  requireAgencyRole('admin'),
+  agencyExportLimiter,
+  agencyWideExportLimiter,
+  validate(proposalDesignSchema),
+  previewBuiltinProposalDesignHandler
+);
+router.post(
   '/:agencyId/templates',
   protectAgency,
   requireAgencyRole('admin'),
@@ -746,6 +765,13 @@ router.delete(
   requireAgencyRole('planner'),
   requireAgencyTripRole('planner'),
   revokeAgencyProposalLinkHandler
+);
+router.post(
+  '/:agencyId/trips/:tripId/shares/:shareId/sent',
+  protectAgency,
+  requireAgencyRole('planner'),
+  requireAgencyTripRole('planner'),
+  markAgencyProposalSentExternallyHandler
 );
 
 // Agency trip library (A2). Agency-wide visibility for members; creation needs

@@ -17,6 +17,9 @@ import { invitableRoleSchema } from '../services/collab/access.js';
  */
 export interface ITripInvite extends Document {
   tripId: Types.ObjectId;
+  /** Account-bound invitations are redeemed through the enquiry, without a shareable token. */
+  enquiryId?: Types.ObjectId;
+  recipientId?: Types.ObjectId;
   /** sha256 hex of the raw invite token. */
   tokenHash: string;
   /** First characters of the raw token, for the owner's invite list UI. */
@@ -30,6 +33,10 @@ export interface ITripInvite extends Document {
   maxUses: number;
   /** User ids that consumed a use; the size is compared with `maxUses`. */
   acceptedBy: Types.ObjectId[];
+  /** Group-link claims that may resume if the trip write is interrupted. */
+  reservedBy?: Types.ObjectId[];
+  /** Account-bound redemption can resume while an authorized trip write is pending. */
+  enquiryClaimed?: boolean;
   revokedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +45,8 @@ export interface ITripInvite extends Document {
 const tripInviteSchema = new Schema<ITripInvite>(
   {
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
+    enquiryId: { type: Schema.Types.ObjectId, ref: 'AgencyEnquiry', unique: true, sparse: true },
+    recipientId: { type: Schema.Types.ObjectId, ref: 'User' },
     tokenHash: { type: String, required: true, unique: true, index: true },
     tokenHint: { type: String, required: true },
     role: {
@@ -52,6 +61,8 @@ const tripInviteSchema = new Schema<ITripInvite>(
     expiresAt: { type: Date, required: true },
     maxUses: { type: Number, required: true, min: 1 },
     acceptedBy: { type: [Schema.Types.ObjectId], default: [] },
+    reservedBy: { type: [Schema.Types.ObjectId], default: undefined },
+    enquiryClaimed: Boolean,
     revokedAt: { type: Date },
   },
   {

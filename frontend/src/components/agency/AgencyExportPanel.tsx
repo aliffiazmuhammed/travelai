@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -37,14 +38,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import PdfDocumentViewer from '@/components/agency/PdfDocumentViewer';
+import { ReadableProposal } from '@/components/agency/ReadableProposal';
 import { API_BASE_URL } from '@/config';
 import { useAgency } from '@/context/AgencyContext';
 import { formatAgencyDate } from '@/lib/agency';
 import { formatDateOnly } from '@/lib/date';
 import { base64PdfToBytes } from '@/lib/pdfjs';
-import { templateVersionNumber } from '@/lib/templates';
+import { defaultClientProposalDesign } from '@/lib/templates';
 import { cn } from '@/lib/utils';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import type {
   AgencyExport,
   AgencyExportPreview,
@@ -139,6 +141,8 @@ interface AgencyExportPanelProps {
   /** A8: archived trips are read-only — new previews/exports are blocked,
    *  but existing jobs stay downloadable and retryable. */
   archived?: boolean;
+  active: boolean;
+  onEditItinerary: (day?: number) => void;
   onOpenQuoteTab: () => void;
 }
 
@@ -152,6 +156,8 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   tripId,
   tripTitle,
   archived = false,
+  active,
+  onEditItinerary,
   onOpenQuoteTab,
 }) => {
   const { activeAgency, canManage } = useAgency();
@@ -167,34 +173,37 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<AgencyExportPreview | null>(null);
+  const [showPdfLayout, setShowPdfLayout] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [featuredExportId, setFeaturedExportId] = useState<string | null>(null);
+  const pdfStatusRef = useRef<HTMLDivElement>(null);
+  const focusPdfStatus = useRef(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [shares, setShares] = useState<AgencyProposalLink[]>([]);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [markingSentId, setMarkingSentId] = useState<string | null>(null);
   const [createdShare, setCreatedShare] = useState<{
     url: string;
     quoteNumber: string | null;
   } | null>(null);
+  const clientLinks = useRef(new Map<string, { url: string; link: AgencyProposalLink }>());
 
+  const readProposal = Boolean(preview?.readableProposal && !showPdfLayout);
   const previewPdfBytes = useMemo(
-    () => (preview?.pdf ? base64PdfToBytes(preview.pdf) : null),
-    [preview?.pdf]
+    () => (!readProposal && preview?.pdf ? base64PdfToBytes(preview.pdf) : null),
+    [preview?.pdf, readProposal]
   );
 
   const requestRef = useRef(0);
   const previewRequestRef = useRef(0);
   const exportStatusRef = useRef<Map<string, AgencyExportStatus>>(new Map());
-
-  const seedExportStatuses = useCallback((items: AgencyExport[]) => {
-    exportStatusRef.current = new Map(
-      items.map((item) => [item._id, item.status])
-    );
-  }, []);
+  const exportMutationRef = useRef(0);
 
   const applyExports = useCallback(
     (items: AgencyExport[], notify: boolean) => {
@@ -223,12 +232,15 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
 
   const loadData = useCallback(async () => {
     const requestId = ++requestRef.current;
+    const mutation = exportMutationRef.current;
     previewRequestRef.current += 1;
     setLoading(true);
     setLoadError(null);
     setPreview(null);
+    setShowPdfLayout(false);
     setPreviewError(null);
     setPreviewLoading(false);
+    setGenerationError(null);
     try {
       const [exportsResult, templatesResult, quoteResult, sharesResult] =
         await Promise.all([
@@ -243,13 +255,18 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
         ]);
       if (requestId !== requestRef.current) return;
 
-      applyExports(exportsResult.exports || [], false);
+      if (mutation === exportMutationRef.current) applyExports(exportsResult.exports || [], false);
       setTemplates(templatesResult.templates || []);
       setQuote(quoteResult.quote ?? null);
       // In-app proposals belong to the quote panel, not this PDF-share list.
       setShares(
         (sharesResult.links || []).filter((link) => link.kind !== 'live')
       );
+      for (const [jobId, cached] of clientLinks.current) {
+        if (!sharesResult.links?.some((link) => link._id === cached.link._id && !link.revokedAt)) {
+          clientLinks.current.delete(jobId);
+        }
+      }
 
       const available = (templatesResult.templates || []).filter(
         (template) => template.audience !== 'internal' || canAdmin
@@ -258,9 +275,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
         if (current && available.some((template) => template._id === current)) {
           return current;
         }
-        return (
-          available.find((template) => template.isDefault) ?? available[0]
-        )?._id ?? null;
+        return defaultClientProposalDesign(available)?._id ?? null;
       });
     } catch (error) {
       if (requestId !== requestRef.current) return;
@@ -273,11 +288,13 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   }, [agencyId, tripId, canPlan, canAdmin, applyExports]);
 
   useEffect(() => {
+    if (!active) return;
     void loadData();
     return () => {
       requestRef.current += 1;
+      previewRequestRef.current += 1;
     };
-  }, [loadData]);
+  }, [active, loadData]);
 
   const hasActiveExports = useMemo(
     () =>
@@ -293,10 +310,13 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     let timer = 0;
 
     const poll = async () => {
+      const mutation = exportMutationRef.current;
       try {
         const result = await api.getAgencyExports(agencyId, tripId);
         if (cancelled) return;
-        applyExports(result.exports || [], true);
+        if (mutation === exportMutationRef.current) {
+          applyExports(result.exports || [], true);
+        }
       } catch {
         /* Keep polling: a transient list error must not strand a render. */
       }
@@ -323,9 +343,11 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   const selectedTemplate =
     visibleTemplates.find((template) => template._id === selectedTemplateId) ??
     null;
+  const featuredExport = exports.find((job) => job._id === featuredExportId) ??
+    exports.find((job) => job.audience === (selectedTemplate?.audience ?? 'client'));
 
   const clientQuoteBlockedReason = !quote
-    ? 'A client proposal needs a quote. Create one in the Quote tab first.'
+    ? 'Add a quote to include pricing in this client proposal.'
     : quote.status === 'cancelled'
       ? 'This quote was cancelled. Create a new quote version before exporting it.'
       : null;
@@ -345,7 +367,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   );
 
   const canGenerate = Boolean(
-    canPlan && previewMatchesSelection && !generationBlocked && !generating
+    canPlan && previewMatchesSelection && !generationBlocked && !generating && !previewLoading
   );
 
   const watermark =
@@ -361,13 +383,15 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     if (template._id === selectedTemplateId) return;
     previewRequestRef.current += 1;
     setSelectedTemplateId(template._id);
+    setFeaturedExportId(null);
     setPreview(null);
+    setShowPdfLayout(false);
     setPreviewError(null);
     setPreviewLoading(false);
   };
 
   const handlePreview = async () => {
-    if (!selectedTemplate || generationBlocked) return;
+    if (!selectedTemplate || generationBlocked || previewLoading) return;
     const requestId = ++previewRequestRef.current;
     setPreviewLoading(true);
     setPreviewError(null);
@@ -392,14 +416,18 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   const handleGenerate = async () => {
     if (!canGenerate || !preview) return;
     setGenerating(true);
+    setGenerationError(null);
     try {
       const result = await api.createAgencyExport(agencyId, tripId, {
-        // Generate exactly what was previewed and confirmed, even if the
-        // selected template changed in another browser tab.
         templateId: preview.template._id,
-        ...(preview.quote ? { quoteId: preview.quote._id } : {}),
+        quoteId: preview.quote?._id ?? null,
+        expectedTemplateVersion: preview.template.version,
+        expectedQuoteUpdatedAt: preview.quote?.updatedAt ?? null,
       });
+      exportMutationRef.current += 1;
+      focusPdfStatus.current = true;
       setConfirmOpen(false);
+      setFeaturedExportId(result.export._id);
       setExports((prev) => [
         result.export,
         ...prev.filter((job) => job._id !== result.export._id),
@@ -407,7 +435,14 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
       exportStatusRef.current.set(result.export._id, result.export.status);
       toast.success(result.message || 'Your export is being prepared.');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not start the export.'));
+      const message = errorMessage(error, 'Could not start the export.');
+      if (error instanceof ApiError && error.status === 409) {
+        setConfirmOpen(false);
+        await loadData();
+        setPreviewError(message);
+      } else {
+        setGenerationError(message);
+      }
     } finally {
       setGenerating(false);
     }
@@ -417,6 +452,8 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     setRetryingId(job._id);
     try {
       const result = await api.retryAgencyExport(agencyId, tripId, job._id);
+      exportMutationRef.current += 1;
+      setFeaturedExportId(result.export._id);
       setExports((prev) =>
         prev.map((item) => (item._id === job._id ? result.export : item))
       );
@@ -433,7 +470,17 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     if (!job.downloadUrl) return;
     setDownloadingId(job._id);
     try {
-      const blob = await api.downloadAgencyExport(job.downloadUrl);
+      let blob: Blob;
+      try {
+        blob = await api.downloadAgencyExport(job.downloadUrl);
+      } catch (error) {
+        if (!(error instanceof ApiError) || ![401, 403, 410].includes(error.status)) throw error;
+        const result = await api.getAgencyExports(agencyId, tripId);
+        const fresh = result.exports.find((item) => item._id === job._id);
+        if (fresh) setExports((items) => items.map((item) => item._id === fresh._id ? fresh : item));
+        if (!fresh?.downloadUrl || fresh.expired) throw error;
+        blob = await api.downloadAgencyExport(fresh.downloadUrl);
+      }
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -465,17 +512,19 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
   const handleCreateShare = async (job: AgencyExport) => {
     setSharingId(job._id);
     try {
-      const result = await api.createAgencyProposalLink(
-        agencyId,
-        tripId,
-        job._id
-      );
-      const links = await api.getAgencyProposalLinks(agencyId, tripId);
-      setShares((links.links || []).filter((link) => link.kind !== 'live'));
-      setCreatedShare({
-        url: result.url,
-        quoteNumber: result.link.quoteNumber,
-      });
+      let result = clientLinks.current.get(job._id);
+      if (!result || new Date(result.link.expiresAt).getTime() <= Date.now()) {
+        result = await api.createAgencyProposalLink(agencyId, tripId, job._id);
+        clientLinks.current.set(job._id, result);
+        const { link } = result;
+        setShares((links) => [link, ...links.filter((item) => item._id !== link._id)]);
+      }
+      try {
+        await navigator.clipboard.writeText(result.url);
+        toast.success(result.link.externalSentAt ? 'Client link copied.' : 'PDF link copied. Mark it sent after sharing it.');
+      } catch {
+        setCreatedShare({ url: result.url, quoteNumber: result.link.quoteNumber });
+      }
     } catch (error) {
       toast.error(errorMessage(error, 'Could not create a share link.'));
     } finally {
@@ -497,6 +546,9 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     setRevokingId(link._id);
     try {
       await api.revokeAgencyProposalLink(agencyId, tripId, link._id);
+      for (const [jobId, cached] of clientLinks.current) {
+        if (cached.link._id === link._id) clientLinks.current.delete(jobId);
+      }
       setShares((prev) =>
         prev.map((item) =>
           item._id === link._id
@@ -509,6 +561,23 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
       toast.error(errorMessage(error, 'Could not revoke that share link.'));
     } finally {
       setRevokingId(null);
+    }
+  };
+
+  const handleMarkSent = async (link: AgencyProposalLink) => {
+    setMarkingSentId(link._id);
+    try {
+      const result = await api.markAgencyProposalSentExternally(agencyId, tripId, link._id);
+      setShares((items) => items.map((item) => item._id === link._id ? result.link : item));
+      if (link.exportId) {
+        const cached = clientLinks.current.get(link.exportId);
+        if (cached?.link._id === link._id) clientLinks.current.set(link.exportId, { ...cached, link: result.link });
+      }
+      toast.success('External delivery recorded.');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not record delivery. Try again.'));
+    } finally {
+      setMarkingSentId(null);
     }
   };
 
@@ -540,6 +609,167 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
     );
   }
 
+  const renderExportJob = (job: AgencyExport, featured = false) => {
+    const delivery = featured && job.audience === 'client'
+      ? shares.find((link) => link.exportId === job._id && !link.revokedAt && Date.parse(link.expiresAt) > Date.now())
+      : undefined;
+    const expired = job.expired || Date.parse(job.expiresAt) <= Date.now();
+    const inProgress =
+      job.status === 'queued' || job.status === 'rendering';
+    return (
+      <div
+        key={job._id}
+        className="rounded-2xl border border-border p-3"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-sm font-semibold">
+                {job.templateName || 'Proposal'}
+              </p>
+              <Badge
+                variant="outline"
+                className="text-xs capitalize"
+              >
+                {job.audience}
+              </Badge>
+              <Badge
+                role={featured ? 'status' : undefined}
+                variant="outline"
+                className={cn(
+                  'text-xs',
+                  exportStatusClass[job.status]
+                )}
+              >
+                {inProgress ? (
+                  <Loader2 className="mr-1 h-2.5 w-2.5 animate-spin" />
+                ) : job.status === 'ready' ? (
+                  <CheckCircle2 className="mr-1 h-2.5 w-2.5" />
+                ) : job.status === 'failed' ? (
+                  <AlertTriangle className="mr-1 h-2.5 w-2.5" />
+                ) : null}
+                {expired ? 'Expired' : exportStatusLabel[job.status]}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {job.quoteNumber
+                ? `${job.quoteNumber} · v${job.quoteVersion ?? 1}`
+                : 'No quote pinned'}
+              {' · '}
+              {formatAgencyDate(job.createdAt)}
+              {job.status === 'ready' && job.bytes
+                ? ` · ${formatBytes(job.bytes)}`
+                : ''}
+              {job.attempts > 1 ? ` · attempt ${job.attempts}` : ''}
+            </p>
+            {job.status === 'failed' && job.error ? (
+              <p className="mt-1 text-xs text-destructive-ink">
+                {job.error}
+              </p>
+            ) : null}
+            {job.status === 'ready' && !expired ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Download available until {formatAgencyDate(job.expiresAt)}
+              </p>
+            ) : expired ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Past the retention window. Generate a new export to
+                download again.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {job.status === 'ready' && job.downloadUrl && !expired ? (
+              <>
+                <Button
+                  size="sm"
+                  className="min-h-11"
+                  variant={featured ? 'default' : 'outline'}
+                  onClick={() => void handleDownload(job)}
+                  disabled={downloadingId === job._id}
+                >
+                  {downloadingId === job._id ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Download PDF
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleCopyLink(job)}
+                  title="Copy a signed staff-only link. It expires in 10 minutes."
+                  aria-label="Copy staff download link"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+                {job.audience === 'client' && canPlan ? (
+                  <Button
+                    size="sm"
+                    className="min-h-11"
+                    variant="outline"
+                    onClick={() => void handleCreateShare(job)}
+                    disabled={sharingId === job._id}
+                    title="Copy a link the client can open without an account."
+                  >
+                    {sharingId === job._id ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                    )}
+                    Copy client link
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+            {job.status === 'failed' && canPlan && !expired ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleRetry(job)}
+                disabled={retryingId === job._id}
+              >
+                {retryingId === job._id ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Retry
+              </Button>
+            ) : null}
+            {delivery && (
+              <>
+                <Badge variant="outline">{delivery.externalSentAt ? 'Sent externally' : 'PDF link ready to send'}</Badge>
+                {canPlan && !delivery.externalSentAt && (
+                  <Button size="sm" variant="outline" disabled={markingSentId === delivery._id} onClick={() => void handleMarkSent(delivery)}>
+                    Mark sent externally
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const latestPdfCard = featuredExport ? (
+    <Card className="rounded-3xl border-border/70">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm">{featuredExportId ? 'PDF status' : 'Latest generated PDF'}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div ref={pdfStatusRef} tabIndex={-1} aria-label="PDF status">
+          {renderExportJob(featuredExport, true)}
+        </div>
+      </CardContent>
+    </Card>
+  ) : null;
+
+  const earlierExports = exports.filter((job) => job._id !== featuredExport?._id);
+
   const historyCard = (
     <Card className="rounded-3xl border-border/70">
       <CardHeader className="pb-3">
@@ -554,149 +784,14 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {exports.length === 0 ? (
+        {earlierExports.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
             {canPlan
-              ? 'Generated proposals appear here with their quote and template versions.'
+              ? 'Earlier PDFs will appear here.'
               : 'No exports have been generated for this trip yet.'}
           </p>
         ) : (
-          exports.map((job) => {
-            const active =
-              job.status === 'queued' || job.status === 'rendering';
-            return (
-              <div
-                key={job._id}
-                className="rounded-2xl border border-border p-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-sm font-semibold">
-                        {job.templateName || 'Proposal'}
-                      </p>
-                      <Badge
-                        variant="outline"
-                        className="text-xs capitalize"
-                      >
-                        {job.audience}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-xs',
-                          exportStatusClass[job.status]
-                        )}
-                      >
-                        {active ? (
-                          <Loader2 className="mr-1 h-2.5 w-2.5 animate-spin" />
-                        ) : job.status === 'ready' ? (
-                          <CheckCircle2 className="mr-1 h-2.5 w-2.5" />
-                        ) : job.status === 'failed' ? (
-                          <AlertTriangle className="mr-1 h-2.5 w-2.5" />
-                        ) : null}
-                        {exportStatusLabel[job.status]}
-                      </Badge>
-                      {job.expired ? (
-                        <Badge
-                          variant="outline"
-                          className="border-border text-xs text-muted-foreground"
-                        >
-                          Expired
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {job.quoteNumber
-                        ? `${job.quoteNumber} · v${job.quoteVersion ?? 1}`
-                        : 'No quote pinned'}
-                      {' · '}
-                      {formatAgencyDate(job.createdAt)}
-                      {job.status === 'ready' && job.bytes
-                        ? ` · ${formatBytes(job.bytes)}`
-                        : ''}
-                      {job.attempts > 1 ? ` · attempt ${job.attempts}` : ''}
-                    </p>
-                    {job.status === 'failed' && job.error ? (
-                      <p className="mt-1 text-xs text-destructive-ink">
-                        {job.error}
-                      </p>
-                    ) : null}
-                    {job.status === 'ready' && !job.expired ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Download available until {formatAgencyDate(job.expiresAt)}
-                      </p>
-                    ) : job.expired ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Past the retention window. Generate a new export to
-                        download again.
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {job.status === 'ready' && job.downloadUrl && !job.expired ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void handleDownload(job)}
-                          disabled={downloadingId === job._id}
-                        >
-                          {downloadingId === job._id ? (
-                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
-                          )}
-                          Download
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void handleCopyLink(job)}
-                          title="Copy a signed staff-only link. It expires in 10 minutes."
-                          aria-label="Copy staff download link"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        {job.audience === 'client' && canPlan ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void handleCreateShare(job)}
-                            disabled={sharingId === job._id}
-                            title="Create a client link for this proposal. The client can view and accept it without an account."
-                          >
-                            {sharingId === job._id ? (
-                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Share2 className="mr-1.5 h-3.5 w-3.5" />
-                            )}
-                            Share with client
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {job.status === 'failed' && canPlan ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleRetry(job)}
-                        disabled={retryingId === job._id}
-                      >
-                        {retryingId === job._id ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        Retry
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          earlierExports.map((job) => renderExportJob(job))
         )}
       </CardContent>
     </Card>
@@ -769,7 +864,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                           variant="outline"
                           className="border-info/30 bg-info/10 text-xs text-info-ink dark:border-info/40 dark:bg-info/20"
                         >
-                          Active
+                          {link.externalSentAt ? 'Sent externally' : link.deliveryPending ? 'PDF link ready to send' : 'Active'}
                         </Badge>
                       ) : (
                         <Badge
@@ -802,6 +897,11 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {active && canPlan && !link.externalSentAt && (
+                      <Button size="sm" variant="outline" disabled={markingSentId === link._id} onClick={() => void handleMarkSent(link)}>
+                        Mark sent externally
+                      </Button>
+                    )}
                     {active && canPlan ? (
                       <Button
                         size="sm"
@@ -839,7 +939,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
               </span>
               <div>
                 <h2 className="text-xl font-semibold tracking-tight">
-                  Proposal exports
+                  Client proposal
                 </h2>
                 <p className="mt-1 max-w-xl text-xs text-muted-foreground">
                   Download finished PDFs for {tripTitle}. Generating new
@@ -856,6 +956,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
             </Badge>
           </CardContent>
         </Card>
+        {latestPdfCard}
         {historyCard}
         {sharesCard}
       </div>
@@ -872,12 +973,10 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
             </span>
             <div>
               <h2 className="text-xl font-semibold tracking-tight">
-                Proposal exports
+                Client proposal
               </h2>
               <p className="mt-1 max-w-xl text-xs text-muted-foreground">
-                Choose a template, confirm the quote and generate a branded
-                PDF. The quote and template versions are pinned to each export;
-                previews and generations share a 20-per-hour limit.
+                Preview and generate a branded PDF for {tripTitle}.
               </p>
             </div>
           </div>
@@ -894,7 +993,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => void loadData()}
-              title="Reload templates, quote and history"
+              aria-label="Reload proposal"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
@@ -902,13 +1001,15 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.05fr_1fr]">
+      {latestPdfCard}
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="space-y-4">
           <Card className="rounded-3xl border-border/70">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <FileText className="h-4 w-4" />
-                Template
+                Proposal design
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -925,67 +1026,29 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                   ) : null}
                 </div>
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {visibleTemplates.map((template) => {
-                    const selected = template._id === selectedTemplateId;
-                    return (
-                      <button
-                        key={template._id}
-                        type="button"
-                        onClick={() => selectTemplate(template)}
-                        className={cn(
-                          'rounded-2xl border p-3 text-left transition',
-                          selected
-                            ? 'border-agency-accent/30 bg-agency-accent-soft ring-1 ring-agency-accent'
-                            : 'border-border hover:border-agency-accent/30 hover:bg-muted dark:hover:bg-background/60'
-                        )}
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            className={cn(
-                              'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl',
-                              template.audience === 'internal'
-                                ? 'bg-admin-accent/10 text-admin-accent-ink dark:bg-admin-accent/60'
-                                : 'bg-agency-accent-soft text-agency-accent-ink'
-                            )}
-                          >
-                            {template.audience === 'internal' ? (
-                              <ShieldAlert className="h-4 w-4" />
-                            ) : (
-                              <FileText className="h-4 w-4" />
-                            )}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-semibold">
-                                {template.name}
-                              </span>
-                              {template.isDefault ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-xs"
-                                >
-                                  Default
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                              {template.description ||
-                                (template.audience === 'internal'
-                                  ? 'Desk copy with internal estimates.'
-                                  : 'Client-facing proposal document.')}
-                            </p>
-                            <p className="mt-1.5 text-overline text-muted-foreground">
-                              {template.audience} ·{' '}
-                              {template.builtinKey ? 'built-in' : 'custom'} · v
-                              {templateVersionNumber(template)}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
+                <select
+                  aria-label="Proposal design"
+                  value={selectedTemplateId ?? ''}
+                  onChange={(event) => {
+                    const next = visibleTemplates.find((item) => item._id === event.target.value);
+                    if (next) selectTemplate(next);
+                  }}
+                  className="min-h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {!selectedTemplate && <option value="" disabled>Choose a design</option>}
+                  {(['client', 'internal'] as const).map((audience) => {
+                    const designs = visibleTemplates.filter((design) => design.audience === audience);
+                    return designs.length > 0 && (
+                      <optgroup key={audience} label={audience === 'client' ? 'Client designs' : 'Internal designs'}>
+                        {designs.map((design) => (
+                          <option key={design._id} value={design._id}>
+                            {design.name}{design.isDefault ? ' (default)' : ''}
+                          </option>
+                        ))}
+                      </optgroup>
                     );
                   })}
-                </div>
+                </select>
               )}
               {!canAdmin ? (
                 <p className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
@@ -1000,7 +1063,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Receipt className="h-4 w-4" />
-                Quote confirmation
+                Quote and pricing
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1065,13 +1128,13 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                     No quote for this trip yet. A client proposal needs a priced
                     quote before it can be exported.
                   </p>
-                  <Button variant="outline" size="sm" onClick={onOpenQuoteTab}>
+                  <Button variant="outline" size="sm" onClick={onOpenQuoteTab} disabled={archived || selectedTemplate?.audience === 'internal'}>
                     <Receipt className="mr-1.5 h-3.5 w-3.5" />
-                    Open quote
+                    Create quote
                   </Button>
                 </div>
               )}
-              {quote?.status === 'cancelled' ? (
+              {quote?.status === 'cancelled' && !archived && selectedTemplate?.audience !== 'internal' ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -1079,7 +1142,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                   className="w-full"
                 >
                   <Receipt className="mr-1.5 h-3.5 w-3.5" />
-                  Open quote to create a new version
+                  Revise quote
                 </Button>
               ) : null}
               <p className="text-xs text-muted-foreground">
@@ -1102,26 +1165,28 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                 </Badge>
               ) : null}
             </CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handlePreview()}
-              disabled={previewLoading || generationBlocked}
-              title={
-                generationBlocked
-                  ? clientQuoteBlockedReason ?? 'Choose a template first'
-                  : undefined
-              }
-            >
-              {previewLoading ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              {preview ? 'Refresh preview' : 'Preview'}
-            </Button>
+            {!generationBlocked && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => void handlePreview()}
+                aria-disabled={previewLoading}
+              >
+                {previewLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                {preview ? 'Refresh preview' : 'Preview proposal'}
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-3 p-4 pt-0">
+            <p role="status" aria-atomic="true" className="sr-only">
+              {previewLoading ? 'Preparing proposal preview.' : preview ? 'Proposal preview ready.' : ''}
+            </p>
             {generationBlocked ? (
               <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-2.5 text-xs text-warning-ink dark:border-warning/20 dark:bg-warning/30">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1134,7 +1199,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
             ) : null}
 
             {previewError ? (
-              <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-ink dark:border-destructive/20 dark:bg-destructive/30">
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-ink dark:border-destructive/20 dark:bg-destructive/30">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{previewError}</span>
               </div>
@@ -1142,19 +1207,36 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
 
             {preview ? (
               <>
-                {preview.engine === 'pdf-background' ? (
-                  <PdfDocumentViewer
-                    source={previewPdfBytes}
-                    title={preview.template.name}
-                    className="h-[560px]"
-                  />
-                ) : (
-                  <iframe
-                    title={`${preview.template.name} preview`}
-                    srcDoc={preview.html ?? ''}
-                    sandbox=""
-                    className="h-[560px] w-full rounded-2xl border border-border bg-white"
-                  />
+                {Boolean(preview.overflowWarnings?.length) && (
+                  <div role="status" className="space-y-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-warning-ink">
+                    <p className="font-semibold">Some text won’t fit in this PDF</p>
+                    <ul className="space-y-2">
+                      {preview.overflowWarnings?.map((warning) => {
+                        const layout = new URLSearchParams({
+                          editDesign: preview.template._id,
+                          version: String(preview.template.version),
+                          page: String(warning.templatePage),
+                          slot: warning.slotId,
+                        });
+                        return (
+                          <li key={`${warning.page}-${warning.slotId}`} className="flex flex-wrap items-center gap-2">
+                            <span>Page {warning.page}{warning.day ? ` · Day ${warning.day}` : ''} · {warning.field}</span>
+                            <Button type="button" size="sm" variant="outline" onClick={() => {
+                              if (warning.token.startsWith('quote.')) onOpenQuoteTab();
+                              else onEditItinerary(warning.day);
+                            }}>
+                              {warning.token.startsWith('quote.') ? 'Open quote' : warning.day ? `Edit Day ${warning.day}` : 'Open itinerary'}
+                            </Button>
+                            {canAdmin && (
+                              <Button size="sm" variant="outline" asChild>
+                                <Link to={`/agency/templates?${layout}`}>Edit template field</Link>
+                              </Button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
                 <div className="space-y-2">
                   {watermark ? (
@@ -1172,7 +1254,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                     </p>
                     <Button
                       size="sm"
-                      className="bg-agency-accent hover:bg-agency-accent/90"
+                      className="min-h-11 bg-agency-accent hover:bg-agency-accent/90"
                       onClick={() => setConfirmOpen(true)}
                       disabled={!canGenerate}
                     >
@@ -1181,29 +1263,38 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
                     </Button>
                   </div>
                 </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handlePreview()}
-                disabled={previewLoading || generationBlocked}
-                className="flex h-[560px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/60 px-6 text-center transition hover:border-agency-accent/30 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 dark:bg-background/40"
-              >
-                {previewLoading ? (
-                  <Loader2 className="h-7 w-7 animate-spin text-agency-accent-ink" />
-                ) : (
-                  <Eye className="h-7 w-7 text-muted-foreground" />
+                {preview.readableProposal && (
+                  <div role="group" aria-label="Proposal preview format" className="flex flex-wrap gap-2">
+                    <Button type="button" variant={readProposal ? 'secondary' : 'outline'} className="min-h-11" aria-pressed={readProposal} onClick={() => setShowPdfLayout(false)}>
+                      Read proposal
+                    </Button>
+                    <Button type="button" variant={readProposal ? 'outline' : 'secondary'} className="min-h-11" aria-pressed={!readProposal} onClick={() => setShowPdfLayout(true)}>
+                      PDF layout
+                    </Button>
+                  </div>
                 )}
-                <span className="text-sm font-semibold">
-                  Preview the actual PDF layout
-                </span>
-                <span className="max-w-xs text-xs text-muted-foreground">
-                  Rendered by the same engine as the download, using the
-                  current trip, {selectedTemplate?.name ?? 'template'} and
-                  pinned quote.
-                </span>
-              </button>
-            )}
+                {readProposal && preview.readableProposal ? (
+                  <ReadableProposal proposal={preview.readableProposal} />
+                ) : preview.engine === 'pdf-background' ? (
+                  <PdfDocumentViewer
+                    source={previewPdfBytes}
+                    title={preview.template.name}
+                    className="h-[560px]"
+                  />
+                ) : (
+                  <iframe
+                    title={`${preview.template.name} preview`}
+                    srcDoc={preview.html ?? ''}
+                    sandbox=""
+                    className="h-[560px] w-full rounded-2xl border border-border bg-white"
+                  />
+                )}
+              </>
+            ) : !generationBlocked ? (
+              <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                {previewLoading ? 'Preparing preview…' : 'Preview the itinerary and quote before generating a PDF.'}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -1217,12 +1308,19 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
           if (!generating) setConfirmOpen(open);
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" onCloseAutoFocus={(event) => {
+          if (!focusPdfStatus.current) return;
+          focusPdfStatus.current = false;
+          if (pdfStatusRef.current) {
+            event.preventDefault();
+            pdfStatusRef.current.focus();
+          }
+        }}>
           <DialogHeader>
             <DialogTitle>Generate this proposal?</DialogTitle>
             <DialogDescription>
               The PDF is rendered on the server and kept privately for 30 days.
-              You can download it from the export history.
+              Download or share it here when it is ready.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 rounded-2xl border border-border p-3 text-xs">
@@ -1272,6 +1370,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
               </p>
             ) : null}
           </div>
+          {generationError && <p role="alert" className="text-sm text-destructive">{generationError}</p>}
           <DialogFooter>
             <Button
               variant="outline"
@@ -1304,20 +1403,23 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Client link created</DialogTitle>
+            <DialogTitle>Client link</DialogTitle>
             <DialogDescription>
               Send this link to the client
               {createdShare?.quoteNumber
                 ? ` for ${createdShare.quoteNumber}`
                 : ''}
-              . They can view the proposal and accept it without an account.
+              . They can view the proposal without an account.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted p-3 dark:bg-background/60">
-              <span className="min-w-0 flex-1 break-all text-xs font-medium text-muted-foreground">
-                {createdShare?.url}
-              </span>
+              <Input
+                aria-label="Client proposal link"
+                readOnly
+                value={createdShare?.url ?? ''}
+                onFocus={(event) => event.currentTarget.select()}
+              />
               <Button
                 size="sm"
                 variant="outline"
@@ -1331,8 +1433,7 @@ const AgencyExportPanel: React.FC<AgencyExportPanelProps> = ({
             <p className="flex items-start gap-1.5 text-xs text-warning-ink">
               <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                This full link is shown only once. Anyone with it can open the
-                proposal, so send it only to the client.
+                Anyone with this link can open the proposal.
               </span>
             </p>
           </div>

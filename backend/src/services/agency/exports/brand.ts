@@ -81,16 +81,21 @@ export async function resolveExportBrand(
 ): Promise<ResolvedExportBrand> {
   const branding = agency?.branding ?? {};
 
-  const [logo, mascot, headingFont, bodyFont] = await Promise.all([
+  const [logo, mascot, headingFont, bodyFont, cover] = await Promise.all([
     imageDataUrl(agencyId, branding.logoUrl),
     imageDataUrl(agencyId, branding.mascotUrl),
     fontData(agencyId, branding.fontHeading),
     fontData(agencyId, branding.fontBody),
+    imageDataUrl(agencyId, branding.proposalCoverUrl),
   ]);
 
   return {
     logoDataUrl: logo,
     mascotDataUrl: mascot,
+    coverDataUrl: cover,
+    showOverview: branding.proposalShowOverview,
+    showPricing: branding.proposalShowPricing,
+    showPractical: branding.proposalShowPractical,
     headingFontDataUrl: headingFont?.dataUrl ?? null,
     bodyFontDataUrl: bodyFont?.dataUrl ?? null,
     headingFontMime: headingFont?.mime ?? null,

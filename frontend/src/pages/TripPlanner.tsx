@@ -6,9 +6,12 @@ import {
   isBefore,
   addDays,
   startOfToday,
+  parseISO,
 } from "date-fns";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
 import { API_BASE_URL } from "@/config";
@@ -24,6 +27,7 @@ import { StepStyle } from "@/components/wizard/StepStyle";
 import { StepReview } from "@/components/wizard/StepReview";
 import { GenerationOverlay } from "@/components/wizard/GenerationOverlay";
 import { api } from "@/services/api";
+import { useAuth } from "@/context/UserContext";
 import type { TripLanguage, TravelPace } from "@/types/trip";
 
 const WIZARD_STEPS: WizardStep[] = [
@@ -36,17 +40,14 @@ const WIZARD_STEPS: WizardStep[] = [
 ];
 
 /** Page headline per step. The card carries the concrete question. */
-const STEP_HEADLINES: { personal: string; agency: string }[] = [
-  { personal: "Where are you headed?", agency: "Where are your clients headed?" },
-  { personal: "When are you going?", agency: "When is the trip?" },
-  { personal: "Who's coming along?", agency: "Who's traveling?" },
-  { personal: "What's the budget?", agency: "What's the client's budget?" },
-  { personal: "What kind of trip is it?", agency: "What kind of trip should it be?" },
-  { personal: "Ready to see your plan?", agency: "Ready to draft the itinerary?" },
+const STEP_HEADLINES = [
+  "Where are you headed?",
+  "When are you going?",
+  "Who's coming along?",
+  "What's the budget?",
+  "What kind of trip is it?",
+  "Ready to see your plan?",
 ];
-
-const LOCAL_STORAGE_KEY = "travelai_trip_wizard_draft_v1";
-const LAST_PREFS_KEY = "travelai_trip_wizard_last_prefs_v1";
 
 const ALL_STYLES = [
   "Adventure",
@@ -71,27 +72,51 @@ interface TripPlannerProps {
   /** A2: set by the agency shell to create a tenant trip. */
   agencyId?: string;
   agencyName?: string;
+  agencyAccountId?: string;
   /** Render inside the agency layout instead of the personal Navbar shell. */
   embedded?: boolean;
 }
 
-const TripPlanner: React.FC<TripPlannerProps> = ({
+const TripPlanner: React.FC<TripPlannerProps> = (props) => {
+  const { user } = useAuth();
+  const accountId = props.agencyId ? props.agencyAccountId : user?._id;
+  if (!accountId) return null;
+
+  // Remount on a scope change so in-memory form state and generation callbacks
+  // cannot carry over into the next account or workspace.
+  const scope = props.agencyId
+    ? `agency:${encodeURIComponent(props.agencyId)}:${encodeURIComponent(accountId)}`
+    : `personal:${encodeURIComponent(accountId)}`;
+  return <TripPlannerWizard key={scope} {...props} storageScope={scope} />;
+};
+
+const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> = ({
   agencyId,
   agencyName,
   embedded = false,
+  storageScope,
 }) => {
   const navigate = useNavigate();
   const isAgencyMode = Boolean(agencyId);
+  // The previous shared keys had no owner metadata and cannot be migrated safely.
+  const draftKey = `travelai_trip_wizard_draft_v2:${storageScope}`;
+  const preferencesKey = `travelai_trip_wizard_last_prefs_v2:${storageScope}`;
 
   // Wizard Navigation
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [resetOpen, setResetOpen] = useState<boolean>(false);
-  /** Set once when a saved draft is adopted, so the page explains the jump. */
-  const [restoredDraft, setRestoredDraft] = useState<{ at: string | null } | null>(
-    null
-  );
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<{
+    name: string;
+    savedAt: string | null;
+  } | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const PlannerContent = embedded ? 'div' : 'main';
 
   // Form State
+  const [tripName, setTripName] = useState("");
+  const [agencyDraftStarted, setAgencyDraftStarted] = useState(false);
+  const [creatingManualTrip, setCreatingManualTrip] = useState(false);
   const [destination, setDestination] = useState<string>("");
   const [startDate, setStartDate] = useState<Date | undefined>(() => addDays(new Date(), 7));
   const [endDate, setEndDate] = useState<Date | undefined>(() => addDays(new Date(), 12));
@@ -144,12 +169,18 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
   // Restore Draft from LocalStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const saved = localStorage.getItem(draftKey);
       if (saved) {
         const parsed = JSON.parse(saved);
+        if (isAgencyMode && parsed.agencyDraftStarted === true) setAgencyDraftStarted(true);
+        if (typeof parsed.tripName === "string") setTripName(parsed.tripName);
         if (parsed.destination) setDestination(parsed.destination);
-        if (parsed.startDate) setStartDate(new Date(parsed.startDate));
-        if (parsed.endDate) setEndDate(new Date(parsed.endDate));
+        if (parsed.startDate === null || parsed.startDate) {
+          setStartDate(parsed.startDate ? new Date(parsed.startDate) : undefined);
+        }
+        if (parsed.endDate === null || parsed.endDate) {
+          setEndDate(parsed.endDate ? new Date(parsed.endDate) : undefined);
+        }
         if (parsed.groupType) setGroupType(parsed.groupType);
         if (typeof parsed.adultsCount === "number") setAdultsCount(parsed.adultsCount);
         if (typeof parsed.childrenCount === "number") setChildrenCount(parsed.childrenCount);
@@ -158,17 +189,19 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
         if (parsed.language) setLanguage(parsed.language);
         if (parsed.pace) setPace(parsed.pace);
         if (Array.isArray(parsed.dietary)) setDietary(parsed.dietary);
-        // Only announce a draft that actually holds a trip. The save effect
-        // writes defaults on first visit, and those should not read as restored.
-        if (typeof parsed.destination === "string" && parsed.destination.trim()) {
-          setRestoredDraft({
-            at: typeof parsed.savedAt === "string" ? parsed.savedAt : null,
+        const draftName = [parsed.tripName, parsed.destination].find(
+          (value) => typeof value === "string" && value.trim()
+        );
+        if (draftName || (isAgencyMode && parsed.agencyDraftStarted === true)) {
+          setPendingDraft({
+            name: draftName || "Untitled trip",
+            savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : null,
           });
         }
       } else {
         // No draft: carry over the group and style choices from the last trip
         // so a repeat traveler never re-enters the same preferences.
-        const lastPrefs = localStorage.getItem(LAST_PREFS_KEY);
+        const lastPrefs = localStorage.getItem(preferencesKey);
         if (!lastPrefs) return;
         const parsed = JSON.parse(lastPrefs);
         if (parsed.groupType) setGroupType(parsed.groupType);
@@ -182,17 +215,25 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
       }
     } catch (e) {
       console.warn("Could not load draft from localStorage", e);
+    } finally {
+      setDraftLoaded(true);
     }
-  }, []);
+  }, [draftKey, preferencesKey, isAgencyMode]);
 
   // Save Draft to LocalStorage whenever values change
   useEffect(() => {
+    if (!draftLoaded || pendingDraft) return;
     try {
+      if (!destination.trim() && !tripName.trim() && !agencyDraftStarted) {
+        localStorage.removeItem(draftKey);
+        return;
+      }
       const draft = {
         savedAt: new Date().toISOString(),
+        ...(isAgencyMode ? { tripName, agencyDraftStarted } : {}),
         destination,
-        startDate: startDate ? startDate.toISOString() : undefined,
-        endDate: endDate ? endDate.toISOString() : undefined,
+        startDate: startDate ? startDate.toISOString() : null,
+        endDate: endDate ? endDate.toISOString() : null,
         groupType,
         adultsCount,
         childrenCount,
@@ -202,11 +243,17 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
         pace,
         dietary,
       };
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(draft));
+      localStorage.setItem(draftKey, JSON.stringify(draft));
     } catch (e) {
       console.warn("Could not save draft to localStorage", e);
     }
   }, [
+    draftKey,
+    draftLoaded,
+    pendingDraft,
+    isAgencyMode,
+    tripName,
+    agencyDraftStarted,
     destination,
     startDate,
     endDate,
@@ -303,7 +350,9 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
   const handleReset = () => {
     stopActiveGeneration();
     attemptIdRef.current = null;
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    setTripName("");
+    setAgencyDraftStarted(false);
+    setError(null);
     setDestination("");
     setStartDate(addDays(new Date(), 7));
     setEndDate(addDays(new Date(), 12));
@@ -316,7 +365,7 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
     setPace("balanced");
     setDietary([]);
     setCurrentStep(1);
-    setRestoredDraft(null);
+    setPendingDraft(null);
   };
 
   // Interests Handlers
@@ -367,13 +416,56 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
       ? differenceInCalendarDays(endDate, startDate) + 1
       : 0;
 
+  const validateAgencyTrip = () => {
+    if (!tripName.trim() || !destination.trim()) {
+      setError("Enter a trip name and destination.");
+      return false;
+    }
+    if (!isStepValid(2) || durationDays > 30) {
+      setError("Choose a date range of 1 to 30 days starting today or later.");
+      return false;
+    }
+    return true;
+  };
+
+  const handleCreateManualTrip = async () => {
+    if (!agencyId || submittingRef.current || !validateAgencyTrip()) return;
+    submittingRef.current = true;
+    setCreatingManualTrip(true);
+    setError(null);
+    try {
+      const { trip } = await api.createAgencyTrip(agencyId, {
+        title: tripName.trim(),
+        destination: destination.trim(),
+        startDate: startDate && format(startDate, "yyyy-MM-dd"),
+        endDate: endDate && format(endDate, "yyyy-MM-dd"),
+        startEmpty: true,
+      });
+      if (!mountedRef.current) return;
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // Storage availability does not affect the trip already created.
+      }
+      navigate(`/agency/trips/${trip._id}`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : "Could not create the trip. Please try again.");
+      }
+    } finally {
+      submittingRef.current = false;
+      if (mountedRef.current) setCreatingManualTrip(false);
+    }
+  };
+
   // Final Itinerary Generation Submission with Real-time AI Streaming
   const handleSubmitItinerary = async () => {
     // Synchronous guard: two clicks before React flushes `loading` must not
     // start two streams (and therefore two trips).
     if (submittingRef.current || loading) return;
 
-    if (!isStepValid(6)) {
+    if (isAgencyMode && !validateAgencyTrip()) return;
+    if (!isAgencyMode && !isStepValid(6)) {
       setError("Please complete all required fields before generating.");
       return;
     }
@@ -414,7 +506,7 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
           pace,
           ...(dietary.length ? { dietary } : {}),
         },
-        ...(agencyId ? { agencyId } : {}),
+        ...(agencyId ? { agencyId, title: tripName.trim() } : {}),
       };
 
       await api.generateItineraryStream(
@@ -433,10 +525,10 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
             attemptIdRef.current = null;
             setStreamProgress(100);
             setStreamMessage("Your personalized itinerary is ready!");
-            localStorage.removeItem(LOCAL_STORAGE_KEY);
             try {
+              localStorage.removeItem(draftKey);
               localStorage.setItem(
-                LAST_PREFS_KEY,
+                preferencesKey,
                 JSON.stringify({
                   groupType,
                   adultsCount,
@@ -493,6 +585,10 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
   const currentHeading = STEP_HEADLINES[currentStep - 1];
   const currentStepMeta = WIZARD_STEPS[currentStep - 1];
   const stepValid = isStepValid(currentStep);
+  const pendingSavedAt = pendingDraft?.savedAt ? new Date(pendingDraft.savedAt) : null;
+  const pageHeading = pendingDraft
+    ? "Continue planning your trip"
+    : isAgencyMode ? "Create a trip" : currentHeading;
   const stepHint = (() => {
     if (stepValid) return null;
     switch (currentStep) {
@@ -525,8 +621,9 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
     >
       {!embedded && <Navbar />}
 
-      <main
+      <PlannerContent
         id="main-content"
+        ref={(node) => { mainRef.current = node; }}
         tabIndex={-1}
         className={
           embedded
@@ -540,219 +637,332 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
             {isAgencyMode ? "Agency trip planner" : "Plan a trip"}
           </p>
           <h1 className="mt-2 font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-            {isAgencyMode ? currentHeading.agency : currentHeading.personal}
+            {pageHeading}
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
             {isAgencyMode
-              ? `Generate a working draft for ${
-                  agencyName || "your agency"
-                }, then refine it with your team and invite the client.`
+              ? `Start from scratch or generate an itinerary for ${agencyName || "your agency"}.`
               : "One message is enough — you can change every detail later."}
           </p>
         </header>
 
-        {restoredDraft ? (
-          <div
-            role="status"
-            className="mt-6 flex items-start gap-3 rounded-xl border border-info/25 bg-info/10 px-4 py-3 text-left"
-          >
-            <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-info-ink" aria-hidden="true" />
-            <p className="min-w-0 flex-1 text-xs leading-5 text-info-ink">
-              We restored the trip you started
-              {restoredDraft.at
-                ? (() => {
-                    const at = new Date(restoredDraft.at);
-                    return Number.isNaN(at.getTime())
-                      ? " earlier"
-                      : ` on ${format(at, "d MMM yyyy")}`;
-                  })()
-                : " earlier"}
-              . Check the dates before generating — past dates need updating.
+        {pendingDraft && (
+          <div className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-6">
+            <h2 className="break-words text-xl font-semibold">{pendingDraft.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {pendingSavedAt && !Number.isNaN(pendingSavedAt.getTime())
+                ? `Last saved ${format(pendingSavedAt, "d MMM yyyy, p")}`
+                : "Saved draft"}
             </p>
-            <button
-              type="button"
-              onClick={() => setRestoredDraft(null)}
-              aria-label="Dismiss restored draft notice"
-              className="rounded-md p-1 text-info-ink transition-colors hover:bg-info/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span aria-hidden="true" className="block text-sm leading-none">
-                ×
-              </span>
-            </button>
-          </div>
-        ) : null}
-
-        {/* Six-step rail */}
-        <div className="mt-8 sm:mt-10">
-          <WizardProgress
-            steps={WIZARD_STEPS}
-            currentStep={currentStep}
-            onStepClick={handleStepClick}
-            canNavigateToStep={canNavigateToStep}
-          />
-        </div>
-
-        {/* The step card */}
-        <Card className="mt-6 rounded-3xl border border-border/70 bg-card shadow-card">
-          <CardContent className="p-5 sm:p-8">
-            <div className="relative min-h-[300px]">
-              <div
-                key={currentStep}
-                className="animate-fade-in transition-all duration-300"
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                onClick={() => {
+                  setPendingDraft(null);
+                  mainRef.current?.focus();
+                }}
               >
-                {currentStep === 1 && (
-                  <StepWhere
-                    destination={destination}
-                    onChange={setDestination}
-                    onEnterNext={handleNext}
-                    durationDays={durationDays}
-                    onSelectDuration={handleSelectDuration}
-                  />
-                )}
+                Resume draft
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setResetOpen(true)}>
+                Start over
+              </Button>
+            </div>
+          </div>
+        )}
 
-                {currentStep === 2 && (
-                  <StepWhen
-                    startDate={startDate}
-                    endDate={endDate}
-                    onStartDateChange={setStartDate}
-                    onEndDateChange={setEndDate}
-                  />
-                )}
+        {draftLoaded && !pendingDraft && isAgencyMode && (
+          <Card className="mt-8">
+            <CardContent className="p-4 sm:p-6">
+              <form
+                onChange={() => setAgencyDraftStarted(true)}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleCreateManualTrip();
+                }}
+              >
+                <fieldset disabled={creatingManualTrip || loading} className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-trip-name">Trip name</Label>
+                      <Input
+                        id="agency-trip-name"
+                        required
+                        maxLength={120}
+                        value={tripName}
+                        onChange={(event) => setTripName(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-trip-destination">Destination</Label>
+                      <Input
+                        id="agency-trip-destination"
+                        required
+                        maxLength={160}
+                        value={destination}
+                        onChange={(event) => setDestination(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-trip-start">Start date</Label>
+                      <Input
+                        id="agency-trip-start"
+                        type="date"
+                        required
+                        value={startDate ? format(startDate, "yyyy-MM-dd") : ""}
+                        onChange={(event) => setStartDate(event.target.value ? parseISO(event.target.value) : undefined)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="agency-trip-end">End date</Label>
+                      <Input
+                        id="agency-trip-end"
+                        type="date"
+                        required
+                        value={endDate ? format(endDate, "yyyy-MM-dd") : ""}
+                        onChange={(event) => setEndDate(event.target.value ? parseISO(event.target.value) : undefined)}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[3, 7, 14].map((days) => (
+                      <Button
+                        key={days}
+                        type="button"
+                        size="sm"
+                        variant={durationDays === days ? "secondary" : "outline"}
+                        aria-pressed={durationDays === days}
+                        onClick={() => {
+                          setAgencyDraftStarted(true);
+                          handleSelectDuration(days);
+                        }}
+                      >
+                        {days} days
+                      </Button>
+                    ))}
+                  </div>
+                  <details className="rounded-xl border p-4">
+                    <summary className="cursor-pointer font-medium">Customize draft</summary>
+                    <div className="mt-4 space-y-6">
+                      <StepWho
+                        groupType={groupType}
+                        adultsCount={adultsCount}
+                        childrenCount={childrenCount}
+                        onGroupTypeChange={setGroupType}
+                        onAdultsChange={setAdultsCount}
+                        onChildrenChange={setChildrenCount}
+                      />
+                      <StepBudget
+                        budgetPerPerson={budgetPerPerson}
+                        totalTravelers={adultsCount + childrenCount}
+                        onChange={setBudgetPerPerson}
+                      />
+                      <StepStyle
+                        selectedInterests={selectedInterests}
+                        onToggleInterest={handleToggleInterest}
+                        onSelectAll={handleSelectAllInterests}
+                        onClearAll={handleClearAllInterests}
+                        language={language}
+                        onLanguageChange={setLanguage}
+                        pace={pace}
+                        onPaceChange={setPace}
+                        dietary={dietary}
+                        onToggleDietary={handleToggleDietary}
+                      />
+                    </div>
+                  </details>
+                  {error && !isOverlayOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit">{creatingManualTrip ? "Creating trip…" : "Start from scratch"}</Button>
+                    <Button type="button" variant="outline" onClick={() => void handleSubmitItinerary()}>
+                      <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" /> Generate with AI
+                    </Button>
+                  </div>
+                </fieldset>
+              </form>
+              <Button type="button" variant="link" className="mt-3 px-0" disabled={creatingManualTrip} onClick={() => navigate("/agency/trips")}>
+                Back to trips
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
-                {currentStep === 3 && (
-                  <StepWho
-                    groupType={groupType}
-                    adultsCount={adultsCount}
-                    childrenCount={childrenCount}
-                    onGroupTypeChange={setGroupType}
-                    onAdultsChange={setAdultsCount}
-                    onChildrenChange={setChildrenCount}
-                  />
-                )}
+        {draftLoaded && !pendingDraft && !isAgencyMode && (
+          <>
+          {/* Six-step rail */}
+          <div className="mt-8 sm:mt-10">
+            <WizardProgress
+              steps={WIZARD_STEPS}
+              currentStep={currentStep}
+              onStepClick={handleStepClick}
+              canNavigateToStep={canNavigateToStep}
+            />
+          </div>
 
-                {currentStep === 4 && (
-                  <StepBudget
-                    budgetPerPerson={budgetPerPerson}
-                    totalTravelers={adultsCount + childrenCount}
-                    onChange={setBudgetPerPerson}
-                  />
-                )}
+          {/* The step card */}
+          <Card className="mt-6 rounded-3xl border border-border/70 bg-card shadow-card">
+            <CardContent className="p-5 sm:p-8">
+              <div className="relative min-h-[300px]">
+                <div
+                  key={currentStep}
+                  className="animate-fade-in transition-all duration-300"
+                >
+                  {currentStep === 1 && (
+                    <StepWhere
+                      destination={destination}
+                      onChange={setDestination}
+                      onEnterNext={handleNext}
+                      durationDays={durationDays}
+                      onSelectDuration={handleSelectDuration}
+                    />
+                  )}
 
-                {currentStep === 5 && (
-                  <StepStyle
-                    selectedInterests={selectedInterests}
-                    onToggleInterest={handleToggleInterest}
-                    onSelectAll={handleSelectAllInterests}
-                    onClearAll={handleClearAllInterests}
-                    language={language}
-                    onLanguageChange={setLanguage}
-                    pace={pace}
-                    onPaceChange={setPace}
-                    dietary={dietary}
-                    onToggleDietary={handleToggleDietary}
-                  />
-                )}
+                  {currentStep === 2 && (
+                    <StepWhen
+                      startDate={startDate}
+                      endDate={endDate}
+                      onStartDateChange={setStartDate}
+                      onEndDateChange={setEndDate}
+                    />
+                  )}
 
-                {currentStep === 6 && (
-                  <StepReview
-                    destination={destination}
-                    startDate={startDate}
-                    endDate={endDate}
-                    groupType={groupType}
-                    adultsCount={adultsCount}
-                    childrenCount={childrenCount}
-                    budgetPerPerson={budgetPerPerson}
-                    interests={selectedInterests}
-                    language={language}
-                    pace={pace}
-                    dietary={dietary}
-                    loading={loading}
-                    error={error}
-                    onEditStep={handleStepClick}
-                    onSubmit={handleSubmitItinerary}
-                  />
-                )}
+                  {currentStep === 3 && (
+                    <StepWho
+                      groupType={groupType}
+                      adultsCount={adultsCount}
+                      childrenCount={childrenCount}
+                      onGroupTypeChange={setGroupType}
+                      onAdultsChange={setAdultsCount}
+                      onChildrenChange={setChildrenCount}
+                    />
+                  )}
+
+                  {currentStep === 4 && (
+                    <StepBudget
+                      budgetPerPerson={budgetPerPerson}
+                      totalTravelers={adultsCount + childrenCount}
+                      onChange={setBudgetPerPerson}
+                    />
+                  )}
+
+                  {currentStep === 5 && (
+                    <StepStyle
+                      selectedInterests={selectedInterests}
+                      onToggleInterest={handleToggleInterest}
+                      onSelectAll={handleSelectAllInterests}
+                      onClearAll={handleClearAllInterests}
+                      language={language}
+                      onLanguageChange={setLanguage}
+                      pace={pace}
+                      onPaceChange={setPace}
+                      dietary={dietary}
+                      onToggleDietary={handleToggleDietary}
+                    />
+                  )}
+
+                  {currentStep === 6 && (
+                    <StepReview
+                      destination={destination}
+                      startDate={startDate}
+                      endDate={endDate}
+                      groupType={groupType}
+                      adultsCount={adultsCount}
+                      childrenCount={childrenCount}
+                      budgetPerPerson={budgetPerPerson}
+                      interests={selectedInterests}
+                      language={language}
+                      pace={pace}
+                      dietary={dietary}
+                      loading={loading}
+                      error={error}
+                      onEditStep={handleStepClick}
+                      onSubmit={handleSubmitItinerary}
+                    />
+                  )}
+                </div>
               </div>
+
+              {/* AI promise, shown alongside every editable step */}
+              {currentStep < WIZARD_STEPS.length && (
+                <div className="mt-7 flex items-center gap-2 text-xs font-semibold text-accent-ink">
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>AI will draft a day-by-day plan you can edit.</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Wizard Footer */}
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center justify-between gap-3 sm:justify-start">
+              <p className="text-xs font-medium text-muted-foreground">
+                Step {currentStep} of {WIZARD_STEPS.length}
+                <span aria-hidden="true"> · </span>
+                {currentStepMeta.shortTitle}
+              </p>
+              {currentStep === 1 && (
+                <button
+                  type="button"
+                  onClick={() => setResetOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  Reset
+                </button>
+              )}
             </div>
 
-            {/* AI promise, shown alongside every editable step */}
-            {currentStep < WIZARD_STEPS.length && (
-              <div className="mt-7 flex items-center gap-2 text-xs font-semibold text-accent-ink">
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>AI will draft a day-by-day plan you can edit.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Wizard Footer */}
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center justify-between gap-3 sm:justify-start">
-            <p className="text-xs font-medium text-muted-foreground">
-              Step {currentStep} of {WIZARD_STEPS.length}
-              <span aria-hidden="true"> · </span>
-              {currentStepMeta.shortTitle}
-            </p>
-            {currentStep === 1 && (
-              <button
+            <div className="flex items-center justify-end gap-2">
+              <Button
                 type="button"
-                onClick={() => setResetOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                variant="outline"
+                onClick={handleBack}
+                disabled={currentStep === 1}
+                className="h-11 rounded-xl border-border/80 bg-card px-4 text-xs font-semibold gap-1.5"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                Reset
-              </button>
-            )}
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back</span>
+              </Button>
+
+              {currentStep < WIZARD_STEPS.length ? (
+                <Button
+                  type="button"
+                  variant="hero"
+                  disabled={!stepValid}
+                  aria-describedby={stepHint ? "wizard-step-hint" : undefined}
+                  onClick={handleNext}
+                  className="h-11 rounded-xl px-5 text-xs font-bold gap-1.5 shadow-soft"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setResetOpen(true)}
+                  className="h-11 rounded-xl px-4 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Start over</span>
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleBack}
-              disabled={currentStep === 1}
-              className="h-11 rounded-xl border-border/80 bg-card px-4 text-xs font-semibold gap-1.5"
+          {stepHint ? (
+            <p
+              id="wizard-step-hint"
+              role="status"
+              className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-muted-foreground sm:justify-end sm:text-right"
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back</span>
-            </Button>
+              <span aria-hidden="true">•</span>
+              <span>{stepHint}</span>
+            </p>
+          ) : null}
 
-            {currentStep < WIZARD_STEPS.length ? (
-              <Button
-                type="button"
-                variant="hero"
-                disabled={!stepValid}
-                aria-describedby={stepHint ? "wizard-step-hint" : undefined}
-                onClick={handleNext}
-                className="h-11 rounded-xl px-5 text-xs font-bold gap-1.5 shadow-soft"
-              >
-                <span>Continue</span>
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setResetOpen(true)}
-                className="h-11 rounded-xl px-4 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Start over</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {stepHint ? (
-          <p
-            id="wizard-step-hint"
-            role="status"
-            className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-muted-foreground sm:justify-end sm:text-right"
-          >
-            <span aria-hidden="true">•</span>
-            <span>{stepHint}</span>
-          </p>
-        ) : null}
+          </>
+        )}
 
         {/* Live AI Generation Streaming Overlay */}
         <GenerationOverlay
@@ -782,7 +992,7 @@ const TripPlanner: React.FC<TripPlannerProps> = ({
           cancelLabel="Keep my answers"
           onConfirm={handleReset}
         />
-      </main>
+      </PlannerContent>
     </div>
   );
 };

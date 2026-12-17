@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import AgencyEnquiryDialog from "@/components/directory/AgencyEnquiryDialog";
 import AgencyPackageDialog from "@/components/directory/AgencyPackageDialog";
@@ -266,6 +266,17 @@ const AgencyProfile = () => {
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [enquiryPackage, setEnquiryPackage] = useState<AgencyDirectoryPackage | null>(null);
   const [planPackage, setPlanPackage] = useState<AgencyDirectoryPackage | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const packageId = searchParams.get("package");
+  const openPackage = planPackage ?? profile?.packages.find((pkg) => pkg.id === packageId) ?? null;
+  const closePackage = () => {
+    setPlanPackage(null);
+    if (packageId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("package");
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
@@ -691,12 +702,12 @@ const AgencyProfile = () => {
             {slug ? (
               <>
                 <AgencyPackageDialog
-                  open={planPackage !== null}
-                  onClose={() => setPlanPackage(null)}
+                  open={openPackage !== null}
+                  onClose={closePackage}
                   slug={slug}
-                  pkg={planPackage}
+                  pkg={openPackage}
                   onEnquire={(pkg) => {
-                    setPlanPackage(null);
+                    closePackage();
                     setEnquiryPackage(pkg);
                     setEnquiryOpen(true);
                   }}

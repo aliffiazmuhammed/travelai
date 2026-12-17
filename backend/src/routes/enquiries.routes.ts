@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  acceptEnquiryTripAccessHandler,
   getMyEnquirySummaryHandler,
   listMyEnquiriesHandler,
   markMyEnquiryReadHandler,
@@ -39,6 +40,7 @@ router.get(
   subscribeMyEnquiryEvents
 );
 router.post('/:id/read', protectPersonal, markMyEnquiryReadHandler);
+router.post('/:id/trip-access/accept', protectPersonal, acceptEnquiryTripAccessHandler);
 router.get('/:id', protectPersonal, getMyConversationHandler);
 router.post(
   '/:id/messages',

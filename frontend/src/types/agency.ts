@@ -11,6 +11,10 @@ export type AgencyAssetKind = 'logo' | 'mascot' | 'font' | 'image';
 export interface AgencyBranding {
   logoUrl?: string;
   mascotUrl?: string;
+  proposalCoverUrl?: string;
+  proposalShowOverview?: boolean;
+  proposalShowPricing?: boolean;
+  proposalShowPractical?: boolean;
   primaryColor?: string;
   accentColor?: string;
   fontHeading?: string;
@@ -330,6 +334,8 @@ export interface AgencyEnquiry {
     lastAt: string | null;
     lastDeclinedAt: string | null;
   };
+  delivery?: { quoteId: string; inApp: 'shared' | 'failed' | 'not_sent'; pdf: 'ready' | 'sent' | null };
+  tripAccess?: AgencyEnquiryTripAccess;
   /** When the guest link stops working (agency view only). */
   conversationExpiresAt: string | null;
   createdAt: string | null;
@@ -387,6 +393,7 @@ export interface AgencyApplicationInput {
 }
 
 export interface AgencyEnquiryFilters {
+  queue?: 'trip-access';
   status?: AgencyEnquiryStatus;
   /** Free text over traveller, email, package and client names. */
   q?: string;
@@ -480,6 +487,11 @@ export interface MyEnquirySummaryResponse {
 /*  Enquiry conversations (M9 D8)                                             */
 /* -------------------------------------------------------------------------- */
 
+export type AgencyEnquiryTripAccess =
+  | { status: 'waiting' | 'expired' | 'unavailable' }
+  | { status: 'pending'; expiresAt: string; role: 'viewer' | 'commenter' }
+  | { status: 'joined'; tripId: string };
+
 export type AgencyConversationAuthor = 'traveller' | 'agency';
 
 export interface AgencyConversationMessage {
@@ -521,6 +533,7 @@ export interface AgencyConversation {
   /** Guest link expiry; null for a signed-in traveller. */
   expiresAt: string | null;
   canReply: boolean;
+  tripAccess?: AgencyEnquiryTripAccess;
 }
 
 /** One live proposal in the traveller's comparison page. */
@@ -557,6 +570,7 @@ export interface AgencyProposalSummary {
    * reference only — accepting it is refused by the server (M9 R7).
    */
   settledByAcceptedTrip: boolean;
+  acceptancePending?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1006,6 +1020,7 @@ export interface AgencyExportQuoteSummary {
   _id: string;
   number: string;
   version: number;
+  updatedAt: string | null;
   status: QuoteStatus;
   validUntil: string | null;
   currency: string;
@@ -1020,14 +1035,45 @@ export interface AgencyExportPreview {
   /** Base64 PDF bytes for PDF-background templates. */
   pdf?: string;
   pageCount: number;
+  overflowWarnings?: Array<{ page: number; templatePage: number; slotId: string; token: string; field: string; day?: number }>;
+  readableProposal?: AgencyReadableProposal;
   audience: AgencyTemplateAudience;
   template: AgencyTemplate;
   quote: AgencyExportQuoteSummary | null;
 }
 
+export interface AgencyReadableProposal {
+  title: string;
+  agencyName: string;
+  destination: string;
+  startDate: string | null;
+  endDate: string | null;
+  highlights: string[];
+  days: Array<{
+    day: number;
+    date: string | null;
+    title: string;
+    summary: string | null;
+    activities: Array<Pick<AgencyExportDay['activities'][number], 'title' | 'time' | 'description' | 'location'>>;
+    stays: Array<Pick<AgencyExportDay['stay'][number], 'name' | 'location' | 'description'>>;
+    food: string[];
+    transport: string[];
+    notes: string[];
+    permitRequired: boolean;
+  }>;
+  pricing: (Pick<AgencyExportQuoteSummary, 'number' | 'version' | 'status' | 'validUntil' | 'currency' | 'total' | 'perPerson'> & {
+    inclusions: string[];
+    exclusions: string[];
+    terms: string[];
+  }) | null;
+  practical: { packingList: string[]; paymentAndCancellation: string[] } | null;
+}
+
 export interface AgencyExportInput {
   templateId: string;
   quoteId?: string | null;
+  expectedTemplateVersion?: number;
+  expectedQuoteUpdatedAt?: string | null;
 }
 
 /**
@@ -1097,6 +1143,7 @@ export interface AgencyProposalView {
   trip: { _id: string; title: string };
   quote: AgencyQuote | null;
   canAccept: boolean;
+  acceptancePending?: boolean;
   accepted: boolean;
   acceptedAt: string | null;
   declined: boolean;
@@ -1224,6 +1271,9 @@ export interface AgencyProposalDeclineResult {
 export interface AgencyProposalLink {
   _id: string;
   kind: 'pdf' | 'live';
+  exportId?: string | null;
+  deliveryPending?: boolean;
+  externalSentAt?: string | null;
   quoteId: string | null;
   tokenHint: string;
   quoteNumber: string | null;

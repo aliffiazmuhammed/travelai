@@ -14,8 +14,8 @@ import { notifyTripInvite } from '../mail/notify.js';
  * Token lifecycle: the raw token exists only at mint time and in the link the
  * owner shares; from then on only `sha256(token)` is stored. Redemption paths
  * fail **safe**: an unknown/expired/revoked token is always the same generic
- * 404, and consumption happens *after* membership so the bounded failure mode
- * is "member added but a use not counted" (owner-revocable, harmless).
+ * 404 on lookup. When joining, a valid invitation use is reserved before
+ * changing the roster. A retry can finish a reservation for the same account.
  */
 
 export type InvitableRole = Exclude<TripRole, 'owner'>;
@@ -196,7 +196,10 @@ export function projectInvite(invite: ITripInvite) {
 
 export async function revokeTripInvite(tripId: string, inviteId: string): Promise<ITripInvite> {
   const invite = await TripInvite.findOneAndUpdate(
-    { _id: inviteId, tripId, revokedAt: null },
+    {
+      _id: inviteId, tripId, revokedAt: null,
+      $or: [{ enquiryId: null }, { 'acceptedBy.0': { $exists: false } }],
+    },
     { revokedAt: new Date() },
     { new: true }
   );
@@ -231,6 +234,7 @@ function resolveTripHeadline(trip: any): { title: string; destination?: string }
 export async function previewInvite(rawToken: string, viewerEmail?: string): Promise<InvitePreview> {
   const invite = await TripInvite.findOne({
     tokenHash: hashToken(rawToken),
+    enquiryId: null,
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   });
@@ -287,39 +291,10 @@ function assertEmailBinding(invite: ITripInvite, userEmail: string): void {
   }
 }
 
-/**
- * Assumes the trip the invite points to exists (callers refresh/validate it).
- * Persists an upgraded role when the invite grants something bigger than the
- * member already has — but never *downgrades* an existing role.
- */
-function ensureRoleAtLeast(trip: any, userId: string, role: InvitableRole): void {
-  const member = (trip.members || []).find(
-    (entry: any) => String(entry?.userId) === String(userId)
-  );
-  if (!member) return;
-  const currentRank = ROLE_RANK[String(member.role) as TripRole] ?? -1;
-  if (ROLE_RANK[role] > currentRank) {
-    member.role = role;
-    trip.markModified('members');
-  }
-}
-
-/**
- * The redemption core (§3.5). Ordered and race-safe:
- *
- * 1. token lookup (hash + not revoked + not expired) → generic 404 otherwise;
- * 2. membership cap, before any writes;
- * 3. already-a-member short-circuit → 200 without consuming a use (upgrades
- *    the role if the invite ranks higher);
- * 4. add membership (guarded by `members.userId $ne` so it is idempotent);
- * 5. claim the use atomically with `$expr { $lt: [ { $size: acceptedBy },
- *    maxUses ] }` + `$addToSet` — losing that race returns 410, and the member
- *    added in step 4 in that window is exactly the bounded "member without a
- *    counted use" the doc accepts.
- */
 export async function redeemInvite(rawToken: string, user: { id: string; email?: string }): Promise<RedeemResult> {
   const invite = await TripInvite.findOne({
     tokenHash: hashToken(rawToken),
+    enquiryId: null,
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   });
@@ -328,40 +303,72 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
   }
 
   assertEmailBinding(invite, String(user.email || ''));
-
-  const trip = await Trip.findOne({ _id: invite.tripId, isDeleted: { $ne: true } });
+  const tripScope = { _id: invite.tripId, isDeleted: { $ne: true } };
+  const trip = await Trip.findOne(tripScope);
   if (!trip) {
     throw new AppError('This invite link is invalid or has expired.', 404);
   }
 
-  const role = invite.role as InvitableRole;
+  const role = invite.role;
+  const activeInvite = {
+    _id: invite._id,
+    enquiryId: null,
+    revokedAt: null,
+    $expr: { $gt: ['$expiresAt', '$$NOW'] },
+  };
 
-  const existingMember = (trip.members || []).find(
-    (entry: any) => String(entry?.userId) === String(user.id)
-  );
+  const existingMember = trip.members?.find((member) => String(member.userId) === user.id);
   if (existingMember) {
-    if (can(existingMember.role as TripRole, role)) {
-      // Nothing to change — idempotent re-accept.
+    if (can(existingMember.role, role)) {
       return { trip, invite, role: existingMember.role as InvitableRole, alreadyMember: true };
     }
-    // The invite ranks higher than the member's current role: upgrade in place.
-    ensureRoleAtLeast(trip, user.id, role);
-    await trip.save();
-    const fresh = await Trip.findById(trip._id);
-    return { trip: fresh ?? trip, invite, role, alreadyMember: true };
+    if (!(await TripInvite.exists(activeInvite))) {
+      throw new AppError('This invite link is no longer valid.', 410);
+    }
+    // Match lower roles on the same member so concurrent upgrades and removals win safely.
+    const lowerRoles = (Object.keys(ROLE_RANK) as TripRole[]).filter((value) => !can(value, role));
+    const upgrade = await Trip.updateOne(
+      { ...tripScope, members: { $elemMatch: { userId: user.id, role: { $in: lowerRoles } } } },
+      { $set: { 'members.$.role': role } },
+    );
+    const fresh = await Trip.findOne(tripScope);
+    const member = fresh?.members?.find((entry) => String(entry.userId) === user.id);
+    if (!member) throw new AppError('Trip access changed. Ask the owner for a new invitation.', 409);
+    if (upgrade.modifiedCount) emitTripUpdated(String(trip._id));
+    return { trip: fresh, invite, role: member.role as InvitableRole, alreadyMember: true };
   }
 
-  const memberCount = (trip.members || []).length;
-  if (memberCount >= env.TRIP_MAX_MEMBERS) {
+  if ((trip.members?.length ?? 0) >= env.TRIP_MAX_MEMBERS) {
     throw new AppError('This trip has reached its collaborator limit.', 409);
   }
 
-  // (4) membership first, guarded for idempotency.
-  await Trip.updateOne(
+  // Claim before touching membership. Expiry and revocation compete with this
+  // write, and only the same account can resume an interrupted reservation.
+  const claimed = await TripInvite.findOneAndUpdate(
     {
-      _id: trip._id,
-      isDeleted: { $ne: true },
+      ...activeInvite,
+      $or: [
+        { reservedBy: user.id },
+        {
+          acceptedBy: { $ne: user.id },
+          $expr: { $lt: [{ $size: { $ifNull: ['$acceptedBy', []] } }, '$maxUses'] },
+        },
+      ],
+    },
+    { $addToSet: { acceptedBy: user.id, reservedBy: user.id } },
+    { new: true },
+  );
+  if (!claimed) throw new AppError('This invite link is no longer valid or has no uses left.', 410);
+
+  // Record application in the same write as membership. Even after member
+  // removal, replaying this reservation cannot add the account again.
+  const claimKey = sha256(`${invite._id}:${user.id}`);
+  const result = await Trip.updateOne(
+    {
+      ...tripScope,
       'members.userId': { $ne: user.id },
+      appliedGroupInviteClaims: { $ne: claimKey },
+      [`members.${env.TRIP_MAX_MEMBERS - 1}`]: { $exists: false },
     },
     {
       $push: {
@@ -372,29 +379,15 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
           joinedAt: new Date(),
         },
       },
+      $addToSet: { appliedGroupInviteClaims: claimKey },
     }
   );
 
-  // (5) claim the use atomically; a lost race ⇒ invite exhausted.
-  const claimed = await TripInvite.findOneAndUpdate(
-    {
-      _id: invite._id,
-      revokedAt: null,
-      expiresAt: { $gt: new Date() },
-      $expr: { $lt: [{ $size: '$acceptedBy' }, '$maxUses'] },
-    },
-    { $addToSet: { acceptedBy: user.id } },
-    { new: true }
-  );
-  if (!claimed) {
-    throw new AppError('This invite link is no longer valid.', 410);
+  const fresh = await Trip.findOne(tripScope);
+  const member = fresh?.members?.find((entry) => String(entry.userId) === user.id);
+  if (!member) {
+    throw new AppError('Could not join this trip. It may be full or the owner may have removed your access.', 409);
   }
-
-  invite.acceptedBy = claimed.acceptedBy;
-
-  const fresh: any = await Trip.findById(trip._id);
-  // Direct `Trip.updateOne` does not run post hooks (mongoose limitation) —
-  // the E4 change notification is emitted here explicitly (new member visible).
-  emitTripUpdated(String(trip._id));
-  return { trip: fresh ?? trip, invite, role, alreadyMember: false };
+  if (result.modifiedCount) emitTripUpdated(String(trip._id));
+  return { trip: fresh, invite: claimed, role: member.role as InvitableRole, alreadyMember: !result.modifiedCount };
 }

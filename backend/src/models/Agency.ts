@@ -14,6 +14,10 @@ export interface IAgencyBranding {
    */
   logoUrl?: string;
   mascotUrl?: string;
+  proposalCoverUrl?: string;
+  proposalShowOverview?: boolean;
+  proposalShowPricing?: boolean;
+  proposalShowPractical?: boolean;
   /** Six-digit hex, e.g. #0F766E. */
   primaryColor?: string;
   /** Six-digit hex, e.g. #F59E0B. */
@@ -103,6 +107,10 @@ const brandingSchema = new Schema<IAgencyBranding>(
   {
     logoUrl: { type: String, trim: true, maxlength: 2048 },
     mascotUrl: { type: String, trim: true, maxlength: 2048 },
+    proposalCoverUrl: { type: String, trim: true, maxlength: 2048 },
+    proposalShowOverview: Boolean,
+    proposalShowPricing: Boolean,
+    proposalShowPractical: Boolean,
     primaryColor: { type: String, trim: true, maxlength: 7 },
     accentColor: { type: String, trim: true, maxlength: 7 },
     fontHeading: { type: String, trim: true, maxlength: 120 },

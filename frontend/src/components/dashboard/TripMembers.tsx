@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,6 +50,8 @@ interface TripMembersProps {
   agencyTrip?: boolean;
   /** Agency staff access comes from their agency membership, not this roster. */
   agencyStaff?: boolean;
+  focusJoinRequests?: boolean;
+  onJoinRequestsChanged?: () => void;
 }
 
 const ROLE_BADGE_STYLE: Record<TripRole, string> = {
@@ -70,6 +73,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
   myRole,
   agencyTrip = false,
   agencyStaff = false,
+  focusJoinRequests = false,
+  onJoinRequestsChanged,
 }) => {
   const isOwner = myRole === "owner";
   const [members, setMembers] = useState<TripMember[]>([]);
@@ -85,6 +90,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
   // G5: owner queue for travellers asking to join a published trip.
   const [joinRequests, setJoinRequests] = useState<TripJoinRequest[]>([]);
   const [blockTarget, setBlockTarget] = useState<TripJoinRequest | null>(null);
+  const queueHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusedQueue = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -124,6 +131,14 @@ export const TripMembers: React.FC<TripMembersProps> = ({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const heading = queueHeadingRef.current;
+    if (!focusJoinRequests || loading || focusedQueue.current || !heading) return;
+    focusedQueue.current = true;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
+  }, [focusJoinRequests, loading]);
 
   const runMemberAction = async (
     userId: string,
@@ -224,6 +239,7 @@ export const TripMembers: React.FC<TripMembersProps> = ({
 
       setJoinRequests((prev) => prev.filter((row) => row._id !== request._id));
       setBlockTarget(null);
+      onJoinRequestsChanged?.();
 
       // An approval adds a member; refresh the roster so the row appears where
       // it belongs (the queue itself is already updated optimistically).
@@ -439,7 +455,7 @@ export const TripMembers: React.FC<TripMembersProps> = ({
           <CardContent className="p-5 sm:p-6 space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
               <UserPlus className="w-4 h-4 text-primary" />
-              <h3 className="font-extrabold text-foreground text-sm uppercase tracking-wider">
+              <h3 ref={queueHeadingRef} tabIndex={-1} className="scroll-mt-24 font-extrabold text-foreground text-sm uppercase tracking-wider">
                 Join requests
               </h3>
               <Badge
@@ -586,9 +602,11 @@ export const TripMembers: React.FC<TripMembersProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
+                          {invite.enquiry ? (
+                            <span className="text-xs font-semibold">Sent through My Enquiries</span>
+                          ) : <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
                             {invite.tokenHint}…
-                          </code>
+                          </code>}
                           <Badge
                             className={cn(
                               "px-2 py-0.5 text-xs font-bold",
@@ -604,12 +622,17 @@ export const TripMembers: React.FC<TripMembersProps> = ({
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {invite.usedCount}/{invite.maxUses} used · expires{" "}
-                          {formatDate(invite.expiresAt)}
+                          {invite.enquiry ? (
+                            <Link className="font-semibold text-primary hover:underline" to={`/agency/enquiries?enquiry=${encodeURIComponent(invite.enquiry.id)}`}>
+                              Open enquiry
+                            </Link>
+                          ) : <>{invite.usedCount}/{invite.maxUses} used · expires{" "}{formatDate(invite.expiresAt)}</>}
                         </p>
                       </div>
                       <div className="shrink-0">
-                        {isRevoked ? (
+                        {invite.enquiry ? (
+                          <Badge variant="outline" className="capitalize">{invite.enquiry.status}</Badge>
+                        ) : isRevoked ? (
                           <Badge variant="outline" className="text-xs text-muted-foreground">
                             revoked
                           </Badge>

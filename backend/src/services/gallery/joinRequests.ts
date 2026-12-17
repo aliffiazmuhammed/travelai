@@ -273,6 +273,16 @@ export async function withdrawJoinRequest(
 /*  Owner side                                                                 */
 /* -------------------------------------------------------------------------- */
 
+/** Dashboard totals for the owner-scoped trip IDs selected by the caller. */
+export async function countPendingJoinRequests(tripIds: Types.ObjectId[]): Promise<Map<string, number>> {
+  if (tripIds.length === 0) return new Map();
+  const counts = await TripJoinRequest.aggregate<{ _id: Types.ObjectId; count: number }>([
+    { $match: { tripId: { $in: tripIds }, status: 'pending' } },
+    { $group: { _id: '$tripId', count: { $sum: 1 } } },
+  ]);
+  return new Map(counts.map(({ _id, count }) => [String(_id), count]));
+}
+
 /** Pending queue, oldest first, with the requester's public identity. */
 export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
   const requests = await TripJoinRequest.find({

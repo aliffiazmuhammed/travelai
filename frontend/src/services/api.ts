@@ -74,6 +74,7 @@ import type {
   AgencyEnquiryAcknowledgement,
   AgencyApplicationInput,
   AgencyConversation,
+  AgencyEnquiryTripAccess,
   AgencyProposalSummary,
   AgencyEnquiryBulkInput,
   AgencyEnquiryBulkResult,
@@ -1357,6 +1358,7 @@ class ApiClient {
     filters: AgencyEnquiryFilters = {}
   ): Promise<AgencyEnquiryPage> {
     const query = new URLSearchParams();
+    if (filters.queue) query.append('queue', filters.queue);
     if (filters.status) query.append('status', filters.status);
     if (filters.q?.trim()) query.append('q', filters.q.trim());
     if (filters.owner && filters.owner !== 'all') query.append('owner', filters.owner);
@@ -1382,6 +1384,13 @@ class ApiClient {
   ): Promise<{ success: boolean; enquiry: AgencyEnquiry }> {
     return this.request(
       `/api/agency/enquiries/${encodeURIComponent(enquiryId)}`
+    );
+  }
+
+  async grantEnquiryTripAccess(enquiryId: string, role: 'viewer' | 'commenter') {
+    return this.request<{ success: boolean; tripAccess: AgencyEnquiryTripAccess }>(
+      `/api/agency/enquiries/${encodeURIComponent(enquiryId)}/trip-access`,
+      { method: 'POST', body: JSON.stringify({ role }) }
     );
   }
 
@@ -1566,6 +1575,8 @@ class ApiClient {
     id: string,
     payload: {
       title: string;
+      destination?: string;
+      startEmpty?: boolean;
       startDate?: string;
       endDate?: string;
       assignedTo?: string;
@@ -1687,6 +1698,7 @@ class ApiClient {
     success: boolean;
     quote: AgencyQuote;
     proposal: { id: string; created: boolean } | null;
+    delivery: 'shared' | 'failed' | 'external';
   }> {
     return this.request(
       `/api/agency/${encodeURIComponent(agencyId)}/trips/${encodeURIComponent(tripId)}/quote/send`,
@@ -1697,11 +1709,12 @@ class ApiClient {
   /** The quote panel's retry when the send-time share did not happen (R9). */
   async shareAgencyQuote(
     agencyId: string,
-    tripId: string
+    tripId: string,
+    quoteId?: string
   ): Promise<{ success: boolean; created: boolean; link: AgencyProposalLink }> {
     return this.request(
       `/api/agency/${encodeURIComponent(agencyId)}/trips/${encodeURIComponent(tripId)}/quote/share`,
-      { method: 'POST' }
+      { method: 'POST', ...(quoteId ? { body: JSON.stringify({ quoteId }) } : {}) }
     );
   }
 
@@ -1737,6 +1750,16 @@ class ApiClient {
   }
 
   /** A5/A6: managed document templates. Internal templates need an admin. */
+  async previewBuiltinProposalDesign(
+    agencyId: string,
+    design: Partial<AgencyBranding>
+  ): Promise<{ success: boolean; html: string; pageCount: number }> {
+    return this.request(`/api/agency/${encodeURIComponent(agencyId)}/templates/brochure-preview`, {
+      method: 'POST',
+      body: JSON.stringify(design),
+    });
+  }
+
   async getAgencyTemplates(
     id: string,
     params?: {
@@ -2160,6 +2183,13 @@ class ApiClient {
     );
   }
 
+  async markAgencyProposalSentExternally(agencyId: string, tripId: string, shareId: string) {
+    return this.request<{ success: boolean; link: AgencyProposalLink }>(
+      `/api/agency/${encodeURIComponent(agencyId)}/trips/${encodeURIComponent(tripId)}/shares/${encodeURIComponent(shareId)}/sent`,
+      { method: 'POST' }
+    );
+  }
+
   async revokeAgencyProposalLink(
     agencyId: string,
     tripId: string,
@@ -2456,10 +2486,12 @@ class ApiClient {
    * and TravelAI Apply, which cannot be expressed as one activity patch.
    * `title` and `status` stay on the owner-only `updateTrip` route.
    */
-  async saveTripItinerary(id: string, tripDetails: ItineraryData): Promise<Trip> {
+  async saveTripItinerary(id: string, tripDetails: ItineraryData, baseRev?: number): Promise<Trip> {
     return this.request(`/api/itinerary/${id}/itinerary`, {
       method: 'PUT',
-      body: this.withBaseRev(id, { tripDetails }),
+      body: baseRev === undefined
+        ? this.withBaseRev(id, { tripDetails })
+        : JSON.stringify({ tripDetails, baseRev }),
     });
   }
 
@@ -2773,6 +2805,13 @@ class ApiClient {
     enquiryId: string
   ): Promise<{ success: boolean; conversation: AgencyConversation }> {
     return this.request(`/api/enquiries/${encodeURIComponent(enquiryId)}`);
+  }
+
+  async acceptEnquiryTripAccess(enquiryId: string) {
+    return this.request<{
+      success: boolean;
+      tripAccess: Extract<AgencyEnquiryTripAccess, { status: 'joined' }>;
+    }>(`/api/enquiries/${encodeURIComponent(enquiryId)}/trip-access/accept`, { method: 'POST' });
   }
 
   async sendMyEnquiryMessage(

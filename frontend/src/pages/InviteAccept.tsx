@@ -78,18 +78,16 @@ const InviteAccept: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
   const [joining, setJoining] = useState(false);
-  const [joinedRole, setJoinedRole] = useState<string | null>(null);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   /** The mismatch handler owns the trip to /auth; the signed-out effect must not
    *  replace its navigation and drop the prefilled invited address. */
   const switchingAccountRef = useRef(false);
 
-  /** Removes the token from the URL once it has been consumed. */
-  const stripTokenFromUrl = () => {
+  const forgetInvite = () => {
     try {
-      window.history.replaceState({}, "", "/dashboard");
+      sessionStorage.removeItem(INVITE_TOKEN_KEY);
     } catch {
-      /* replaceState is unavailable in rare embeds — harmless */
+      /* Storage can be unavailable in embeds. */
     }
   };
 
@@ -142,9 +140,9 @@ const InviteAccept: React.FC = () => {
           emailBoundTo: result.emailBoundTo,
         });
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err.message || "This invite link is invalid or has expired.");
+        setError(err instanceof Error && err.message ? err.message : "This invite link is invalid or has expired.");
       })
       .finally(() => {
         if (!cancelled) setLoadingPreview(false);
@@ -155,33 +153,19 @@ const InviteAccept: React.FC = () => {
     };
   }, [token, authLoading, isAuthenticated, navigate]);
 
-  // Leaving the page after a successful join also clears the token.
-  useEffect(
-    () => () => {
-      if (joinedRole) stripTokenFromUrl();
-      try {
-        sessionStorage.removeItem(INVITE_TOKEN_KEY);
-      } catch {
-        /* ignore */
-      }
-    },
-    [joinedRole]
-  );
-
   const handleJoin = async () => {
     try {
       setJoining(true);
       const result = await api.acceptInvite(token);
-      setJoinedRole(result.role);
-      stripTokenFromUrl();
+      forgetInvite();
       toast.success(
         result.alreadyMember
           ? "You are already part of this trip."
           : `Welcome aboard — you joined as ${roleLabel(result.role)}.`
       );
-      navigate("/dashboard", { replace: true });
-    } catch (err: any) {
-      toast.error(err.message || "Could not join this trip.");
+      navigate("/dashboard", { replace: true, state: { tripId: result.tripId } });
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Could not join this trip.");
       // A dead invite means the token no longer has value; keep the page so
       // the user can read the reason (404/403/410 all carry a message).
     } finally {
@@ -194,7 +178,7 @@ const InviteAccept: React.FC = () => {
    * walking away is simply leaving the flow and forgetting the token.
    */
   const handleDecline = () => {
-    stripTokenFromUrl();
+    forgetInvite();
     navigate("/dashboard", { replace: true });
   };
 
@@ -263,7 +247,7 @@ const InviteAccept: React.FC = () => {
               type="button"
               variant="hero"
               className="h-11 w-full rounded-xl text-xs font-bold"
-              onClick={() => navigate("/dashboard")}
+              onClick={handleDecline}
             >
               Go to dashboard
             </Button>

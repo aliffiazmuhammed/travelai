@@ -117,6 +117,7 @@ export interface IAgencyEnquiry extends Document {
    * a profile enquiry, which has no package behind it, into a quotable trip.
    */
   tripId?: Types.ObjectId | null;
+  tripAccessInviteExpiresAt?: Date;
   contact: IAgencyEnquiryContact;
   party: IAgencyEnquiryParty;
   dates: IAgencyEnquiryDates;
@@ -253,6 +254,7 @@ const agencyEnquirySchema = new Schema<IAgencyEnquiry>(
       ref: 'Trip',
       default: null,
     },
+    tripAccessInviteExpiresAt: Date,
     contact: { type: contactSchema, required: true },
     party: { type: partySchema, required: true },
     dates: { type: datesSchema, default: () => ({ flexible: false }) },

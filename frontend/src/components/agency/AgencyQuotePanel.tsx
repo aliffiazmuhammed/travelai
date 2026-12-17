@@ -418,6 +418,7 @@ interface AgencyQuotePanelProps {
   prefillParty?: { adults: number; children: number };
   /** Sending a quote does not deliver a document; the Export tab does. */
   onOpenExportTab?: () => void;
+  returnToProposal?: boolean;
   /** Days with real content in the trip's plan; zero means a blank trip. */
   plannedDayCount?: number;
 }
@@ -438,6 +439,7 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
   prefillClientId,
   prefillParty,
   onOpenExportTab,
+  returnToProposal = false,
   plannedDayCount,
 }) => {
   const { activeAgency, canManage } = useAgency();
@@ -477,6 +479,7 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
   const [sharing, setSharing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const requestRef = useRef(0);
+  const proposalEditorRequested = useRef(false);
 
   const loadQuote = useCallback(async () => {
     const requestId = ++requestRef.current;
@@ -534,6 +537,13 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
   useEffect(() => {
     void loadQuote();
   }, [loadQuote]);
+
+  useEffect(() => {
+    if (returnToProposal && canPlan && !loading && quote?.status === 'cancelled') {
+      setSelectedVersionId(null);
+      setEditing(true);
+    }
+  }, [returnToProposal, canPlan, loading, quote?.status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -665,11 +675,14 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
     return result.quote;
   };
 
-  const handleSave = async (): Promise<boolean> => {
+  const handleSave = async (goToProposal = false): Promise<boolean> => {
     setSaving(true);
     try {
       const saved = await persist();
-      if (saved) toast.success('Quote draft saved.');
+      if (saved) {
+        toast.success('Quote draft saved.');
+        if (goToProposal) onOpenExportTab?.();
+      }
       return Boolean(saved);
     } catch (err) {
       toast.error(
@@ -684,6 +697,12 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
   const dirty = JSON.stringify(editor) !== JSON.stringify(baseline);
   const guard = useUnsavedChangesGuard(dirty, handleSave);
 
+  useEffect(() => {
+    const entering = returnToProposal && !proposalEditorRequested.current;
+    proposalEditorRequested.current = returnToProposal;
+    if (entering && !loading && !dirty) void loadQuote();
+  }, [returnToProposal, loading, dirty, loadQuote]);
+
   const handleSend = async () => {
     setAction('send');
     try {
@@ -695,11 +714,12 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
       applySavedQuote(result.quote);
       setLiveShareId(result.proposal?.id ?? null);
       setShareDeclinedAt(null);
-      toast.success(
-        result.proposal
-          ? 'Quote sent. The traveller can open the trip and quote from their enquiry.'
-          : 'Quote sent and locked as a version.'
-      );
+      if (result.delivery === 'failed') {
+        toast.error('Quote saved. Sharing failed. Retry the in-app share.');
+      } else {
+        toast.success(result.proposal ? 'Shared in enquiry.' : 'Quote saved. Generate a PDF to share it externally.');
+      }
+      if (returnToProposal) onOpenExportTab?.();
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : 'Could not send this quote.'
@@ -713,7 +733,7 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
   const handleShare = async () => {
     setSharing(true);
     try {
-      const result = await api.shareAgencyQuote(agencyId, tripId);
+      const result = await api.shareAgencyQuote(agencyId, tripId, quote?._id);
       setLiveShareId(result.link._id);
       setShareDeclinedAt(null);
       toast.success(
@@ -972,13 +992,13 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void handleSave()}
+                  onClick={() => void handleSave(returnToProposal)}
                   disabled={busy}
                 >
                   {saving ? (
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                   ) : null}
-                  Save draft
+                  {returnToProposal ? 'Save & return to proposal' : 'Save draft'}
                 </Button>
               </>
             ) : quote?.status === 'draft' ? (
@@ -1119,7 +1139,7 @@ const AgencyQuotePanel: React.FC<AgencyQuotePanelProps> = ({
                   {shareDeclinedAt
                     ? `${quote.client.name} declined this proposal`
                     : liveShareId
-                      ? `Shared with ${quote.client.name}`
+                      ? 'Shared in enquiry'
                       : "Not in the traveller's thread yet"}
                 </p>
                 <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">

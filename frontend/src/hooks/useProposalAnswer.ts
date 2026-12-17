@@ -43,7 +43,7 @@ export function useProposalAnswer({
   const [error, setError] = useState<string | null>(null);
 
   const state = proposalAnswerState(proposal);
-  const canAnswer = Boolean(onAccept && onDecline) && state.open;
+  const canAnswer = Boolean(onAccept && onDecline) && (state.open || Boolean(proposal.acceptancePending));
 
   const ask = useCallback((choice: ProposalAnswerChoice) => {
     setError(null);

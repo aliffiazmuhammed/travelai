@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Code2,
@@ -13,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AgencyPageHeader } from '@/components/agency/AgencyPageHeader';
+import { BuiltinProposalSetup } from '@/components/agency/BuiltinProposalSetup';
 import { AdminPagination } from '@/components/admin/AdminPagination';
 import { AgencySegmented } from '@/components/agency/AgencySegmented';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import PdfLayoutMapperDialog from '@/components/agency/PdfLayoutMapperDialog';
+import PdfTemplateLayoutEditorDialog from '@/components/agency/PdfTemplateLayoutEditorDialog';
 import PdfTemplateUploadDialog, {
   type PdfTemplateDraft,
 } from '@/components/agency/PdfTemplateUploadDialog';
@@ -70,7 +73,8 @@ const statusFilterLabel: Record<AgencyTemplateListStatus, string> = {
  * Template sources and asset snapshots remain private on the server.
  */
 const AgencyTemplates: React.FC = () => {
-  const { activeAgencyId, canManage } = useAgency();
+  const { activeAgency, activeAgencyId, canManage, refreshAgencies } = useAgency();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [templates, setTemplates] = useState<AgencyTemplate[]>([]);
   const [assets, setAssets] = useState<AgencyAsset[]>([]);
@@ -217,6 +221,19 @@ const AgencyTemplates: React.FC = () => {
 
   const managingTemplate =
     templates.find((template) => template._id === manageId) ?? null;
+  const brochure = templates.find((template) => template.builtinKey === 'brochure');
+  const editDesign = searchParams.get('editDesign');
+  const designTemplate = canManage && templates.find(
+    (template) => template._id === editDesign && template.engine === 'pdf-background'
+  );
+  const editVersion = Number(searchParams.get('version'));
+  const editPage = Number(searchParams.get('page'));
+  const editSlot = searchParams.get('slot');
+  const closeDesign = () => {
+    const next = new URLSearchParams(searchParams);
+    ['editDesign', 'version', 'page', 'slot'].forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+  };
 
   const startPdfUpload = async (draft: PdfTemplateDraft) => {
     if (!activeAgencyId) return;
@@ -300,12 +317,7 @@ const AgencyTemplates: React.FC = () => {
         }
         description="Branded proposal layouts for every trip. Exports pin the template version and quote they used, so later changes never rewrite an existing document."
         actions={
-          canManage ? (
-            <Button onClick={() => setUploadChoiceOpen(true)}>
-              <Upload className="mr-1.5 h-4 w-4" />
-              Upload template
-            </Button>
-          ) : (
+          !canManage ? (
             <Badge
               variant="outline"
               className="gap-1 text-xs text-agency-muted"
@@ -313,10 +325,33 @@ const AgencyTemplates: React.FC = () => {
               <Lock className="h-3 w-3" />
               Read-only
             </Badge>
-          )
+          ) : undefined
         }
       />
 
+      {canManage && activeAgency && brochure && (
+        <BuiltinProposalSetup
+          key={activeAgency._id}
+          agency={activeAgency}
+          template={brochure}
+          assets={assets}
+          onSaved={async () => {
+            await Promise.all([refreshTemplates(), refreshAgencies()]);
+          }}
+        />
+      )}
+
+      <details open={!canManage || Boolean(editDesign)}>
+        <summary className="cursor-pointer rounded-xl border border-agency-line p-4 font-semibold">
+          {canManage ? 'Advanced templates' : 'Available templates'}
+        </summary>
+        <div className="mt-4 space-y-4">
+          {canManage && (
+            <Button onClick={() => setUploadChoiceOpen(true)}>
+              <Upload className="mr-1.5 h-4 w-4" />
+              Upload template
+            </Button>
+          )}
       {canManage ? (
         <div className="flex flex-wrap items-center gap-2">
           <AgencySegmented
@@ -560,6 +595,25 @@ const AgencyTemplates: React.FC = () => {
         </div>
       )}
 
+        </div>
+      </details>
+
+      {designTemplate && Number.isSafeInteger(editVersion) && editVersion > 0 && (
+        <PdfTemplateLayoutEditorDialog
+          key={`${designTemplate._id}:${editVersion}:${editSlot ?? ''}`}
+          open
+          onOpenChange={(open) => { if (!open) closeDesign(); }}
+          agencyId={activeAgencyId}
+          template={designTemplate}
+          version={{ version: editVersion }}
+          initialSelection={editPage > 0 && editSlot ? { page: editPage, slotId: editSlot } : undefined}
+          onSaved={async () => {
+            await refreshTemplates();
+            closeDesign();
+            setManageId(designTemplate._id);
+          }}
+        />
+      )}
       {canManage ? (
         <>
           <Dialog open={uploadChoiceOpen} onOpenChange={setUploadChoiceOpen}>

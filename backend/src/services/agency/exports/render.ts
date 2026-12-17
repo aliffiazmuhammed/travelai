@@ -29,6 +29,10 @@ export interface ExportRenderTemplate {
 export interface ExportRenderBrand {
   logoDataUrl?: string | null;
   mascotDataUrl?: string | null;
+  coverDataUrl?: string | null;
+  showOverview?: boolean;
+  showPricing?: boolean;
+  showPractical?: boolean;
   headingFontDataUrl?: string | null;
   bodyFontDataUrl?: string | null;
   headingFontMime?: string | null;
@@ -231,6 +235,8 @@ function coverPage(
   ink: string,
   logo: string,
   mascot: string,
+  cover: string,
+  showPricing: boolean,
   statusBadge: string,
   watermark: string
 ): string {
@@ -246,6 +252,7 @@ function coverPage(
   const contact = [doc.contact.phone, doc.contact.email].filter(Boolean).map(String).join('   ·   ');
 
   return `<section class="page cover" data-page="cover" style="background:${primary};color:${ink}">
+    ${cover ? `<img class="proposal-cover-image" alt="" src="${cover}" />` : ''}
     <div class="cover-orbit cover-orbit-one" style="background:${alpha(accent, '44')}"></div>
     <div class="cover-orbit cover-orbit-two" style="background:${alpha('#FFFFFF', '12')}"></div>
     ${statusBadge}
@@ -276,7 +283,7 @@ function coverPage(
         ${travellers ? `<div><span>Travellers</span><strong>${escapeHtml(travellers)}</strong></div>` : ''}
       </div>
       ${
-        doc.quote
+        doc.quote && showPricing
           ? `<div class="cover-quote">
               <span>${escapeHtml(doc.quote.number)} · v${doc.quote.version}</span>
               <strong>${escapeHtml(
@@ -590,6 +597,7 @@ p { margin: 0; }
   text-transform: uppercase;
 }
 .cover-content { position: relative; z-index: 2; padding: 34mm 18mm 0; }
+.proposal-cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.21; }
 .cover-eyebrow { font-size: 9pt; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.8; }
 .cover h1 { font-size: 39pt; max-width: 160mm; margin-top: 5mm; overflow-wrap: anywhere; }
 .cover-destination { margin-top: 4mm; font-size: 17pt; opacity: 0.9; overflow-wrap: anywhere; }
@@ -807,6 +815,7 @@ export function renderExportHtml(
   const logo = imageDataUrl(brand.logoDataUrl);
   const mascot = imageDataUrl(brand.mascotDataUrl);
   const internal = template.audience === 'internal';
+  const showPricing = internal || brand.showPricing !== false;
   const contactFooter = [doc.agency.name, doc.contact.phone, doc.contact.email]
     .filter(Boolean)
     .map(String)
@@ -831,8 +840,8 @@ export function renderExportHtml(
   const statusBadge = `<span class="status-pill">${escapeHtml(statusLabel)}</span>`;
 
   const pages = [
-    coverPage(doc, primary, accent, inks, logo ?? '', mascot ?? '', statusBadge, watermark),
-    overviewPage(doc, primary, accent, contactFooter, statusBadge),
+    coverPage(doc, primary, accent, inks, logo ?? '', mascot ?? '', internal ? '' : imageDataUrl(brand.coverDataUrl) ?? '', showPricing, statusBadge, watermark),
+    ...(internal || brand.showOverview !== false ? [overviewPage(doc, primary, accent, contactFooter, statusBadge)] : []),
     ...doc.trip.days.map((day, index) =>
       dayPage(
         day,
@@ -845,8 +854,8 @@ export function renderExportHtml(
         statusBadge
       )
     ),
-    pricingPage(doc, primary, accent, contactFooter, statusBadge),
-    practicalPage(doc, primary, accent, contactFooter, statusBadge),
+    ...(showPricing ? [pricingPage(doc, primary, accent, contactFooter, statusBadge)] : []),
+    ...(internal || brand.showPractical !== false ? [practicalPage(doc, primary, accent, contactFooter, statusBadge)] : []),
   ];
 
   const html = `<!doctype html>

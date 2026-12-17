@@ -8,7 +8,6 @@ import { agencyCan, type AgencyRole } from './access.js';
 import { assertAgencyClient } from './clients.js';
 import { ensureLiveProposalForQuote, resolveEnquiryForTrip } from './liveProposal.js';
 import {
-  markEnquiryQuotedByProposal,
   markEnquiryWonByAcceptance,
 } from '../directory/enquiries.js';
 import { notifyQuoteSent } from '../mail/notify.js';
@@ -758,12 +757,13 @@ export interface SendQuoteResult {
    * a delivery problem never undoes a send.
    */
   proposal: { id: string; created: boolean } | null;
+  delivery: 'shared' | 'failed' | 'external';
 }
 
 async function mintLiveProposal(
   quote: IAgencyQuote,
   input: { agencyId: string; tripId: string; actorId?: string }
-): Promise<SendQuoteResult['proposal']> {
+): Promise<Pick<SendQuoteResult, 'proposal' | 'delivery'>> {
   try {
     const result = await ensureLiveProposalForQuote({
       agencyId: input.agencyId,
@@ -771,10 +771,16 @@ async function mintLiveProposal(
       quote,
       actorId: input.actorId,
     });
-    return result ? { id: String(result.link._id), created: result.created } : null;
+    if (!result) return { proposal: null, delivery: 'external' };
+    if (result.created) void notifyQuoteSent({
+      agencyId: input.agencyId,
+      quote,
+      enquiryId: result.link.enquiryId ? String(result.link.enquiryId) : null,
+    });
+    return { proposal: { id: String(result.link._id), created: result.created }, delivery: 'shared' };
   } catch (error) {
     console.warn('Could not create the in-app proposal for a sent quote:', error);
-    return null;
+    return { proposal: null, delivery: 'failed' };
   }
 }
 
@@ -794,18 +800,7 @@ export async function sendQuote(input: {
 
   if (latest.status === 'sent') {
     // A retry heals a send whose mint failed; the mint itself is idempotent.
-    const proposal = await mintLiveProposal(latest, input);
-    const existingEnquiryId = await resolveEnquiryForTrip({
-      agencyId: input.agencyId,
-      tripId: input.tripId,
-      clientId: latest.clientId ?? null,
-    });
-    void notifyQuoteSent({
-      agencyId: input.agencyId,
-      quote: latest,
-      enquiryId: existingEnquiryId ? String(existingEnquiryId) : null,
-    });
-    return { quote: latest, proposal };
+    return { quote: latest, ...await mintLiveProposal(latest, input) };
   }
   if (latest.status === 'accepted') {
     throw new AppError('This quote was already accepted.', 409);
@@ -832,28 +827,7 @@ export async function sendQuote(input: {
     throw new AppError('This quote changed before it could be sent. Reload it.', 409);
   }
 
-  // Sending is the funnel's quote step, not a private status flip: a directory
-  // lead moves to `quoted` here exactly as it does when the proposal document
-  // is shared. A won or lost lead keeps the status its agency chose. The trip's
-  // own lead answers first, so a returning traveller's newer thread moves.
-  const enquiryId = await resolveEnquiryForTrip({
-    agencyId: input.agencyId,
-    tripId: input.tripId,
-    clientId: sent.clientId ?? null,
-  });
-  if (enquiryId) {
-    await markEnquiryQuotedByProposal(String(enquiryId));
-  }
-
-  // Sending is the share (M9 R9): the traveller's thread gets the quote plus
-  // the itinerary as it stands now. No export, no PDF, no quota.
-  const proposal = await mintLiveProposal(sent, input);
-  void notifyQuoteSent({
-    agencyId: input.agencyId,
-    quote: sent,
-    enquiryId: enquiryId ? String(enquiryId) : null,
-  });
-  return { quote: sent, proposal };
+  return { quote: sent, ...await mintLiveProposal(sent, input) };
 }
 
 export async function acceptQuote(input: {

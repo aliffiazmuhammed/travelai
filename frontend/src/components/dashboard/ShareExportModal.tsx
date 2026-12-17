@@ -27,6 +27,7 @@ import {
   Loader2,
   Sparkles,
   AlertTriangle,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
@@ -49,6 +50,7 @@ interface ShareExportModalProps {
   publication?: TripPublicationSnapshot;
   /** Keeps the dashboard's trip in sync after publish/unpublish. */
   onPublicationChange?: (state: TripPublicationState) => void;
+  onInvitePeople?: () => void;
 }
 
 const MONTHS = [
@@ -129,6 +131,7 @@ function parseGalleryTags(raw: string): { tags: string[]; error?: string } {
 export const ShareExportModal: React.FC<ShareExportModalProps> = ({
   isOpen,
   onClose,
+  onInvitePeople,
   tripId,
   data,
   initialShareId,
@@ -233,11 +236,11 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
       return;
     }
     setPublishError(null);
-    if (parsedTags.error) {
+    if (nextPublished && parsedTags.error) {
       setPublishError(parsedTags.error);
       return;
     }
-    if (summary.trim().length > 280) {
+    if (nextPublished && summary.trim().length > 280) {
       setPublishError("Keep the summary to 280 characters or fewer.");
       return;
     }
@@ -246,9 +249,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
     try {
       const res = await api.setTripPublication(tripId, {
         published: nextPublished,
-        hideExactDates,
-        summary: summary.trim(),
-        tags: parsedTags.tags,
+        ...(nextPublished ? { hideExactDates, summary: summary.trim(), tags: parsedTags.tags } : {}),
       });
       const state = res.publication;
       setPublished(state.visibility === "public");
@@ -260,7 +261,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
       setConfirmUnpublishOpen(false);
       toast.success(
         nextPublished
-          ? "Trip published to your traveler page."
+          ? "Public gallery listing saved."
           : "Trip removed from the gallery."
       );
     } catch (err: any) {
@@ -407,15 +408,11 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="rounded-3xl max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden w-[95vw] sm:w-full p-4 sm:p-8 space-y-4 sm:space-y-6">
         <DialogHeader className="text-left space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-bold text-primary w-fit">
-            <Share2 className="w-3.5 h-3.5" />
-            <span>Share & Export</span>
-          </div>
           <DialogTitle className="text-xl sm:text-2xl font-black text-foreground">
-            Share Your Travel Itinerary
+            Share your trip
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Distribute your trip with friends, download files, or print a travel guide.
+            Share the itinerary, invite people to join, or export a copy.
           </DialogDescription>
         </DialogHeader>
 
@@ -424,7 +421,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-primary" />
-              <span>Public Read-Only Web Link</span>
+              <span>View-only link</span>
             </span>
             <span className="text-xs text-muted-foreground">
               {shareId ? "Active" : canManageShare ? "Not yet generated" : "Owner only"}
@@ -465,7 +462,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
                 ) : (
                   <Globe className="w-3.5 h-3.5" />
                 )}
-                <span>Stop sharing (revoke link)</span>
+                <span>Revoke view-only link</span>
               </Button>
             </div>
           ) : (
@@ -481,7 +478,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
               ) : (
                 <Sparkles className="w-4 h-4 text-primary" />
               )}
-              <span>{loadingShare ? "Creating Public Link..." : "Create Public Share Link"}</span>
+              <span>{loadingShare ? "Creating link…" : "Create view-only link"}</span>
             </Button>
             )
           ) : (
@@ -490,11 +487,26 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
             </p>
           )}
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Anyone with this link can view the interactive itinerary without needing an account.
+            Anyone with the link can view the itinerary without an account. It grants view access to the itinerary only.
           </p>
         </div>
 
-        {/* 1b. Publish to gallery (Milestone 8 G2) — owner only */}
+        {onInvitePeople ? (
+          <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+              <UserPlus className="w-3.5 h-3.5 text-primary" aria-hidden />
+              Invite people to join
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              People who sign in and accept the invite become trip members with the role you choose.
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={onInvitePeople}>
+              Create join invite
+            </Button>
+          </div>
+        ) : null}
+
+        {/* Gallery publication is independent of the view link. */}
         {canManageShare && (
           <div className="p-4 rounded-2xl bg-muted/30 border border-border/70 space-y-3">
             {hiddenOn && (
@@ -524,7 +536,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-primary" />
-                <span>Publish to gallery</span>
+                <span>Public gallery listing</span>
               </span>
               <span className="text-xs text-muted-foreground">
                 {published
@@ -536,9 +548,11 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Lists this trip on your public traveler page. The day-by-day places,
-              stays, transport and tips become public; budget, expenses, members,
-              chat and your email never do.
+              Makes the itinerary discoverable in Explore and on your public traveler page.
+              Signed-in travelers can ask to join upcoming trips and trips without a start date.
+              Review requests in People.
+              Unpublishing leaves any separate view-only link active.
+              Budgets, expenses and chat stay private.
             </p>
 
             {!handle && (
@@ -691,12 +705,13 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
                 </Button>
               )}
 
-              {handle && (
+              {published && tripId && !hiddenOn && (
                 <Link
-                  to={`/travelers/${handle}`}
+                  to={`/explore/${encodeURIComponent(tripId)}`}
+                  onClick={onClose}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                 >
-                  View traveler page
+                  View public trip
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               )}
@@ -780,10 +795,10 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
         open={confirmRevokeOpen}
         onOpenChange={setConfirmRevokeOpen}
         icon={Share2}
-        title="Stop sharing this trip?"
-        description="The public link stops working immediately. Anyone who bookmarked the old URL loses access, and you will need to create a new link to share it again."
-        confirmLabel="Stop sharing"
-        cancelLabel="Keep sharing"
+        title="Revoke the view-only link?"
+        description="This link stops working immediately. Any public gallery listing and trip memberships stay active."
+        confirmLabel="Revoke link"
+        cancelLabel="Keep link"
         onConfirm={handleRevokeShare}
         busy={revokingShare}
       />
@@ -795,7 +810,7 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
         onOpenChange={setConfirmUnpublishOpen}
         icon={Globe}
         title="Remove this trip from the gallery?"
-        description="Your traveler page stops listing it right away. If you have an unlisted share link it keeps working, and you can publish the trip again at any time."
+        description="The listing disappears from Explore and your traveler page. Any view-only link and trip memberships stay active."
         confirmLabel="Unpublish"
         cancelLabel="Keep it published"
         onConfirm={() => handleSaveGallery(false)}

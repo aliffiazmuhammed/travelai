@@ -162,6 +162,7 @@ test('a client with no directory enquiry writes nothing', async () => {
 test('an already-sent quote is idempotent and does not re-write the lead', async () => {
   reset();
   latest = quoteRow({ status: 'sent' });
+  enquiryRow.status = 'quoted';
 
   const { quote: sent } = await sendQuote({
     agencyId: AGENCY_ID,
@@ -179,13 +180,22 @@ test('a failed share mint never blocks the send', async () => {
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const { quote: sent, proposal } = await sendQuote({
+    const { quote: sent, proposal, delivery } = await sendQuote({
       agencyId: AGENCY_ID,
       tripId: TRIP_ID,
       role: 'planner',
     });
     assert.equal(sent.status, 'sent');
     assert.equal(proposal, null);
+    assert.equal(delivery, 'failed');
+    assert.equal(enquiryWrites, 0);
+
+    latest = sent;
+    linkError = null;
+    const retried = await sendQuote({ agencyId: AGENCY_ID, tripId: TRIP_ID, role: 'planner' });
+    assert.equal(retried.quote.version, sent.version);
+    assert.equal(retried.delivery, 'shared');
+    assert.equal(enquiryWrites, 1);
   } finally {
     console.warn = warn;
   }

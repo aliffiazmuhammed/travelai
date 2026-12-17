@@ -44,6 +44,13 @@ export function templateVersionNumber(template: AgencyTemplate): number {
   return Number(template.activeVersion ?? template.version ?? 1);
 }
 
+export function defaultClientProposalDesign(templates: AgencyTemplate[]): AgencyTemplate | undefined {
+  const designs = templates.filter((template) => template.audience === 'client');
+  return designs.find((template) => template.isDefault) ??
+    designs.find((template) => template.builtinKey === 'brochure') ??
+    designs[0];
+}
+
 export function templateSourceLabel(template: AgencyTemplate): string {
   return template.builtinKey ? 'Built-in' : 'Custom';
 }

@@ -348,6 +348,7 @@ export async function deleteAgencyAsset(agencyId: string, assetId: string) {
   const agency = await Agency.findById(agencyId);
   if (agency?.branding?.logoUrl === url) unset['branding.logoUrl'] = 1;
   if (agency?.branding?.mascotUrl === url) unset['branding.mascotUrl'] = 1;
+  if (agency?.branding?.proposalCoverUrl === url) unset['branding.proposalCoverUrl'] = 1;
   // A deleted font must not stay referenced by the typography settings.
   if (asset.kind === 'font' && asset.fontFamily) {
     if (agency?.branding?.fontHeading === asset.fontFamily) {

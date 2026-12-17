@@ -51,6 +51,7 @@ import { sanitizeTripFor } from '../utils/sanitizeTrip.js';
 import { roleOf } from '../services/collab/access.js';
 import { tripContext } from '../middleware/tripAccess.middleware.js';
 import { findPublicSharedTrip, projectPublicTrip } from '../services/collab/publicTrip.js';
+import { countPendingJoinRequests } from '../services/gallery/joinRequests.js';
 import {
   sanitizeTripMediaRefs,
   stripTripMediaRefs,
@@ -127,6 +128,7 @@ function findDayIndex(itinerary: any[], day: number): number {
 
 interface GenerateBody {
   destination: string;
+  title?: string;
   days: number;
   budget: number;
   startdate: string;
@@ -256,6 +258,7 @@ export const generateItinerary = catchAsync(
 
     const result = await generateWithFallback(promptText);
     const parsedItinerary = normalizeGeneratedItinerary(parseItineraryJson(result.text));
+    if (body.agencyId && body.title) parsedItinerary.trip_title = body.title;
 
     const generationMeta = buildGenerationMeta({
       body,
@@ -422,6 +425,7 @@ export const generateItineraryStream = async (req: AuthenticatedRequest, res: Re
     });
 
     const parsedItinerary = normalizeGeneratedItinerary(parseItineraryJson(result.text));
+    if (body.agencyId && body.title) parsedItinerary.trip_title = body.title;
 
     // Last cancellation check before touching the database. A cancel that lands
     // here or earlier must leave no trip behind.
@@ -588,10 +592,22 @@ export const getUserTrips = catchAsync(
 
     // Annotate each row with the caller's role and project owner-only fields
     // accordingly (`sanitizeTripFor`). The row shape stays additive.
-    const rows = trips.map((trip: any) => {
+    const accessible = trips.map((trip) => {
       const role = roleOf(trip, String(req.userId));
-      return { ...sanitizeTripFor(trip, role), role };
+      return { trip, role, canViewRequests: role === 'owner' && trip.workspace !== 'agency' };
     });
+    const counts = await countPendingJoinRequests(
+      accessible.filter(({ canViewRequests }) => canViewRequests)
+        .map(({ trip }) => new Types.ObjectId(String(trip._id)))
+    ).catch((error: unknown) => {
+      console.warn('Could not count pending trip join requests:', error);
+      return null;
+    });
+    const rows = accessible.map(({ trip, role, canViewRequests }) => ({
+      ...sanitizeTripFor(trip, role),
+      role,
+      ...(canViewRequests && counts ? { pendingJoinRequests: counts.get(String(trip._id)) ?? 0 } : {}),
+    }));
 
     res.status(200).json(rows);
   }

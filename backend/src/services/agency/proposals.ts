@@ -5,7 +5,7 @@ import AgencyExport from '../../models/AgencyExport.js';
 import AgencyProposalLink, {
   IAgencyProposalLink,
 } from '../../models/AgencyProposalLink.js';
-import AgencyQuote from '../../models/AgencyQuote.js';
+import AgencyQuote, { type IAgencyQuote } from '../../models/AgencyQuote.js';
 import AgencyTemplate from '../../models/AgencyTemplate.js';
 import Trip from '../../models/Trip.js';
 import mongoose, { Types } from 'mongoose';
@@ -28,7 +28,6 @@ import {
 } from '../directory/enquiries.js';
 import {
   notifyAgencyProposalAnswer,
-  notifyProposalShared,
 } from '../mail/notify.js';
 import { renderPinnedAgencyExport } from './exports/exports.js';
 import type { ExportDocument } from './exports/document.js';
@@ -86,6 +85,9 @@ export function projectAgencyProposalLink(link: IAgencyProposalLink | any) {
   return {
     _id: String(link._id),
     kind: proposalLinkKind(link),
+    exportId: link.exportId ? String(link.exportId) : null,
+    deliveryPending: link.deliveryPending === true,
+    externalSentAt: link.externalSentAt ?? null,
     quoteId: link.quoteId ? String(link.quoteId) : null,
     tokenHint: String(link.tokenHint ?? ''),
     quoteNumber: link.quoteNumber ?? null,
@@ -124,6 +126,11 @@ export function proposalActionState(
   const declined = Boolean(link.declinedAt);
   const open = status === 'sent' && !accepted && !declined;
   return { accepted, declined, canAccept: open, canDecline: open };
+}
+
+function acceptancePending(link: Pick<IAgencyProposalLink, '_id' | 'acceptedAt'>, quote?: Pick<IAgencyQuote, 'status' | 'acceptedViaProposalLinkId'> | null): boolean {
+  return !link.acceptedAt && quote?.status === 'accepted' &&
+    String(quote.acceptedViaProposalLinkId) === String(link._id);
 }
 
 export function agencyProposalLinkFor(
@@ -191,7 +198,7 @@ async function loadOwnedLink(
   const link = await AgencyProposalLink.findById(linkId).select(
     '+itinerarySnapshot'
   );
-  if (!link || !proposalLinkIsViewable(link)) {
+  if (!link || link.deliveryPending || !proposalLinkIsViewable(link)) {
     throw new AppError('Proposal not found', 404);
   }
   const { enquiryIds, clientIds } = await consumerAccess(userId);
@@ -244,6 +251,7 @@ export interface AgencyProposalSummary {
    * refuses a second quote for the same trip.
    */
   settledByAcceptedTrip: boolean;
+  acceptancePending?: boolean;
 }
 
 function iso(value: unknown): string | null {
@@ -267,7 +275,7 @@ async function summarizeLinks(links: any[]): Promise<AgencyProposalSummary[]> {
       .lean(),
     AgencyQuote.find({ _id: { $in: quoteIds } })
       .select(
-        'number version status clientId tripId currency total perPerson validUntil inclusions exclusions createdAt lineItems subtotal markupPct markupAmount taxPct taxAmount discount terms sentAt acceptedAt cancelledAt updatedAt'
+        'number version status clientId tripId currency total perPerson validUntil inclusions exclusions createdAt lineItems subtotal markupPct markupAmount taxPct taxAmount discount terms sentAt acceptedAt acceptedViaProposalLinkId cancelledAt updatedAt'
       )
       .lean(),
   ])) as [any[], any[], any[]];
@@ -367,6 +375,7 @@ async function summarizeLinks(links: any[]): Promise<AgencyProposalSummary[]> {
       acceptedAt: iso(link.acceptedAt),
       declinedAt: iso(link.declinedAt),
       settledByAcceptedTrip,
+      acceptancePending: acceptancePending(link, quote),
     };
   });
 }
@@ -389,6 +398,7 @@ export async function listConsumerProposals(
 
   const links = (await AgencyProposalLink.find({
     revokedAt: null,
+    deliveryPending: { $ne: true },
     expiresAt: { $gt: new Date() },
     $or: [
       { enquiryId: { $in: enquiryIds } },
@@ -427,6 +437,7 @@ export async function listProposalsForEnquiry(
   const links = (await AgencyProposalLink.find({
     agencyId: row.agencyId,
     kind: { $ne: 'live' },
+    deliveryPending: { $ne: true },
     revokedAt: null,
     expiresAt: { $gt: new Date() },
     $or: [{ enquiryId: row._id }, ...quoteFilters],
@@ -447,6 +458,7 @@ async function loadEnquiryLink(row: any, linkId: string): Promise<IAgencyProposa
     agencyId: row.agencyId,
     // A guest thread never opens a signed-in-only live proposal.
     kind: { $ne: 'live' },
+    deliveryPending: { $ne: true },
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   }).select('+itinerarySnapshot');
@@ -515,6 +527,7 @@ export interface AgencyProposalView {
   trip: { _id: string; title: string };
   quote: QuoteProjection | null;
   canAccept: boolean;
+  acceptancePending?: boolean;
   accepted: boolean;
   acceptedAt: Date | null;
   declined: boolean;
@@ -640,6 +653,7 @@ async function buildAgencyProposalView(
   const { agency, trip, quote, job, kind } = await loadPinnedRows(link);
   const status = quote ? effectiveQuoteStatus(quote) : null;
   const action = proposalActionState(link, status);
+  const pending = acceptancePending(link, quote);
   const track = options.trackView !== false;
 
   if (kind === 'live') {
@@ -662,7 +676,8 @@ async function buildAgencyProposalView(
         ),
       },
       quote: quote ? projectQuoteForClient(quote) : null,
-      canAccept: action.canAccept,
+      canAccept: action.canAccept || pending,
+      acceptancePending: pending,
       accepted: action.accepted,
       acceptedAt: quote?.acceptedAt ?? link.acceptedAt ?? null,
       declined: action.declined,
@@ -707,7 +722,8 @@ async function buildAgencyProposalView(
     agency: { name: String(agency.name ?? '') },
     trip: { _id: String(trip._id), title: String(trip.tripDetails?.trip_title || trip.title || 'Proposal') },
     quote: quote ? projectQuoteForClient(quote) : null,
-    canAccept: action.canAccept,
+    canAccept: action.canAccept || pending,
+    acceptancePending: pending,
     accepted: action.accepted,
     acceptedAt: quote?.acceptedAt ?? link.acceptedAt ?? null,
     declined: action.declined,
@@ -751,6 +767,7 @@ async function acceptLink(
   const status = effectiveQuoteStatus(quote);
   // Acceptance is idempotent: a retry returns the same accepted row.
   if (status === 'accepted') {
+    if (acceptancePending(link, quote)) return finishAcceptance(link, quote, surface);
     return {
       status: 'accepted',
       acceptedAt: quote.acceptedAt ?? link.acceptedAt ?? new Date(),
@@ -796,7 +813,7 @@ async function acceptLink(
 
   const accepted = await AgencyQuote.findOneAndUpdate(
     { _id: quote._id, status: 'sent' },
-    { $set: { status: 'accepted', acceptedAt: new Date() } },
+    { $set: { status: 'accepted', acceptedAt: new Date(), acceptedViaProposalLinkId: link._id } },
     { new: true }
   );
   if (!accepted) {
@@ -806,10 +823,24 @@ async function acceptLink(
     );
   }
 
-  await AgencyProposalLink.updateOne(
-    { _id: link._id },
-    { $set: { acceptedAt: accepted.acceptedAt } }
+  return finishAcceptance(link, accepted, surface);
+}
+
+async function finishAcceptance(
+  link: IAgencyProposalLink,
+  accepted: IAgencyQuote,
+  surface: ProposalAnswerSurface
+): Promise<AgencyProposalAcceptResult> {
+  const acceptedAt = accepted.acceptedAt ?? link.acceptedAt ?? new Date();
+  if (link.enquiryId) {
+    await markEnquiryWonByAcceptance(String(link.agencyId), String(link.enquiryId));
+  }
+  const stamped = await AgencyProposalLink.findOneAndUpdate(
+    { _id: link._id, acceptedAt: null },
+    { $set: { acceptedAt } },
+    { new: true }
   );
+  if (!stamped) return { status: 'accepted', acceptedAt, quote: projectQuoteForClient(accepted) };
   const metadata = { tripId: String(link.tripId), linkId: String(link._id) };
   await recordAgencyAudit({
     agencyId: String(link.agencyId),
@@ -826,15 +857,6 @@ async function acceptLink(
     metadata: { ...metadata, via: surface },
   });
 
-  // The traveller said yes: close the lead that asked for this proposal, so the
-  // inbox stops showing it as open work.
-  if (link.enquiryId) {
-    await markEnquiryWonByAcceptance(
-      String(link.agencyId),
-      String(link.enquiryId)
-    );
-  }
-
   void notifyAgencyProposalAnswer({
     agencyId: String(link.agencyId),
     quote: accepted,
@@ -844,7 +866,7 @@ async function acceptLink(
 
   return {
     status: 'accepted',
-    acceptedAt: accepted.acceptedAt!,
+    acceptedAt,
     quote: projectQuoteForClient(accepted),
   };
 }
@@ -1018,6 +1040,9 @@ export async function createAgencyProposalLink(
   if (job.status !== 'ready' || !job.outputKey) {
     throw new AppError('Generate this proposal before sharing it.', 409);
   }
+  if (job.expiresAt.getTime() <= Date.now()) {
+    throw new AppError('This PDF has expired. Generate a new PDF before sharing.', 410);
+  }
   if (!job.quoteId) {
     throw new AppError('This export has no quote to share.', 400);
   }
@@ -1040,6 +1065,7 @@ export async function createAgencyProposalLink(
   const rawToken = mintInviteToken();
   const link = await AgencyProposalLink.create({
     kind: 'pdf',
+    deliveryPending: true,
     agencyId: input.agencyId,
     tripId: input.tripId,
     quoteId: quote._id,
@@ -1048,9 +1074,10 @@ export async function createAgencyProposalLink(
     tokenHash: hashToken(rawToken),
     tokenHint: tokenHint(rawToken),
     createdBy: input.actorId,
-    expiresAt: new Date(
+    expiresAt: new Date(Math.min(
+      job.expiresAt.getTime(),
       Date.now() + resolveProposalTtlDays(input.ttlDays) * 86_400_000
-    ),
+    )),
     quoteNumber: job.quoteNumber,
     quoteVersion: job.quoteVersion,
     templateName: job.templateName,
@@ -1069,36 +1096,48 @@ export async function createAgencyProposalLink(
     },
   });
 
-  // Tell the traveller's own channel; the enquiry row is where their account
-  // id lives. A legacy guest enquiry simply has none, and the frame no-ops.
-  if (enquiryId) {
-    // A proposal went out: that is what "quoted" means in the funnel. Write it
-    // before the proposal frame so both screens resync to the same status.
-    await markEnquiryQuotedByProposal(String(enquiryId));
-    const enquiry = (await AgencyEnquiry.findOne({ _id: enquiryId })
-      .select('userId')
-      .lean()) as any;
-    emitProposalCreated({
-      enquiryId,
-      userId: enquiry?.userId,
-      linkId: link._id,
-    });
-  }
-
   const url = agencyProposalLinkFor(rawToken, input.linkOrigins);
-  void notifyProposalShared({
-    agencyId: input.agencyId,
-    quote,
-    enquiryId: enquiryId ? String(enquiryId) : null,
-    linkId: String(link._id),
-    url,
-    expiresAt: link.expiresAt,
-  });
 
   return {
     link: projectAgencyProposalLink(link),
     url,
   };
+}
+
+/** Records a delivery an agency member already made outside the app. */
+export async function markAgencyProposalSentExternally(input: {
+  agencyId: string;
+  tripId: string;
+  linkId: string;
+  actorId: string;
+  role: AgencyRole;
+}) {
+  if (!agencyCan(input.role, 'planner')) throw new AppError('You cannot record proposal delivery.', 403);
+  if (!mongoose.isValidObjectId(input.linkId)) throw new AppError('Share link not found', 404);
+  const filter = {
+    _id: input.linkId,
+    agencyId: input.agencyId,
+    tripId: input.tripId,
+    kind: { $ne: 'live' },
+    revokedAt: null,
+    expiresAt: { $gt: new Date() },
+  };
+  const recorded = await AgencyProposalLink.findOneAndUpdate(
+    { ...filter, externalSentAt: null },
+    { $set: { externalSentAt: new Date(), externalSentBy: input.actorId }, $unset: { deliveryPending: 1 } },
+    { new: true },
+  );
+  const link = recorded ?? await AgencyProposalLink.findOne(filter);
+  if (!link?.externalSentAt) throw new AppError('That PDF link is unavailable or expired.', 404);
+  if (link.enquiryId) {
+    await markEnquiryQuotedByProposal(String(link.enquiryId));
+    if (recorded) {
+      const enquiry = await AgencyEnquiry.findOne({ _id: link.enquiryId, agencyId: input.agencyId })
+        .select('userId').lean();
+      emitProposalCreated({ enquiryId: link.enquiryId, userId: enquiry?.userId, linkId: link._id });
+    }
+  }
+  return projectAgencyProposalLink(link);
 }
 
 export async function listAgencyProposalLinks(input: {
@@ -1138,6 +1177,7 @@ export async function revokeAgencyProposalLink(input: {
   if (link.revokedAt) return projectAgencyProposalLink(link);
 
   link.revokedAt = new Date();
+  link.liveDeliveryKey = undefined;
   await link.save();
   await recordAgencyAudit({
     agencyId: input.agencyId,

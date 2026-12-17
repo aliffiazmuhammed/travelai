@@ -1,15 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Types } from 'mongoose';
+import AgencyProposalLink from '../../models/AgencyProposalLink.js';
 import { env } from '../../config/env.js';
 import {
   AGENCY_PROPOSAL_TTL_MAX_DAYS,
   agencyProposalLinkFor,
+  markAgencyProposalSentExternally,
   projectAgencyProposalLink,
   proposalActionState,
   proposalLinkIsViewable,
   proposalLinkKind,
   resolveProposalTtlDays,
 } from './proposals.js';
+
+test('a prepared PDF records external delivery only once', async (t) => {
+  const agencyId = String(new Types.ObjectId());
+  const tripId = String(new Types.ObjectId());
+  const linkId = String(new Types.ObjectId());
+  const actorId = String(new Types.ObjectId());
+  let row: Record<string, unknown> = { _id: linkId, kind: 'pdf', deliveryPending: true };
+  let changes = 0;
+  t.mock.method(AgencyProposalLink, 'findOneAndUpdate', async (filter, update) => {
+    assert.equal(filter.agencyId, agencyId);
+    assert.equal(filter.tripId, tripId);
+    assert.equal(filter.externalSentAt, null);
+    if (row.externalSentAt) return null;
+    changes += 1;
+    row = { ...row, ...update.$set, deliveryPending: undefined };
+    return row;
+  });
+  t.mock.method(AgencyProposalLink, 'findOne', async () => row);
+
+  const input = { agencyId, tripId, linkId, actorId, role: 'planner' as const };
+  assert.equal(projectAgencyProposalLink(row).deliveryPending, true);
+  assert.equal(projectAgencyProposalLink(row).externalSentAt, null);
+  const first = await markAgencyProposalSentExternally(input);
+  const second = await markAgencyProposalSentExternally(input);
+  assert.equal(first.deliveryPending, false);
+  assert.ok(first.externalSentAt);
+  assert.equal(second.externalSentAt, first.externalSentAt);
+  assert.equal(changes, 1);
+});
 
 /**
  * Pure proposal-share mechanics for A7. The DB-backed lifecycle (mint, view,

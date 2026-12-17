@@ -207,6 +207,8 @@ const GalleryTrip = () => {
   const autoCloneRef = useRef(false);
   // G5: my request state on this trip (only fetched while signed in).
   const [joinState, setJoinState] = useState<JoinRequestState | null>(null);
+  const [joinReadError, setJoinReadError] = useState(false);
+  const joinReadSequence = useRef(0);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [joinBusy, setJoinBusy] = useState(false);
   const autoJoinRef = useRef(false);
@@ -295,31 +297,47 @@ const GalleryTrip = () => {
     return start < today;
   }, [trip]);
   const joinClosed = tripHasStarted || joinState?.joinable === false;
+  const requestStatus = joinState?.request?.status;
+  const requestOutcome =
+    requestStatus === "declined" ? "Your request was declined."
+      : requestStatus === "withdrawn" ? "You withdrew your request."
+        : requestStatus === "approved" && !joinState?.isMember ? "You no longer have access to this trip." : null;
 
-  // G5: ask the server whether I already have a request / membership. A failure
-  // here is non-fatal — the page still renders and the CTA simply shows the
-  // default "request to join" state.
   const tripIdForJoin = trip?._id;
-  useEffect(() => {
-    if (!tripIdForJoin || !isAuthenticated) {
-      setJoinState(null);
-      return;
+  const invalidateJoinReads = useCallback(() => {
+    joinReadSequence.current += 1;
+  }, []);
+  const refreshJoinState = useCallback(async () => {
+    if (!tripIdForJoin || !isAuthenticated) return;
+    const sequence = ++joinReadSequence.current;
+    try {
+      const state = await api.getJoinRequestState(tripIdForJoin);
+      if (sequence !== joinReadSequence.current) return;
+      setJoinState(state);
+      setJoinReadError(false);
+    } catch {
+      if (sequence === joinReadSequence.current) setJoinReadError(true);
     }
-
-    let cancelled = false;
-    api
-      .getJoinRequestState(tripIdForJoin)
-      .then((state) => {
-        if (!cancelled) setJoinState(state);
-      })
-      .catch(() => {
-        if (!cancelled) setJoinState(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, [tripIdForJoin, isAuthenticated]);
+
+  useEffect(() => {
+    setJoinState(null);
+    setJoinReadError(false);
+    if (!tripIdForJoin || !isAuthenticated) return;
+    void refreshJoinState();
+    const refreshWhenVisible = () => {
+      if (!document.hidden) void refreshJoinState();
+    };
+    const interval = window.setInterval(refreshWhenVisible, 20000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      invalidateJoinReads();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [tripIdForJoin, isAuthenticated, refreshJoinState, invalidateJoinReads]);
 
   /**
    * G4: signed-in visitors get a private draft immediately; anonymous ones are
@@ -379,12 +397,14 @@ const GalleryTrip = () => {
     const wantsJoin = Boolean(
       (location.state as { join?: boolean } | null)?.join
     );
-    if (!wantsJoin || !trip || !isAuthenticated || autoJoinRef.current) return;
+    if (!wantsJoin || !trip || !isAuthenticated || !joinState || joinReadError || autoJoinRef.current) return;
 
     autoJoinRef.current = true;
     navigate(location.pathname, { replace: true, state: null });
-    setJoinDialogOpen(true);
-  }, [location.state, location.pathname, trip, isAuthenticated, navigate]);
+    if (!joinClosed && !joinState.isMember && !joinState.isOwner && joinState.request?.status !== "pending") {
+      setJoinDialogOpen(true);
+    }
+  }, [location.state, location.pathname, trip, isAuthenticated, joinState, joinReadError, joinClosed, navigate]);
 
   const handleJoinClick = useCallback(() => {
     if (!trip) return;
@@ -443,6 +463,8 @@ const GalleryTrip = () => {
     setJoinBusy(true);
     try {
       const result = await api.withdrawJoinRequest(trip._id);
+      invalidateJoinReads();
+      setJoinReadError(false);
       setJoinState((previous) =>
         previous
           ? { ...previous, request: result.request }
@@ -459,17 +481,19 @@ const GalleryTrip = () => {
     } finally {
       setJoinBusy(false);
     }
-  }, [trip]);
+  }, [trip, invalidateJoinReads]);
 
   const handleJoinSubmitted = useCallback(
     (request: TripJoinRequest) => {
+      invalidateJoinReads();
+      setJoinReadError(false);
       setJoinState((previous) =>
         previous
           ? { ...previous, request }
           : { request, isMember: false, isOwner: false, joinable: true }
       );
     },
-    []
+    [invalidateJoinReads]
   );
 
   if (loading) {
@@ -655,7 +679,16 @@ const GalleryTrip = () => {
 
               <div className="flex w-full flex-col gap-3 lg:w-[22rem] lg:shrink-0 lg:items-end">
                 <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
-                  {joinState?.isOwner ? (
+                  {isAuthenticated && joinReadError ? (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span role="status">Could not check your join request.</span>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void refreshJoinState()}>
+                        Retry
+                      </Button>
+                    </div>
+                  ) : isAuthenticated && !joinState ? (
+                    <p className="text-xs text-muted-foreground" role="status">Checking trip access…</p>
+                  ) : joinState?.isOwner ? (
                     <div className="w-full rounded-2xl border border-border/70 bg-muted/40 px-3 py-2.5 text-center text-xs font-semibold text-muted-foreground sm:w-auto">
                       This is your trip — you already have full access.
                     </div>
@@ -667,20 +700,15 @@ const GalleryTrip = () => {
                     >
                       <Link to="/dashboard" state={{ tripId: trip._id }}>
                         <CheckCircle2 className="h-4 w-4" />
-                        You're in — open the trip
+                        {joinState.request?.status === "approved" ? "Approved — open trip" : "Open trip"}
                       </Link>
                     </Button>
-                  ) : joinState?.request?.status === "pending" && !joinClosed ? (
+                  ) : joinState?.request?.status === "pending" ? (
                     <div className="flex w-full flex-col gap-1.5 sm:w-auto">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled
-                        className="h-11 w-full rounded-2xl px-5 text-xs font-bold"
-                      >
-                        <Clock className="h-4 w-4" />
-                        Waiting to hear back
-                      </Button>
+                      <p role="status" className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border px-5 text-xs font-bold">
+                        <Clock className="h-4 w-4" aria-hidden />
+                        Request pending
+                      </p>
                       <Button
                         type="button"
                         variant="ghost"
@@ -707,6 +735,11 @@ const GalleryTrip = () => {
                       Ask to join
                     </Button>
                   )}
+                  {isAuthenticated && !joinReadError && !joinState?.isMember && !joinState?.isOwner && requestOutcome ? (
+                    <p className="w-full text-xs text-muted-foreground lg:text-right" role="status">
+                      {requestOutcome}
+                    </p>
+                  ) : null}
 
                   <Button
                     type="button"

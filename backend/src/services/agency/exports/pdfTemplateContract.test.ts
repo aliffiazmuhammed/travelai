@@ -568,6 +568,7 @@ test('renderer expands the repeat day page with independent content', async () =
   });
 
   assert.equal(rendered.pageCount, 4);
+  assert.deepEqual(rendered.overflowWarnings, []);
   assert.equal(rendered.tokens.includes('day.title'), true);
   const out = await PDFDocument.load(rendered.pdf);
   assert.equal(out.getPageCount(), 4);
@@ -584,6 +585,37 @@ test('renderer expands the repeat day page with independent content', async () =
   assert.doesNotMatch(await pageText(rendered.pdf, 1), /Slow day in Kaza/);
   assert.match(await pageText(rendered.pdf, 2), /Slow day in Kaza/);
   assert.match(await pageText(rendered.pdf, 3), /Himalaya Trails/);
+});
+
+test('the PDF reports overflow on the specific repeated page and field and clears it when the field fits', async () => {
+  const background = (await sanitizeAgencyPdfTemplate(await designPdf(3))).bytes;
+  const doc = documentFixture();
+  const slotMap = layoutFixture();
+  const target = slotMap.pages.find((page) => page.page === 2)!.slots.find((slot) => slot.id === 'activities')!;
+  target.maxLines = 1;
+  target.w = 240;
+  const original = doc.trip.days[1].activities;
+  doc.trip.days[1].activities = Array.from({ length: 8 }, (_, index) => ({
+    ...original[0],
+    title: `Activity ${index + 1} with a longer description`,
+  }));
+  const render = () => renderAgencyPdfTemplate({
+    doc,
+    template: { name: 'Agency design', audience: 'client' },
+    background,
+    slotMap,
+    assets: assetsFixture(),
+  });
+  assert.deepEqual((await render()).overflowWarnings, [{
+    page: 3,
+    templatePage: 2,
+    slotId: 'activities',
+    token: 'day.activities',
+    field: 'Day activities',
+    day: 2,
+  }]);
+  doc.trip.days[1].activities = original;
+  assert.deepEqual((await render()).overflowWarnings, []);
 });
 
 test('renderer adds the quote watermark and rejects internal-only tokens', async () => {

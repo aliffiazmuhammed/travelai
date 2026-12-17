@@ -275,6 +275,7 @@ const ProposalAttachment: React.FC<{
 /* -------------------------------------------------------------------------- */
 
 export interface EnquiryTimelineProps {
+  composerRef?: React.RefObject<HTMLTextAreaElement | null>;
   messages: AgencyConversationMessage[];
   viewer: AgencyConversationAuthor;
   opening?: { authorName: string; body: string; createdAt: string | null };
@@ -316,6 +317,7 @@ export const EnquiryTimeline: React.FC<EnquiryTimelineProps> = ({
   agency,
   canReply,
   placeholder,
+  composerRef,
   onSend,
   proposals = [],
   party,
@@ -331,7 +333,8 @@ export const EnquiryTimeline: React.FC<EnquiryTimelineProps> = ({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const localComposerRef = useRef<HTMLTextAreaElement | null>(null);
+  const inputRef = composerRef ?? localComposerRef;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -596,6 +599,8 @@ export const EnquiryThreadPane: React.FC<EnquiryThreadPaneProps> = ({
   className,
 }) => {
   const [conversation, setConversation] = useState<AgencyConversation | null>(null);
+  const [joiningTrip, setJoiningTrip] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [proposals, setProposals] = useState<AgencyProposalSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -660,7 +665,9 @@ export const EnquiryThreadPane: React.FC<EnquiryThreadPaneProps> = ({
 
   const send = async (body: string) => {
     const result = await api.sendMyEnquiryMessage(enquiryId, body);
-    setConversation(result.conversation);
+    setConversation((current) => current?.id === enquiryId
+      ? { ...result.conversation, tripAccess: current.tripAccess }
+      : current);
     toast.success('Message sent.');
   };
 
@@ -673,6 +680,21 @@ export const EnquiryThreadPane: React.FC<EnquiryThreadPaneProps> = ({
     },
     [load]
   );
+
+  const acceptTripInvite = async () => {
+    setJoiningTrip(true);
+    try {
+      const { tripAccess } = await api.acceptEnquiryTripAccess(enquiryId);
+      setConversation((current) => current?.id === enquiryId
+        ? { ...current, tripAccess }
+        : current);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not accept the invitation. Try again.');
+      await load(true);
+    } finally {
+      setJoiningTrip(false);
+    }
+  };
 
   const declineProposal = useCallback(
     async (proposal: AgencyProposalSummary) => {
@@ -821,8 +843,36 @@ export const EnquiryThreadPane: React.FC<EnquiryThreadPaneProps> = ({
         ) : null}
       </div>
 
+      {conversation.tripAccess ? (
+        <section aria-label="Trip access" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-3">
+          <p className="text-sm" role="status">
+            {conversation.tripAccess.status === 'waiting' && 'Your trip invite will appear here when the agency grants access.'}
+            {conversation.tripAccess.status === 'unavailable' && 'Trip access is currently unavailable. Ask the agency to check access to your trip.'}
+            {conversation.tripAccess.status === 'expired' && 'Your trip invite expired. Ask the agency for a new invitation.'}
+            {conversation.tripAccess.status === 'pending' && `You’re invited to join this trip as a ${conversation.tripAccess.role}.`}
+            {conversation.tripAccess.status === 'joined' && 'You have access to this trip.'}
+          </p>
+          {conversation.canReply && (conversation.tripAccess.status === 'unavailable' || conversation.tripAccess.status === 'expired') ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => composerRef.current?.focus()}>
+              {conversation.tripAccess.status === 'expired' ? 'Ask for a new invite' : 'Message the agency'}
+            </Button>
+          ) : null}
+          {conversation.tripAccess.status === 'pending' ? (
+            <Button type="button" size="sm" disabled={joiningTrip} onClick={() => void acceptTripInvite()}>
+              {joiningTrip ? 'Joining…' : 'Accept trip invite'}
+            </Button>
+          ) : null}
+          {conversation.tripAccess.status === 'joined' ? (
+            <Button asChild size="sm">
+              <Link to="/dashboard" state={{ tripId: conversation.tripAccess.tripId }}>Open trip</Link>
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+
       <EnquiryTimeline
         className="min-h-0 flex-1"
+        composerRef={composerRef}
         messages={conversation.messages}
         viewer="traveller"
         opening={{

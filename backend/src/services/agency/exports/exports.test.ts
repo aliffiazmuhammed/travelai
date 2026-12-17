@@ -34,12 +34,14 @@ import {
 } from './signing.js';
 import {
   assertExportPolicy,
+  assertExportPreviewCurrent,
   exportExpiry,
   EXPORT_RETENTION_DAYS,
   projectAgencyExport,
   staleRenderCutoff,
 } from './exports.js';
 import { projectAgencyTemplate } from './templates.js';
+import { projectClientProposalText } from './proposalText.js';
 
 /**
  * A5 export guarantees that do not need a database or a browser:
@@ -57,6 +59,21 @@ function expectAppError(fn: () => unknown, status: number): void {
     return true;
   });
 }
+
+test('generation accepts the previewed design and quote revision and rejects concurrent edits', () => {
+  const quoteUpdatedAt = new Date('2026-12-07T10:00:00Z');
+  const actual = { templateVersion: 2, quoteUpdatedAt };
+  const previewed = { expectedTemplateVersion: 2, expectedQuoteUpdatedAt: quoteUpdatedAt.toISOString() };
+
+  assert.doesNotThrow(() => assertExportPreviewCurrent(previewed, actual));
+  expectAppError(() => assertExportPreviewCurrent(previewed, { ...actual, templateVersion: 3 }), 409);
+  expectAppError(() => assertExportPreviewCurrent(previewed, {
+    ...actual,
+    quoteUpdatedAt: new Date(quoteUpdatedAt.getTime() + 1),
+  }), 409);
+  expectAppError(() => assertExportPreviewCurrent({ expectedQuoteUpdatedAt: null }, actual), 409);
+  assert.doesNotThrow(() => assertExportPreviewCurrent({}, actual));
+});
 
 const TEMPLATE = {
   builtinKey: 'brochure',
@@ -195,6 +212,38 @@ function render(dayCount: number, options: { quote?: any; trip?: any; template?:
   const rendered = renderExportHtml(doc, options.template ?? TEMPLATE, {});
   return { doc, ...rendered };
 }
+
+test('the built-in client design applies cover and section choices while internal output keeps its sections', () => {
+  const { doc } = render(2);
+  const layout = {
+    coverDataUrl: 'data:image/png;base64,AAAA',
+    showOverview: false,
+    showPricing: false,
+    showPractical: false,
+  };
+  const client = renderExportHtml(doc, TEMPLATE, layout);
+  assert.equal(client.pageCount, 3);
+  assert.match(client.html, /<img class="proposal-cover-image"/);
+  assert.doesNotMatch(client.html, /data-page="(?:overview|pricing|practical)"|<div class="cover-quote">/);
+  const internal = renderExportHtml(doc, INTERNAL_TEMPLATE, layout);
+  assert.equal(internal.pageCount, 6);
+  assert.doesNotMatch(internal.html, /<img class="proposal-cover-image"/);
+});
+
+test('readable proposals expose client itinerary and terms without images, estimates or contact details', () => {
+  const { doc } = render(2);
+  const readable = projectClientProposalText(doc);
+  assert.equal(readable.days.length, 2);
+  assert.equal(readable.days[0].activities[0].title, doc.trip.days[0].activities[0].title);
+  assert.equal(readable.pricing?.total, doc.quote?.total);
+  assert.deepEqual(readable.pricing?.terms, doc.quote?.terms);
+  assert.doesNotMatch(JSON.stringify(readable), /"(?:cost|pricePerNight|image|dataUrl|client|email|phone|agencyId|markupAmount)"\s*:/);
+  const hidden = projectClientProposalText(doc, { showPricing: false, showPractical: false, showOverview: false });
+  assert.equal(hidden.pricing, null);
+  assert.equal(hidden.practical, null);
+  assert.deepEqual(hidden.highlights, []);
+  assert.equal(hidden.days.length, 2);
+});
 
 test('DTO fixtures render complete 1, 4 and 10-day documents', () => {
   for (const dayCount of [1, 4, 10]) {

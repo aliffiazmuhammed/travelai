@@ -279,6 +279,31 @@ test('a second acceptance is idempotent, not a second quote write', async () => 
   assert.deepEqual(audits, [], 'no duplicate audit rows');
 });
 
+test('retry finishes the lead and records acceptance once after a failed lead write', async (t) => {
+  reset();
+  const writeLead = AgencyEnquiry.findOneAndUpdate;
+  let failOnce = true;
+  t.mock.method(AgencyEnquiry, 'findOneAndUpdate', (...args: Parameters<typeof writeLead>) => {
+    if (failOnce) {
+      failOnce = false;
+      throw new Error('temporary lead write failure');
+    }
+    return Reflect.apply(writeLead, AgencyEnquiry, args);
+  });
+
+  await assert.rejects(acceptAgencyProposalForUser(LINK_ID, USER_ID), /temporary lead write failure/);
+  const acceptedAt = quoteRow.acceptedAt;
+  assert.ok(acceptedAt);
+  assert.equal(enquiryRow.status, 'quoted');
+  assert.deepEqual(audits, []);
+
+  assert.equal((await acceptAgencyProposalForUser(LINK_ID, USER_ID)).acceptedAt, acceptedAt);
+  await acceptAgencyProposalForUser(LINK_ID, USER_ID);
+  assert.equal(enquiryRow.status, 'won');
+  assert.equal(linkRow.acceptedAt, acceptedAt);
+  assert.deepEqual(audits.map((row) => row.action), ['share.accepted', 'quote.accepted']);
+});
+
 test('a second version of the same trip cannot be accepted', async () => {
   reset();
   siblingQuotes = [

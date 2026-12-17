@@ -9,6 +9,7 @@ import AgencyEnquiry, {
 import AgencyPackage from '../../models/AgencyPackage.js';
 import User from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
+import { getEnquiryTripAccess, type EnquiryTripAccess } from './enquiryTripAccess.js';
 import { agencyCan, type AgencyRole } from '../agency/access.js';
 import { recordAgencyAudit } from '../agency/audit.js';
 import { userLabel } from '../collab/comments.js';
@@ -145,6 +146,7 @@ export interface ConversationView {
   /** Guest link expiry; null for a signed-in traveller. */
   expiresAt: string | null;
   canReply: boolean;
+  tripAccess?: EnquiryTripAccess;
 }
 
 function text(value: unknown): string {
@@ -519,7 +521,11 @@ export async function getOwnConversation(
   await markRead(row._id, 'traveller', now);
   applyReadInMemory(row, 'traveller', now);
   if (hadUnread) emitEnquiryRead(row, 'traveller');
-  return buildConversationView(row, agency);
+  const [conversation, tripAccess] = await Promise.all([
+    buildConversationView(row, agency),
+    getEnquiryTripAccess(row),
+  ]);
+  return tripAccess ? { ...conversation, tripAccess } : conversation;
 }
 
 /* -------------------------------------------------------------------------- */

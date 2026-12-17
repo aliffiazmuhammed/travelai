@@ -51,12 +51,15 @@ interface TripHeaderProps {
   memberCount?: number;
   /** Planned trip start date (ISO) — renders the date range under the title. */
   startDate?: string;
+  endDate?: string;
   onStatusChange?: (newStatus: "draft" | "planned" | "ongoing" | "completed") => void;
   onSave?: () => void;
   isSaving?: boolean;
   hasUnsavedChanges?: boolean;
   /** Takes an editor to the surface where the plan is edited. */
   onEditPlan?: () => void;
+  editPlanLabel?: string;
+  onOpenExport?: () => void;
   onBackToList?: () => void;
   onNewPlan?: () => void;
   /** Agency trips share through proposal links only; hides the personal share modal. */
@@ -64,6 +67,7 @@ interface TripHeaderProps {
   /** Current gallery publication state for the owner's publish form (M8 G2). */
   publication?: TripPublicationSnapshot;
   onPublicationChange?: (state: TripPublicationState) => void;
+  onInvitePeople?: () => void;
 }
 
 type TripStatus = NonNullable<TripHeaderProps["status"]>;
@@ -121,16 +125,20 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   members,
   memberCount,
   startDate,
+  endDate,
   onStatusChange,
   onSave,
   isSaving,
   hasUnsavedChanges,
   onEditPlan,
+  editPlanLabel = "Edit plan",
+  onOpenExport,
   onBackToList,
   onNewPlan,
   hideShare,
   publication,
   onPublicationChange,
+  onInvitePeople,
 }) => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -159,6 +167,10 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
   /** Same A4 document the share modal builds, one click from the header. */
   const handleExportPdf = async () => {
+    if (onOpenExport) {
+      onOpenExport();
+      return;
+    }
     try {
       setIsExporting(true);
       const { exportItineraryPdf } = await import("@/lib/pdfExport");
@@ -182,7 +194,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
     data.day_by_day_itinerary?.length || data.duration_days || 1
   );
   const start = startDate ? String(startDate).slice(0, 10) : null;
-  const end = start ? endDateFromStart(start, dayCount) : null;
+  const end = endDate ? endDate.slice(0, 10) : start ? endDateFromStart(start, dayCount) : null;
   const dateLabel = start
     ? end
       ? `${formatDateOnly(start)} – ${formatDateOnly(end)}`
@@ -415,7 +427,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               className="h-9 rounded-lg px-3 text-xs font-semibold"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden />
-              <span>Edit plan</span>
+              <span>{editPlanLabel}</span>
             </Button>
           )}
 
@@ -514,6 +526,10 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
           canManageShare={Boolean(onStatusChange)}
           publication={publication}
           onPublicationChange={onPublicationChange}
+          onInvitePeople={onInvitePeople ? () => {
+            setIsShareModalOpen(false);
+            onInvitePeople();
+          } : undefined}
         />
       )}
     </div>

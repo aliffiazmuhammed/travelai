@@ -21,6 +21,10 @@ export type AgencyProposalLinkKind = 'pdf' | 'live';
 
 export interface IAgencyProposalLink extends Document {
   kind: AgencyProposalLinkKind;
+  liveDeliveryKey?: string;
+  deliveryPending?: boolean;
+  externalSentAt?: Date;
+  externalSentBy?: Types.ObjectId;
   agencyId: Types.ObjectId;
   tripId: Types.ObjectId;
   quoteId: Types.ObjectId;
@@ -90,6 +94,10 @@ const agencyProposalLinkSchema = new Schema<IAgencyProposalLink>(
       ref: 'AgencyExport',
       default: null,
     },
+    liveDeliveryKey: { type: String, unique: true, sparse: true },
+    deliveryPending: Boolean,
+    externalSentAt: Date,
+    externalSentBy: { type: Schema.Types.ObjectId, ref: 'User' },
     enquiryId: {
       type: Schema.Types.ObjectId,
       ref: 'AgencyEnquiry',

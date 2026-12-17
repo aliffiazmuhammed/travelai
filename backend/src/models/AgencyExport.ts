@@ -26,6 +26,7 @@ export interface IAgencyExport extends Document {
   quoteId?: Types.ObjectId;
   quoteNumber?: string;
   quoteVersion?: number;
+  quoteUpdatedAt?: Date;
   templateId: Types.ObjectId;
   templateVersion: number;
   templateName: string;
@@ -75,6 +76,7 @@ const agencyExportSchema = new Schema<IAgencyExport>(
       type: Number,
       min: 1,
     },
+    quoteUpdatedAt: Date,
     templateId: {
       type: Schema.Types.ObjectId,
       ref: 'AgencyTemplate',

@@ -86,6 +86,10 @@ const clearableGstin = clearable(
 export const agencyBrandingSchema = z.object({
   logoUrl: clearableAssetUrl.optional(),
   mascotUrl: clearableAssetUrl.optional(),
+  proposalCoverUrl: clearableAssetUrl.optional(),
+  proposalShowOverview: z.boolean().optional(),
+  proposalShowPricing: z.boolean().optional(),
+  proposalShowPractical: z.boolean().optional(),
   primaryColor: clearableColour.optional(),
   accentColor: clearableColour.optional(),
   fontHeading: z.string().trim().max(120).optional(),
@@ -94,6 +98,16 @@ export const agencyBrandingSchema = z.object({
   contactPhone: clearablePhone.optional(),
   website: clearableWebsite.optional(),
   address: z.string().trim().max(400).optional(),
+});
+
+export const proposalDesignSchema = agencyBrandingSchema.pick({
+  logoUrl: true,
+  primaryColor: true,
+  accentColor: true,
+  proposalCoverUrl: true,
+  proposalShowOverview: true,
+  proposalShowPricing: true,
+  proposalShowPractical: true,
 });
 
 export const createAgencySchema = z.object({
@@ -187,6 +201,8 @@ export const createAgencyTripSchema = z
       .trim()
       .min(1, 'Give this trip a working title.')
       .max(120, 'Trip titles must be 120 characters or fewer.'),
+    destination: z.string().trim().min(1).max(160).optional(),
+    startEmpty: z.boolean().optional(),
     startDate: z.string().trim().optional(),
     endDate: z.string().trim().optional(),
     assignedTo: z
@@ -356,6 +372,8 @@ export const saveAgencyQuoteSchema = z
  */
 export const createAgencyExportSchema = z
   .object({
+    expectedTemplateVersion: z.number().int().positive().optional(),
+    expectedQuoteUpdatedAt: z.string().datetime().nullable().optional(),
     templateId: z
       .string()
       .regex(OBJECT_ID, 'Choose a template for this export.'),

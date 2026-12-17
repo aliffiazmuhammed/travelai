@@ -23,6 +23,7 @@ export const generateItinerarySchema = z.object({
   preferences: tripPreferencesSchema.optional(),
   /** A2: omit for a personal trip; include to create an agency trip. */
   agencyId: z.string().regex(OBJECT_ID, 'Choose a valid agency.').optional(),
+  title: z.string().trim().min(1).max(120).optional(),
 });
 
 export const tripFeedbackSchema = z.object({

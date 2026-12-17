@@ -64,6 +64,7 @@ export interface IAgencyQuote extends Document {
   createdBy: Types.ObjectId;
   sentAt?: Date;
   acceptedAt?: Date;
+  acceptedViaProposalLinkId?: Types.ObjectId;
   cancelledAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -163,6 +164,7 @@ const agencyQuoteSchema = new Schema<IAgencyQuote>(
     },
     sentAt: { type: Date },
     acceptedAt: { type: Date },
+    acceptedViaProposalLinkId: { type: Schema.Types.ObjectId, ref: 'AgencyProposalLink' },
     cancelledAt: { type: Date },
   },
   { timestamps: true }
