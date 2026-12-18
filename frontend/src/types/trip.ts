@@ -425,6 +425,11 @@ export interface TripClonedFrom {
 }
 
 export interface Trip {
+  recruitment?: "open" | "paused" | "closed";
+  invitationExpiresAt?: string | null;
+  renewalReminderAt?: string | null;
+  isIdeaDraft?: boolean;
+  fellowship?: import("../lib/fellowshipDraft").Fellowship;
   _id: string;
   /** Present on personal dashboard summaries for the trip owner. */
   pendingJoinRequests?: number;

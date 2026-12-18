@@ -12,6 +12,10 @@ export type JoinRequestStatus = 'pending' | 'approved' | 'declined' | 'withdrawn
 export interface ITripJoinRequest extends Document {
   tripId: Types.ObjectId;
   requesterId: Types.ObjectId;
+  recruitmentClosed?: boolean;
+  approvalRev?: number;
+  recruitmentRound?: number;
+  source?: 'gallery' | 'fellowship';
   /** Message to the owner; short and optional. */
   message?: string;
   status: JoinRequestStatus;
@@ -25,6 +29,10 @@ const tripJoinRequestSchema = new Schema<ITripJoinRequest>(
   {
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
     requesterId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    recruitmentClosed: Boolean,
+    approvalRev: Number,
+    recruitmentRound: Number,
+    source: { type: String, enum: ['gallery', 'fellowship'], default: 'gallery' },
     message: { type: String, trim: true, maxlength: 280 },
     status: {
       type: String,

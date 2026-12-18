@@ -1,3 +1,5 @@
+import UserBlock from '../../models/UserBlock.js';
+import { seatAvailable } from './capacity.js';
 import crypto from 'crypto';
 import TripInvite, { ITripInvite } from '../../models/TripInvite.js';
 import Trip, { ITrip } from '../../models/Trip.js';
@@ -309,6 +311,12 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
     throw new AppError('This invite link is invalid or has expired.', 404);
   }
 
+  if (trip.isIdeaDraft) {
+    const host = trip.members.find(member => member.role === 'owner')?.userId;
+    if (!host || trip.moderation?.hiddenAt || await UserBlock.exists({ $or: [
+      { blockerId: host, blockedId: user.id }, { blockerId: user.id, blockedId: host },
+    ] })) throw new AppError('This invitation is unavailable.', 404);
+  }
   const role = invite.role;
   const activeInvite = {
     _id: invite._id,
@@ -338,7 +346,7 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
     return { trip: fresh, invite, role: member.role as InvitableRole, alreadyMember: true };
   }
 
-  if ((trip.members?.length ?? 0) >= env.TRIP_MAX_MEMBERS) {
+  if ((trip.members?.length ?? 0) >= Math.min(env.TRIP_MAX_MEMBERS, trip.fellowship?.capacity ?? Infinity)) {
     throw new AppError('This trip has reached its collaborator limit.', 409);
   }
 
@@ -366,8 +374,11 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
   const result = await Trip.updateOne(
     {
       ...tripScope,
+      ...(trip.isIdeaDraft && { 'moderation.hiddenAt': null, rev: trip.rev }),
       'members.userId': { $ne: user.id },
       appliedGroupInviteClaims: { $ne: claimKey },
+      ...(trip.isIdeaDraft && { recruitment: 'open' }),
+      ...seatAvailable(!!trip.isIdeaDraft),
       [`members.${env.TRIP_MAX_MEMBERS - 1}`]: { $exists: false },
     },
     {

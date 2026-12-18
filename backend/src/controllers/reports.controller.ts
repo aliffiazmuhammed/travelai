@@ -20,6 +20,7 @@ export const postReport = catchAsync(
       targetType: req.body.targetType,
       targetId: req.body.targetId,
       reason: req.body.reason,
+      requestId: req.body.requestId,
       note: req.body.note,
     });
     res.status(201).json({ success: true, ...result });

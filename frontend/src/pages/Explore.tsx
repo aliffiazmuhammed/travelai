@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import Navbar from "@/components/Navbar";
 import { PublicEventCard } from "@/components/events/PublicEventCard";
 import { TripCover } from "@/components/gallery/TripCover";
@@ -292,6 +293,7 @@ interface PageResult {
 }
 
 const Explore = () => {
+  const config = useFellowshipConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -505,6 +507,11 @@ const Explore = () => {
             that's still ahead, or borrow the plan from a trip that's already
             happened — the copy is yours to change.
           </p>
+          {config.data?.recruitment && (
+            <Button asChild variant="outline" className="mt-5 rounded-full">
+              <Link to="/fellowships">Find a fellowship <ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
+            </Button>
+          )}
           <div
             role="group"
             aria-label="Trip status"

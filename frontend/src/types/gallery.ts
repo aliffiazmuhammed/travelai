@@ -219,6 +219,7 @@ export interface JoinRequester {
 export interface TripJoinRequest {
   _id: string;
   status: JoinRequestStatus;
+  recruitmentClosed?: boolean;
   message?: string;
   createdAt: string;
   decidedAt?: string | null;

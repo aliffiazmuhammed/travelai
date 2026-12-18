@@ -10,6 +10,7 @@ import connectDB from './db.js';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.routes.js';
 import itineraryRoutes from './routes/itinerary.routes.js';
+import fellowshipRoutes from './routes/fellowships.routes.js';
 import invitesRoutes from './routes/invites.routes.js';
 import geoRoutes from './routes/geo.routes.js';
 import travelersRoutes from './routes/travelers.routes.js';
@@ -247,6 +248,7 @@ app.get('/api/health', (_req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/itinerary', itineraryRoutes);
+app.use('/api/fellowships', fellowshipRoutes);
 app.use('/api/invites', invitesRoutes);
 app.use('/api/geo', geoRoutes);
 // Public gallery profiles (G2): anonymous by design, projection-only payload.

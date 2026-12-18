@@ -192,7 +192,7 @@ router.get('/trash', protectPersonal, getDeletedTrips);
 // a `select: false` field, so only the routes that read or snapshot history
 // load it.
 
-router.get('/:id', protectSession, requireTripRole('viewer'), getTripById);
+router.get('/:id', protectSession, requireTripRole('viewer', { allowIdea: true }), getTripById);
 
 // Owner: rename / change status / replace itinerary content.
 // E4: `baseRev` is REQUIRED here — a whole-document PUT with a stale view
@@ -261,23 +261,23 @@ router.delete('/:id/join-request', protectPersonal, deleteJoinRequest);
 // Owner queue. Approval grants **commenter** only — the role is a literal in
 // the service, never a request parameter. Decline is silent to the requester;
 // block also clears that person's pending requests across the owner's trips.
-router.get('/:id/join-requests', protectSession, requireTripRole('owner'), getJoinRequests);
+router.get('/:id/join-requests', protectSession, requireTripRole('owner', { allowIdea: true }), getJoinRequests);
 router.post(
   '/:id/join-requests/:requestId/approve',
   protectSession,
-  requireTripRole('owner'),
+  requireTripRole('owner', { allowIdea: true }),
   postApproveJoinRequest
 );
 router.post(
   '/:id/join-requests/:requestId/decline',
   protectSession,
-  requireTripRole('owner'),
+  requireTripRole('owner', { allowIdea: true }),
   postDeclineJoinRequest
 );
 router.post(
   '/:id/join-requests/:requestId/block',
   protectSession,
-  requireTripRole('owner'),
+  requireTripRole('owner', { allowIdea: true }),
   postBlockJoinRequester
 );
 
@@ -372,10 +372,10 @@ router.post(
 router.post(
   '/:id/events/heartbeat',
   protectSession,
-  requireTripRole('viewer'),
+  requireTripRole('viewer', { allowIdea: true }),
   sendPresenceHeartbeat
 );
-router.get('/:id/events', protectSession, requireTripRole('viewer'), subscribeTripEvents);
+router.get('/:id/events', protectSession, requireTripRole('viewer', { allowIdea: true }), subscribeTripEvents);
 
 // Feedback endpoint (Milestone 2: AI prompt improvements / A-B insights)
 router.post(
@@ -480,7 +480,7 @@ router.delete(
 // Members: `me` MUST be declared before `:userId`, or `DELETE /members/me`
 // would be captured by the remove-member route. Covered by the router-ordering
 // test in `services/collab/routerCoverage.test.ts`.
-router.get('/:id/members', protectSession, requireTripRole('viewer'), listTripMembers);
+router.get('/:id/members', protectSession, requireTripRole('viewer', { allowIdea: true }), listTripMembers);
 router.delete('/:id/members/me', protectSession, requireTripRole('viewer'), leaveTrip);
 router.patch(
   '/:id/members/:userId',
@@ -518,11 +518,11 @@ router.delete('/:id/invites/:inviteId', protectSession, requireTripRole('owner')
 // rank — is the rule there: an ex-editor demoted to viewer still owns their
 // words, and an owner moderates anyone's. The service decides 403/404; the
 // guard only guarantees the caller belongs to the trip at all.
-router.get('/:id/comments', protectSession, requireTripRole('viewer'), getTripComments);
+router.get('/:id/comments', protectSession, requireTripRole('viewer', { allowIdea: true }), getTripComments);
 router.post(
   '/:id/comments',
   protectSession,
-  requireTripRole('commenter'),
+  requireTripRole('commenter', { allowIdea: true }),
   commentCreateLimiter,
   validate(createCommentSchema),
   postTripComment
@@ -542,10 +542,10 @@ router.delete('/:id/comments/:commentId', protectSession, requireTripRole('viewe
 router.get(
   '/:id/comments/read-state',
   protectSession,
-  requireTripRole('viewer'),
+  requireTripRole('viewer', { allowIdea: true }),
   getDiscussionReadState
 );
-router.post('/:id/comments/read', protectSession, requireTripRole('viewer'), markDiscussionRead);
+router.post('/:id/comments/read', protectSession, requireTripRole('viewer', { allowIdea: true }), markDiscussionRead);
 router.post(
   '/:id/events/typing',
   protectSession,
@@ -600,12 +600,12 @@ router.delete('/:id/polls/:pollId', protectSession, requireTripRole('viewer'), d
 // server stores nothing it can read, so key *distribution* is membership +
 // shape, enforced by the service (envelope recipients must be current
 // members; epochs may only go forward).
-router.get('/:id/chat/keys', protectSession, requireTripRole('viewer'), getTripChatKeys);
-router.put('/:id/chat/keys', protectSession, requireTripRole('viewer'), validate(setTripChatKeysSchema), putTripChatKeys);
+router.get('/:id/chat/keys', protectSession, requireTripRole('viewer', { allowIdea: true }), getTripChatKeys);
+router.put('/:id/chat/keys', protectSession, requireTripRole('viewer', { allowIdea: true }), validate(setTripChatKeysSchema), putTripChatKeys);
 router.post(
   '/:id/chat/envelopes',
   protectSession,
-  requireTripRole('viewer'),
+  requireTripRole('viewer', { allowIdea: true }),
   validate(addChatEnvelopesSchema),
   postTripChatEnvelopes
 );

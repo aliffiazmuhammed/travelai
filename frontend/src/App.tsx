@@ -23,6 +23,10 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const TripPlanner = lazy(() => import("./pages/TripPlanner"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const SharedTrip = lazy(() => import("./pages/SharedTrip"));
+const FellowshipChat = lazy(() => import("./pages/FellowshipChat"));
+const Fellowships = lazy(() => import("./pages/Fellowships"));
+const Invitation = lazy(() => import("./pages/Invitation"));
+const FellowshipDraft = lazy(() => import("./pages/FellowshipDraft"));
 const TravelerProfile = lazy(() => import("./pages/TravelerProfile"));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 const DesignSystem = lazy(() => import("./pages/DesignSystem"));
@@ -84,6 +88,11 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Landing />} />
                   <Route path="/auth" element={<Auth />} />
+                  <Route path="/fellowships" element={<Fellowships />} />
+                  <Route path="/fellowships/:id" element={<Invitation />} />
+                  <Route path="/fellowships/new" element={<FellowshipDraft />} />
+                  <Route path="/fellowships/:id/chat" element={<ProtectedRoute><FellowshipChat /></ProtectedRoute>} />
+                  <Route path="/fellowships/:id/edit" element={<ProtectedRoute><FellowshipDraft /></ProtectedRoute>} />
                   {/* Phase 1B: public policies linked from sign-up consent. */}
                   <Route path="/terms" element={<Terms />} />
                   <Route path="/privacy" element={<Privacy />} />

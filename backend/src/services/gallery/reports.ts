@@ -1,4 +1,6 @@
 import mongoose, { Types } from 'mongoose';
+import { invitationForRequest } from '../invitations.js';
+import TripJoinRequest from '../../models/TripJoinRequest.js';
 import Trip from '../../models/Trip.js';
 import TripReport, {
   AUTO_HIDE_REPORT_THRESHOLD,
@@ -17,9 +19,9 @@ import { loadPublicAgencyRecord } from '../directory/profile.js';
  *
  * Three decisions define this module:
  *
- * 1. **Only public content is reportable.** A private draft is not in front of
- *    strangers, and agency content never enters the gallery — but a published
- *    agency directory profile is public, so it is reportable in its own right.
+ * 1. Public invitations can be reported without exposing the private draft.
+ *    A host can attach a verified introduction to a profile report. Group
+ *    messages are never collected as report evidence.
  * 2. **Auto-hide is a query flip, not a delete.** At three distinct open
  *    reports the trip gains `moderation.hiddenAt`; every public read already
  *    intersects `publicTripClauses()`, so the listing, traveler page, clone
@@ -102,7 +104,7 @@ async function loadReportableTarget(
   targetType: ReportTargetType,
   targetRef: string,
   reporterId: string
-): Promise<{ ownerId?: string; targetId: string }> {
+): Promise<{ ownerId?: string; targetId: string; evidence?: string }> {
   const ref = String(targetRef ?? '').trim();
 
   if (targetType === 'agency_profile') {
@@ -124,7 +126,18 @@ async function loadReportableTarget(
     })
       .select('members')
       .lean();
-    if (!trip) throw new AppError('That content could not be found.', 404);
+    if (!trip) {
+      const invitation = await invitationForRequest(ref);
+      const ownerId = ownerIdOf(invitation);
+      if (!invitation || !ownerId) throw new AppError('That content could not be found.', 404);
+      if (ownerId === reporterId) throw new AppError('You cannot report your own invitation.', 400);
+      const { pitch, handle } = invitation;
+      const evidence = ['Invitation by @' + handle, pitch.title, pitch.destination, pitch.introduction,
+        pitch.origin, pitch.month, pitch.pace, pitch.interests, pitch.languages, pitch.flexibleDetails,
+        pitch.budget && [pitch.budget.currency, pitch.budget.min, pitch.budget.max].join(' '),
+        'Group size: ' + pitch.capacity].filter(Boolean).join('\n');
+      return { targetId: ref, ownerId, evidence };
+    }
 
     const ownerId = ownerIdOf(trip);
     if (ownerId && ownerId === reporterId) {
@@ -220,13 +233,26 @@ export async function createReport(input: {
   targetId: string;
   reason: ReportReason;
   note?: unknown;
+  requestId?: string;
 }): Promise<ReportResult> {
-  const { ownerId, targetId } = await loadReportableTarget(
+  const { ownerId, targetId, evidence } = await loadReportableTarget(
     input.targetType,
     input.targetId,
     input.reporterId
   );
 
+  let snapshot = evidence;
+  if (input.requestId) {
+    if (input.targetType !== 'profile') throw new AppError('Invalid report target.', 400);
+    const row = await TripJoinRequest.findOne({
+      _id: input.requestId, requesterId: targetId, source: 'fellowship',
+    }).select('tripId message').lean();
+    if (!row || !await Trip.exists({ _id: row.tripId, workspace: 'personal',
+      members: { $elemMatch: { userId: input.reporterId, role: 'owner' } } })) {
+      throw new AppError('Introduction unavailable.', 404);
+    }
+    snapshot = 'Introduction ' + input.requestId + '\n' + (row.message ?? '');
+  }
   let report: ITripReport;
   try {
     report = await TripReport.create({
@@ -235,6 +261,7 @@ export async function createReport(input: {
       targetId: new Types.ObjectId(targetId),
       reason: input.reason,
       note: normalizeNote(input.note),
+      ...(snapshot && { evidence: snapshot }),
       status: 'open',
     });
   } catch (error: any) {

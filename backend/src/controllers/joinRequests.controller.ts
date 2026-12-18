@@ -38,6 +38,7 @@ export const postJoinRequest = catchAsync(
 /** GET /api/itinerary/:id/join-request — my latest request + join state. */
 export const getJoinRequest = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
+    res.set('Cache-Control', 'private, no-store');
     const state = await getJoinRequestState(
       String(req.params.id),
       String(req.userId)

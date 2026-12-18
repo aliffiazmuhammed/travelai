@@ -64,6 +64,10 @@ const envSchema = z.object({
   ALLOWED_EXTRA_ORIGINS: z.string().optional(),
   // Collaboration (Milestone 6). Consumed directly by services/collab/*
   TRIP_MAX_MEMBERS: z.coerce.number().positive().default(25),
+  FELLOWSHIP_REMINDER_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  FELLOWSHIP_RENEWAL_GRACE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  ENABLE_FELLOWSHIP_RECRUITMENT: z.string().optional().transform(parseBooleanFlag),
+  ENABLE_FELLOWSHIP_CREATION: z.string().optional().transform(parseBooleanFlag),
   INVITE_TTL_HOURS: z.coerce.number().positive().default(168),
   INVITE_DEFAULT_MAX_USES: z.coerce.number().positive().default(1),
   // E4 presence (SSE). The live tier is opt-in per environment. NOTE: parsed

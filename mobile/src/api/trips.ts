@@ -20,6 +20,7 @@ export interface TripMemberSummary {
 
 /** Row shape of `GET /itinerary` — summaries only, never the whole document. */
 export interface MyTripSummary {
+  isIdeaDraft?: boolean;
   _id: string;
   title?: string;
   status?: TripStatus;
@@ -145,11 +146,11 @@ export interface MyTripDetail extends Omit<MyTripSummary, 'tripDetails'> {
 }
 
 export function fetchMyTrips(): Promise<MyTripSummary[]> {
-  return apiRequest<MyTripSummary[]>('/itinerary');
+  return apiRequest<MyTripSummary[]>('/itinerary?ideas=1');
 }
 
-export function fetchMyTrip(tripId: string): Promise<MyTripDetail> {
-  return apiRequest<MyTripDetail>(`/itinerary/${encodeURIComponent(tripId)}`);
+export function fetchMyTrip(tripId: string, includeIdeas = false): Promise<MyTripDetail> {
+  return apiRequest<MyTripDetail>(`/itinerary/${encodeURIComponent(tripId)}${includeIdeas ? '?ideas=1' : ''}`);
 }
 
 export interface PlanEditInput {

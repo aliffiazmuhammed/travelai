@@ -405,6 +405,7 @@ function EditTripForm({
       });
       if (!mounted.current) return;
       queryClient.setQueryData(['my-trip', tripId], saved);
+      queryClient.setQueryData(['my-trip', tripId, 'overview'], saved);
       void queryClient.invalidateQueries({ queryKey: ['my-trips'] });
       onClose();
     } catch (error) {

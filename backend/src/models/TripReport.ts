@@ -43,6 +43,7 @@ export interface ITripReport extends Document {
   /** A Trip, User or Agency id, depending on `targetType`. */
   targetId: Types.ObjectId;
   reason: ReportReason;
+  evidence?: string;
   note?: string;
   status: ReportStatus;
   resolvedBy?: Types.ObjectId;
@@ -61,6 +62,7 @@ const tripReportSchema = new Schema<ITripReport>(
     },
     targetId: { type: Schema.Types.ObjectId, required: true },
     reason: { type: String, enum: [...REPORT_REASONS], required: true },
+    evidence: { type: String, immutable: true, maxlength: 5000 },
     note: { type: String, trim: true, maxlength: 500 },
     status: {
       type: String,

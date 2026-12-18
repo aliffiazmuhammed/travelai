@@ -16,6 +16,7 @@
     "test:key-backup": "tsx --test src/lib/chatKeyBackup.test.ts",
     "test:auth-policy": "tsx --test src/lib/passwordPolicy.test.ts src/lib/authRecovery.test.ts",
     "test:itinerary-truth": "tsx --test src/lib/itineraryTruth.test.ts",
+    "test:fellowship": "tsx --test src/lib/fellowshipDraft.test.ts",
     "ui:contrast": "node scripts/ui-baseline/contrast.mjs",
     "ui:scan-type": "node scripts/ui-baseline/scan-type.mjs",
     "ui:scan-palette": "node scripts/ui-baseline/scan-palette.mjs",

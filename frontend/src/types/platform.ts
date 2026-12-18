@@ -453,6 +453,7 @@ export interface PlatformModerationReporter {
 }
 
 export interface PlatformModerationReport {
+  evidence?: string;
   _id: string;
   reason: 'spam' | 'harassment' | 'scam' | 'privacy' | 'other';
   note?: string;

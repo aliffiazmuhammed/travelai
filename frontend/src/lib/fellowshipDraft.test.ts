@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readIdeaSession, safeAuthReturn, toForm, toIdea } from "./fellowshipDraft.js";
+
+const values = { ...toForm(8), title: "Weekend", destination: "Coorg", introduction: "Easy hikes" };
+
+test("flexible dates and unknown costs stay absent, including after resuming", () => {
+  const idea = toIdea(values, 8);
+  assert.equal(idea.month, undefined);
+  assert.equal(idea.budget, undefined);
+  assert.deepEqual(toForm(8, idea.title, idea), values);
+  const specified = { ...values, min: "0", max: "650", month: "2027-06", capacity: "2" };
+  assert.deepEqual(toForm(8, specified.title, toIdea(specified, 8)), specified);
+});
+
+test("capacity, incomplete budgets, whitespace and inverted ranges are rejected", () => {
+  assert.equal(toForm(3).capacity, "3");
+  for (const invalid of [{ capacity: "1" }, { capacity: "6" }, { title: " " },
+    { max: "900" }, { min: "90", max: "20" }]) {
+    assert.throws(() => toIdea({ ...values, ...invalid }, 5));
+  }
+});
+
+test("refresh restores step, attempt and edits only for the matching storage key", (t) => {
+  const saved = { values, step: 2, attempt: randomUUID(), baseRev: 3 };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: (key: string) => key === "owner:idea" ? JSON.stringify(saved) : "bad data",
+  } });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else Reflect.deleteProperty(globalThis, "sessionStorage");
+  });
+  assert.deepEqual(readIdeaSession("owner:idea"), saved);
+  assert.equal(readIdeaSession("other:idea"), undefined);
+});
+
+test("sign-in only returns to local paths", () => {
+  assert.equal(safeAuthReturn("/fellowships/new"), "/fellowships/new");
+  for (const path of ["//other.example", "/\\other.example", "https://other.example", null, {}]) {
+    assert.equal(safeAuthReturn(path), "/dashboard");
+  }
+});

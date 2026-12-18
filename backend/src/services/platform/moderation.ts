@@ -44,6 +44,7 @@ export interface ModerationReporter {
 }
 
 export interface ModerationReportRow {
+  evidence?: string;
   _id: string;
   reason: ReportReason;
   note?: string;
@@ -123,6 +124,7 @@ export interface ClientContext {
 }
 
 interface AggregatedReport {
+  evidence?: string;
   _id: mongoose.Types.ObjectId;
   reporterId: mongoose.Types.ObjectId;
   reason: ReportReason;
@@ -221,6 +223,7 @@ async function aggregateGroups(
             reporterId: '$reporterId',
             reason: '$reason',
             note: '$note',
+            evidence: '$evidence',
             status: '$status',
             createdAt: '$createdAt',
             resolvedAt: '$resolvedAt',
@@ -345,6 +348,7 @@ export async function listReportedContent(
             createdAt: iso(report.createdAt) ?? new Date(0).toISOString(),
           };
           if (report.note) row.note = report.note;
+          if (report.evidence) row.evidence = report.evidence;
           const resolvedAt = iso(report.resolvedAt);
           if (resolvedAt) row.resolvedAt = resolvedAt;
           if (reporter) {

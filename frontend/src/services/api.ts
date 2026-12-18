@@ -2437,8 +2437,39 @@ class ApiClient {
     }
   }
 
+  fellowships(q: string, page: number) {
+    const params = new URLSearchParams({ q, page: String(page) });
+    type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity">
+      & { id: string; handle: string; occupancy: number };
+    return this.request<{ items: Card[]; hasMore: boolean }>("/api/fellowships?" + params);
+  }
+
+  invitation(id: string) {
+    return this.request<import("../lib/fellowshipDraft").Idea & { handle: string; occupancy: number }>(
+      '/api/fellowships/' + encodeURIComponent(id)
+    );
+  }
+
+  setRecruitment(id: string, baseRev: number, action: "open" | "pause" | "close" | "renew") {
+    return this.request<Pick<Trip, "recruitment" | "rev" | "invitationExpiresAt" | "renewalReminderAt">>(
+      '/api/fellowships/' + encodeURIComponent(id) + '/recruitment',
+      { method: 'POST', body: JSON.stringify({ baseRev, action }) }
+    );
+  }
+
+  fellowshipConfig() {
+    return this.request<{ enabled: boolean; recruitment: boolean; capacityLimit: number }>('/api/fellowships/config');
+  }
+
+  saveIdea(idea: import('../lib/fellowshipDraft').Idea, attempt: string, edit?: { id: string; baseRev: number }) {
+    return this.request<{ id: string; rev: number }>(
+      edit ? '/api/fellowships/' + encodeURIComponent(edit.id) : '/api/fellowships',
+      { method: edit ? 'PATCH' : 'POST', body: JSON.stringify(edit ? { idea, baseRev: edit.baseRev } : { idea, attempt }) }
+    );
+  }
+
   async getTrips(params?: { search?: string; status?: string; scope?: 'owned' | 'shared' | 'all' }): Promise<Trip[]> {
-    const query = new URLSearchParams();
+    const query = new URLSearchParams({ ideas: '1' });
     if (params?.search) query.append('search', params.search);
     if (params?.status && params.status !== 'all') query.append('status', params.status);
     if (params?.scope) query.append('scope', params.scope);
@@ -2446,8 +2477,8 @@ class ApiClient {
     return this.request(`/api/itinerary${queryString}`);
   }
 
-  async getTrip(id: string): Promise<Trip> {
-    return this.request(`/api/itinerary/${id}`);
+  async getTrip(id: string, includeIdeas = false): Promise<Trip> {
+    return this.request(`/api/itinerary/${id}${includeIdeas ? '?ideas=1' : ''}`);
   }
 
   /** M7.7: deleted trips the caller still owns, newest deletion first. */
@@ -2943,28 +2974,28 @@ class ApiClient {
 
   /** Owner queue (owner-only server-side). */
   async getJoinRequests(
-    tripId: string
+    tripId: string, idea = false
   ): Promise<{ success: boolean; requests: TripJoinRequest[] }> {
-    return this.request(`/api/itinerary/${encodeURIComponent(tripId)}/join-requests`);
+    return this.request(`/api/itinerary/${encodeURIComponent(tripId)}/join-requests` + (idea ? '?ideas=1' : ''));
   }
 
   /** Owner approval — the server always adds a commenter, never an editor. */
   async approveJoinRequest(
     tripId: string,
-    requestId: string
+    requestId: string, idea = false
   ): Promise<{ success: boolean; request: TripJoinRequest }> {
     return this.request(
-      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/approve`,
+      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/approve` + (idea ? '?ideas=1' : ''),
       { method: 'POST' }
     );
   }
 
   async declineJoinRequest(
     tripId: string,
-    requestId: string
+    requestId: string, idea = false
   ): Promise<{ success: boolean; request: TripJoinRequest }> {
     return this.request(
-      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/decline`,
+      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/decline` + (idea ? '?ideas=1' : ''),
       { method: 'POST' }
     );
   }
@@ -2972,15 +3003,20 @@ class ApiClient {
   /** Block straight from the queue; the server also declines the request. */
   async blockJoinRequester(
     tripId: string,
-    requestId: string
+    requestId: string, idea = false
   ): Promise<{ success: boolean; block: BlockedAccount }> {
     return this.request(
-      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/block`,
+      `/api/itinerary/${encodeURIComponent(tripId)}/join-requests/${encodeURIComponent(requestId)}/block` + (idea ? '?ideas=1' : ''),
       { method: 'POST' }
     );
   }
 
   // Blocks (Milestone 8 G5) — personal account settings, not trip resources.
+  blockHost(id: string, handle: string) {
+    return this.request<{ success: boolean }>("/api/fellowships/" + encodeURIComponent(id) + "/block-host",
+      { method: "POST", body: JSON.stringify({ handle }) });
+  }
+
   async getBlocks(): Promise<{ success: boolean; blocks: BlockedAccount[] }> {
     return this.request('/api/blocks');
   }
@@ -3009,6 +3045,7 @@ class ApiClient {
    * at 10/day and stores one report per reporter+target.
    */
   async reportContent(input: {
+    requestId?: string;
     targetType: ReportTargetType;
     targetId: string;
     reason: ReportReason;
@@ -3019,6 +3056,7 @@ class ApiClient {
       body: JSON.stringify({
         targetType: input.targetType,
         targetId: input.targetId,
+        requestId: input.requestId,
         reason: input.reason,
         ...(input.note?.trim() ? { note: input.note.trim() } : {}),
       }),
@@ -3026,8 +3064,8 @@ class ApiClient {
   }
 
   // Collaboration (Milestone 6: members, invites, ownership)
-  async getTripMembers(id: string): Promise<{ success: boolean; members: TripMember[] }> {
-    return this.request(`/api/itinerary/${id}/members`);
+  async getTripMembers(id: string, idea = false): Promise<{ success: boolean; members: TripMember[] }> {
+    return this.request(`/api/itinerary/${id}/members` + (idea ? '?ideas=1' : ''));
   }
 
   async leaveTrip(id: string): Promise<{ success: boolean; message: string }> {
@@ -3084,20 +3122,22 @@ class ApiClient {
   // touch the Trip document, so nothing here can trigger a REV_CONFLICT.
   async getTripComments(
     id: string,
-    params?: { before?: string; limit?: number }
+    params?: { before?: string; limit?: number; idea?: boolean }
   ): Promise<{ success: boolean; comments: TripComment[]; nextCursor: string | null; dayCounts: Record<string, number> }> {
     const search = new URLSearchParams();
     if (params?.before) search.set('before', params.before);
     if (params?.limit) search.set('limit', String(params.limit));
+    if (params?.idea) search.set('ideas', '1');
     const query = search.toString();
     return this.request(`/api/itinerary/${id}/comments${query ? `?${query}` : ''}`);
   }
 
   async addTripComment(
     id: string,
-    payload: { body: string; day?: number; e2ee?: boolean; bot?: boolean }
+    payload: { body: string; day?: number; e2ee?: boolean; bot?: boolean },
+    idea = false
   ): Promise<{ success: boolean; comment: TripComment }> {
-    return this.request(`/api/itinerary/${id}/comments`, {
+    return this.request(`/api/itinerary/${id}/comments` + (idea ? '?ideas=1' : ''), {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -3128,8 +3168,8 @@ class ApiClient {
   }
 
   /** Marks the whole stream read up to now (flushed when a chat surface opens). */
-  async markTripRead(id: string): Promise<{ success: boolean; lastReadAt: string; unread: number }> {
-    return this.request(`/api/itinerary/${id}/comments/read`, { method: 'POST' });
+  async markTripRead(id: string, idea = false): Promise<{ success: boolean; lastReadAt: string; unread: number }> {
+    return this.request(`/api/itinerary/${id}/comments/read` + (idea ? "?ideas=1" : ""), { method: 'POST' });
   }
 
   /** F8a — best-effort "I'm composing" ping (decoration; errors swallowed). */
@@ -3221,16 +3261,17 @@ class ApiClient {
     });
   }
 
-  async getTripChatKeys(tripId: string): Promise<ChatKeysState> {
-    return this.request(`/api/itinerary/${tripId}/chat/keys`, { method: 'GET', cache: 'no-store' });
+  async getTripChatKeys(tripId: string, idea = false): Promise<ChatKeysState> {
+    return this.request(`/api/itinerary/${tripId}/chat/keys` + (idea ? "?ideas=1" : ""), { method: 'GET', cache: 'no-store' });
   }
 
   async putTripChatKeys(
     tripId: string,
     epoch: number,
-    envelopes: Record<string, string>
+    envelopes: Record<string, string>,
+    idea = false
   ): Promise<ChatKeysState> {
-    return this.request(`/api/itinerary/${tripId}/chat/keys`, {
+    return this.request(`/api/itinerary/${tripId}/chat/keys` + (idea ? "?ideas=1" : ""), {
       method: 'PUT',
       body: JSON.stringify({ epoch, envelopes }),
     });
@@ -3239,9 +3280,10 @@ class ApiClient {
   async addTripChatEnvelopes(
     tripId: string,
     expectedEpoch: number,
-    envelopes: Record<string, string>
+    envelopes: Record<string, string>,
+    idea = false
   ): Promise<ChatKeysState> {
-    return this.request(`/api/itinerary/${tripId}/chat/envelopes`, {
+    return this.request(`/api/itinerary/${tripId}/chat/envelopes` + (idea ? "?ideas=1" : ""), {
       method: 'POST',
       body: JSON.stringify({ expectedEpoch, envelopes }),
     });
@@ -3275,9 +3317,9 @@ class ApiClient {
   }
 
   /** E4b — keep the SSE presence entry alive (decoration only; errors ignored). */
-  async sendPresenceHeartbeat(id: string): Promise<void> {
+  async sendPresenceHeartbeat(id: string, idea = false): Promise<void> {
     try {
-      await this.request(`/api/itinerary/${id}/events/heartbeat`, { method: 'POST' });
+      await this.request(`/api/itinerary/${id}/events/heartbeat` + (idea ? "?ideas=1" : ""), { method: 'POST' });
     } catch {
       /* presence is decoration — a missed heartbeat only freezes our own avatar */
     }

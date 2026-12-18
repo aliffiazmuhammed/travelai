@@ -540,6 +540,17 @@ export const getUserTrips = catchAsync(
     // under `$and` instead of one clobbering the other.
     const andConditions: Record<string, any>[] = [];
 
+    // Legacy clients assume every detail has a complete plan. Even opted-in
+    // callers must be current members, not merely the historical creator.
+    if (req.query.ideas === '1') {
+      andConditions.push({ $or: [
+        { isIdeaDraft: { $ne: true } },
+        { workspace: 'personal', ...memberMatcher },
+      ] });
+    } else {
+      query.isIdeaDraft = { $ne: true };
+    }
+
     // A2 tenant separation:
     // - personal trips match the creator/member rule exactly as before;
     // - agency trips enter this list ONLY through an explicit trip invite
@@ -587,7 +598,7 @@ export const getUserTrips = catchAsync(
     const trips = await Trip.find(query)
       .sort({ createdAt: -1 })
       .select(
-        'title status version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
+        'title status isIdeaDraft recruitment invitationExpiresAt renewalReminderAt fellowship version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
       );
 
     // Annotate each row with the caller's role and project owner-only fields

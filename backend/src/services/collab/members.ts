@@ -50,7 +50,7 @@ export async function projectMembers(
       people.set(String(user._id), {
         label: userLabel(user),
         ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
-        ...(viewerRole === 'owner' && user.email ? { email: String(user.email) } : {}),
+        ...(viewerRole === 'owner' && !trip.isIdeaDraft && user.email ? { email: String(user.email) } : {}),
       });
     }
   }

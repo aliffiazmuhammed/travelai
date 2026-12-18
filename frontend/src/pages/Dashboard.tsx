@@ -13,6 +13,9 @@ import { TripsGridSkeleton, ItinerarySkeleton } from "@/components/dashboard/Tri
 import { AsyncErrorPanel, AsyncLiveStatus } from "@/components/states/AsyncState";
 import { useAuth } from "@/context/UserContext";
 import { useTripAccess } from "@/hooks/useTripAccess";
+import { IntroductionQueue } from "@/components/IntroductionQueue";
+import { RecruitmentControls } from "@/components/RecruitmentControls";
+import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import { isRevConflict, toastConflict } from "@/lib/conflicts";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
@@ -21,6 +24,7 @@ const Dashboard: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const creation = useFellowshipConfig();
 
   const [trips, setTrips] = useState<Trip[]>([]);
   const [deletedTrips, setDeletedTrips] = useState<Trip[]>([]);
@@ -65,6 +69,15 @@ const Dashboard: React.FC = () => {
       setTrips(data);
       setLoadError(null);
 
+      // Preserve the open idea across reloads, but only while it is still in
+      // the current account's library. Never render a cached private record.
+      const ideaId = location.state?.ideaId;
+      const idea = data.find((row) => row.isIdeaDraft && row._id === ideaId);
+      if (idea) {
+        await handleSelectTrip(idea);
+        return;
+      }
+
       // If passed state from TripPlanner, open the EXACT trip it created.
       // The old title match could open a different trip with the same title.
       const handoff = location.state as
@@ -79,7 +92,7 @@ const Dashboard: React.FC = () => {
         if (handoffTripId) {
           try {
             // E5 (F16): list rows are summaries — fetch the full document.
-            setSelectedTrip(await api.getTrip(handoffTripId));
+            setSelectedTrip(await api.getTrip(handoffTripId, true));
             opened = true;
           } catch (err) {
             console.error("Failed to open the generated trip by id:", err);
@@ -89,11 +102,11 @@ const Dashboard: React.FC = () => {
         // Compatibility fallback for hand-offs created before tripId existed.
         if (!opened && handoffItinerary) {
           const found = data.find(
-            (t) => t.tripDetails?.trip_title === handoffItinerary.trip_title
+              (t) => !t.isIdeaDraft && t.tripDetails?.trip_title === handoffItinerary.trip_title
           );
           if (found) {
             try {
-              setSelectedTrip(await api.getTrip(found._id));
+              setSelectedTrip(await api.getTrip(found._id, true));
               opened = true;
             } catch (err) {
               console.error("Failed to open the generated trip by title:", err);
@@ -160,7 +173,10 @@ const Dashboard: React.FC = () => {
   const handleSelectTrip = async (trip: Trip, showJoinQueue = false) => {
     setOpeningDetail(true);
     try {
-      const detail = await api.getTrip(trip._id);
+      const detail = await api.getTrip(trip._id, true);
+      if (detail.isIdeaDraft && location.state?.ideaId !== detail._id) {
+        navigate(location, { replace: true, state: { ideaId: detail._id } });
+      }
       setOpenJoinQueue(showJoinQueue && detail.role === "owner" && detail.workspace !== "agency");
       setSelectedTrip(detail);
     } catch (err: any) {
@@ -187,9 +203,11 @@ const Dashboard: React.FC = () => {
       setSelectedTrip((prev) => {
         if (!prev || prev._id.startsWith("temp-")) return prev;
         const fresh = data.find((t) => t._id === prev._id);
-        if (!fresh) return prev;
+        if (!fresh) return prev.isIdeaDraft ? null : prev;
         return {
           ...prev,
+          ...(prev.isIdeaDraft && { recruitment: fresh.recruitment, fellowship: fresh.fellowship,
+            invitationExpiresAt: fresh.invitationExpiresAt, renewalReminderAt: fresh.renewalReminderAt }),
           rev: typeof fresh.rev === "number" ? fresh.rev : prev.rev,
           role: fresh.role ?? prev.role,
           members: fresh.members ?? prev.members,
@@ -482,6 +500,44 @@ const Dashboard: React.FC = () => {
                 </span>
               </div>
             )}
+            {selectedTrip.isIdeaDraft ? (
+              <section className="space-y-4 rounded-2xl border bg-card p-6" aria-labelledby="idea-title">
+                <p className="text-sm text-muted-foreground">Private trip · Only members can see the plan</p>
+                <h1 id="idea-title" className="font-display text-3xl">{selectedTrip.title}</h1>
+                {selectedTrip.fellowship ? (
+                  <div className="space-y-3 break-words">
+                    <p>{selectedTrip.fellowship.destination} · {selectedTrip.fellowship.month || "Flexible dates"} · Up to {selectedTrip.fellowship.capacity} travellers</p>
+                    <p className="whitespace-pre-wrap">{selectedTrip.fellowship.introduction}</p>
+                    <p>{selectedTrip.fellowship.budget
+                      ? `${selectedTrip.fellowship.budget.currency} ${selectedTrip.fellowship.budget.min}–${selectedTrip.fellowship.budget.max} per person`
+                      : "Budget undecided"}</p>
+                  </div>
+                ) : <p>No itinerary yet. Dates, budget and route are still open.</p>}
+                {selectedTrip.fellowship && (
+                  <Button asChild className="mr-3"><Link to={"/fellowships/" + selectedTrip._id + "/chat"}>Open group chat</Link></Button>
+                )}
+                {selectedTrip.role === "owner" && selectedTrip.fellowship && (
+                  <>
+                  <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
+                    enabled={!!creation.data?.recruitment} onDecision={async () => {
+                      await refreshTripsQuietly();
+                      const updated = await api.getTrip(selectedTrip._id, true);
+                      setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
+                    }} />
+                  <RecruitmentControls key={"controls-" + selectedTrip._id} trip={selectedTrip}
+                    enabled={!!creation.data?.recruitment}
+                    onChange={patch => setSelectedTrip(prev => prev?._id === selectedTrip._id ? { ...prev, ...patch } : prev)} />
+                  </>
+                )}
+                {creation.data?.enabled && selectedTrip.recruitment !== "open" && selectedTrip.role === "owner" && (
+                  <Button asChild className="mr-3"><Link to={`/fellowships/${selectedTrip._id}/edit`}>Edit idea</Link></Button>
+                )}
+                <Button variant="outline" onClick={() => {
+                  setSelectedTrip(null);
+                  navigate(location, { replace: true, state: null });
+                }}>Back to my trips</Button>
+              </section>
+            ) : (
             <ItineraryDisplay
               startAtJoinRequests={openJoinQueue}
               onJoinRequestsChanged={refreshTripsQuietly}
@@ -522,10 +578,16 @@ const Dashboard: React.FC = () => {
               onBackToList={() => setSelectedTrip(null)}
               onNewPlan={() => navigate("/plan")}
             />
+            )}
           </div>
         ) : (
           /* ALL TRIPS LIBRARY (GRID & LIST) VIEW */
           <>
+            {creation.data?.enabled && (
+              <div className="mx-auto mb-5 max-w-6xl">
+                <Button asChild><Link to="/fellowships/new">Start a fellowship</Link></Button>
+              </div>
+            )}
             {tripsWithRequests.length > 0 ? (
               <section aria-labelledby="pending-join-requests" className="mx-auto mb-5 max-w-6xl space-y-2 rounded-2xl border bg-card p-4">
                 <h2 id="pending-join-requests" className="text-sm font-semibold">Pending join requests</h2>
@@ -551,7 +613,8 @@ const Dashboard: React.FC = () => {
               onRestoreTrip={handleRestoreTrip}
               onPurgeTrip={handlePurgeTrip}
               onNewPlan={() => navigate("/plan")}
-              canDuplicateTrip={(trip) => trip.workspace !== "agency"}
+              canDuplicateTrip={(trip) => !trip.isIdeaDraft && trip.workspace !== "agency"}
+              canDeleteTrip={(trip) => !trip.isIdeaDraft}
               travelPageHandle={user?.handle}
             />
           </>

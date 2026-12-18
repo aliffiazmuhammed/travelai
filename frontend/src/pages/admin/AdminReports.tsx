@@ -476,6 +476,10 @@ const AdminReports: React.FC = () => {
                               ) : null}
                             </span>
                           </p>
+                          {report.evidence && <details className="mt-2 max-w-xl text-sm">
+                            <summary className="cursor-pointer font-medium">Content at the time of the report</summary>
+                            <p className="mt-2 whitespace-pre-wrap break-words">{report.evidence}</p>
+                          </details>}
                           {report.note ? (
                             <p className="max-w-[640px] text-xs leading-relaxed text-muted-foreground">
                               “{report.note}”

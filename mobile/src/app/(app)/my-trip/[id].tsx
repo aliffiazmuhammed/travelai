@@ -62,8 +62,8 @@ export default function MyTripScreen() {
   const tripId = Array.isArray(rawId) ? rawId[0] : rawId;
 
   const tripQuery = useQuery({
-    queryKey: ['my-trip', tripId],
-    queryFn: () => (tripId ? fetchMyTrip(tripId) : Promise.reject(new Error('No trip requested.'))),
+    queryKey: ['my-trip', tripId, 'overview'],
+    queryFn: () => (tripId ? fetchMyTrip(tripId, true) : Promise.reject(new Error('No trip requested.'))),
     enabled: Boolean(tripId),
     // 403/404 are final answers; only real network failures deserve a retry.
     retry: (failureCount, error) =>
@@ -86,7 +86,7 @@ export default function MyTripScreen() {
   const joinQueueQuery = useQuery({
     queryKey: ['join-requests', tripId],
     queryFn: () => (tripId ? fetchJoinQueue(tripId) : Promise.reject(new Error('No trip requested.'))),
-    enabled: Boolean(tripId) && isOwner,
+    enabled: Boolean(tripId) && isOwner && !trip?.isIdeaDraft,
     retry: 1,
   });
   const pendingJoinCount = joinQueueQuery.data?.length ?? 0;
@@ -96,7 +96,7 @@ export default function MyTripScreen() {
   const readStateQuery = useQuery({
     queryKey: ['discussion-read', tripId],
     queryFn: () => (tripId ? fetchReadState(tripId) : Promise.reject(new Error('No trip requested.'))),
-    enabled: Boolean(tripId),
+    enabled: Boolean(tripId) && !!trip && !trip.isIdeaDraft,
     retry: 1,
     refetchInterval: 30_000,
   });
@@ -206,6 +206,21 @@ export default function MyTripScreen() {
   }
 
   const title = tripTitle(trip);
+  if (trip.isIdeaDraft) {
+    return (
+      <Screen scroll edges={['top', 'bottom']} contentContainerStyle={styles.content}>
+        {topRow()}
+        <View style={styles.page}>
+          <Card style={styles.errorCard}>
+            <AppText tone="muted">Private draft</AppText>
+            <AppText variant="title">{title}</AppText>
+            <AppText>No itinerary yet. Dates, budget and route are still open.</AppText>
+            <Button label="Back to your trips" onPress={() => router.navigate('/trips')} />
+          </Card>
+        </View>
+      </Screen>
+    );
+  }
   const destination = tripDestination(trip);
   const status = trip.status ?? 'planned';
   const tripRole = role ?? 'owner';

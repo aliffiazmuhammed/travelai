@@ -410,6 +410,11 @@ function titleOf(trip: any): string {
   return asText(trip?.title) || asText(trip?.tripDetails?.trip_title) || 'Untitled trip';
 }
 
+/** Deliberately independent of the published itinerary and its gallery metadata. */
+export function projectIdeaInvitation(trip: { _id: unknown; title?: string }) {
+  return { tripId: String(trip._id), title: asText(trip.title) };
+}
+
 /** Card-sized projection — the gallery listing and traveler page use this. */
 export function projectGalleryTripSummary(
   trip: any,

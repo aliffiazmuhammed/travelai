@@ -160,7 +160,8 @@ export function useTripChatCrypto(
    * never through the personal endpoint.
    */
   realm: ChatRealm = 'personal',
-  identityScope?: string
+  identityScope?: string,
+  idea = false
 ): ChatCryptoApi {
   const [, setTick] = useState(0);
   const backup = useSyncExternalStore(keyBackup.subscribe, keyBackup.getSnapshot, keyBackup.getSnapshot);
@@ -464,23 +465,23 @@ export function useTripChatCrypto(
       check();
       if (session.held !== held || session.epoch !== held.epoch) return;
       try {
-        await api.addTripChatEnvelopes(tripId, held.epoch, pending);
+        await api.addTripChatEnvelopes(tripId, held.epoch, pending, idea);
       } catch {
         // Stale-epoch conflicts are retried only after a fresh state fetch.
       }
       check();
     },
-    [tripId, currentUserId, session]
+    [tripId, currentUserId, session, idea]
   );
 
   const fetchCurrent = useCallback(async (identity: ChatIdentity, check: CheckScope) => {
     check();
-    const state = await api.getTripChatKeys(tripId!);
+    const state = await api.getTripChatKeys(tripId!, idea);
     check();
     await adoptState(identity, state, check);
     check();
     return state;
-  }, [tripId, adoptState]);
+  }, [tripId, adoptState, idea]);
 
   const getIdentity = useCallback(async (check: CheckScope, publish = false) => {
     check();
@@ -525,7 +526,7 @@ export function useTripChatCrypto(
     const epoch = (state.epoch ?? 0) + 1;
     let writeError: unknown;
     try {
-      await api.putTripChatKeys(tripId, epoch, envelopes);
+      await api.putTripChatKeys(tripId, epoch, envelopes, idea);
     } catch (error) {
       writeError = error;
     }
@@ -538,7 +539,7 @@ export function useTripChatCrypto(
       throw new Error(errorMessage(writeError, 'The new chat epoch could not be confirmed. Please retry.'));
     }
     await healSlots(identity, canonical, check);
-  }, [tripId, currentUserId, update, fetchCurrent, healSlots]);
+  }, [tripId, currentUserId, update, fetchCurrent, healSlots, idea]);
 
   const runKeyFlow = useCallback(() => serialize(async (check) => {
     if (!enabled || !tripId || !currentUserId) return;

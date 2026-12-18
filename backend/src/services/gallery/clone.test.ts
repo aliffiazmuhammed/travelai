@@ -126,7 +126,7 @@ function reset(row: any | null): void {
 }
 
 test('a public trip is cloned into a private draft owned by the caller', async () => {
-  reset(publishedTrip());
+  reset({ ...publishedTrip(), recruitment: 'paused', fellowship: { introduction: 'Private idea' } });
 
   const doc = await cloneGalleryTrip(SOURCE_ID, CLONER_ID);
 
@@ -137,6 +137,8 @@ test('a public trip is cloned into a private draft owned by the caller', async (
   assert.equal(doc.status, 'draft');
   assert.equal(doc.visibility, 'private');
   assert.equal(doc.isPublic, false);
+  assert.equal(doc.recruitment, undefined);
+  assert.equal(doc.fellowship, undefined);
 });
 
 test('the clone records attribution to the original owner', async () => {

@@ -12,6 +12,7 @@ import { requireTripRole } from './tripAccess.middleware.js';
  */
 
 type TripFixture = {
+  isIdeaDraft?: boolean;
   _id: string;
   workspace?: string;
   agencyId?: string;
@@ -91,6 +92,23 @@ function run(
     guard(req, res, (error?: unknown) => resolve({ error, next: true }));
   });
 }
+
+test('idea detail requires a capable personal member, even with multiple sessions', async () => {
+  currentTrip = { _id: 't1', isIdeaDraft: true, workspace: 'personal',
+    members: [{ userId: 'host', role: 'owner' }, { userId: 'agency', role: 'viewer' }] };
+  const owner = { userId: 'host', realm: 'personal' };
+  const agency = { userId: 'agency', realm: 'agency', agencyId: 'a1' };
+  const guard = requireTripRole('viewer', { allowIdea: true });
+  const read = (who: Record<string, unknown>[], ideas = '1') =>
+    ({ ...request(who), query: { ideas } });
+  for (const req of [read([agency]), read([{ userId: 'other', realm: 'personal' }]), read([owner], '0')]) {
+    assert.equal((await run(guard, req)).error?.statusCode, 404);
+  }
+  assert.equal((await run(requireTripRole('owner'), read([owner]))).error?.statusCode, 404);
+  const req = read([agency, owner]);
+  assert.equal((await run(guard, req)).error, undefined);
+  assert.equal(req.tripRole, 'owner');
+});
 
 test('a personal collaborator can open an active tenant trip', async () => {
   reset();

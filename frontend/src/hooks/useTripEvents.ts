@@ -54,6 +54,7 @@ export function appFeatures(): Promise<HealthFeatures> {
 }
 
 interface UseTripEventsOptions {
+  idea?: boolean;
   /** Called (debounced) for every `trip:updated` — the caller refetches. */
   onTripUpdated?: () => void;
   /** Called for every `comment:new` / `comment:update` frame (F6a/F6b). */
@@ -117,7 +118,7 @@ export function useTripEvents(
   tripId?: string,
   options: UseTripEventsOptions = {}
 ): PresenceUser[] {
-  const { onTripUpdated, onCommentEvent, onTypingEvent, onDecisionEvent, onPollEvent, heartbeatMs = 10000 } = options;
+  const { idea = false, onTripUpdated, onCommentEvent, onTypingEvent, onDecisionEvent, onPollEvent, heartbeatMs = 10000 } = options;
   const [presence, setPresence] = useState<PresenceUser[]>([]);
 
   // Latest callback without resubscribing the EventSource on re-render.
@@ -158,7 +159,7 @@ export function useTripEvents(
 
       try {
         source = new EventSource(
-          `${API_BASE_URL}/api/itinerary/${tripId}/events`,
+          `${API_BASE_URL}/api/itinerary/${tripId}/events` + (idea ? "?ideas=1" : ""),
           { withCredentials: true }
         );
         source.onmessage = (message) => {
@@ -189,9 +190,9 @@ export function useTripEvents(
       }
 
       heartbeatTimer = window.setInterval(() => {
-        void api.sendPresenceHeartbeat(tripId);
+        void api.sendPresenceHeartbeat(tripId, idea);
       }, heartbeatMs);
-      void api.sendPresenceHeartbeat(tripId);
+      void api.sendPresenceHeartbeat(tripId, idea);
     })();
 
     return () => {
@@ -204,7 +205,7 @@ export function useTripEvents(
         updateTimer.current = null;
       }
     };
-  }, [tripId, heartbeatMs, notifyUpdate]);
+  }, [tripId, heartbeatMs, notifyUpdate, idea]);
 
   return presence;
 }

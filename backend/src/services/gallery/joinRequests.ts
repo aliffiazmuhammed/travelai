@@ -1,3 +1,5 @@
+import { expired, closeIntroductions } from '../invitationWindow.js';
+import { seatAvailable } from '../collab/capacity.js';
 import mongoose, { Types } from 'mongoose';
 import TripJoinRequest, {
   type ITripJoinRequest,
@@ -9,6 +11,7 @@ import User from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
 import { env } from '../../config/env.js';
 import { isTripLive, publicTripClauses } from './explore.js';
+import { eligibleInvitation, invitationForRequest } from '../invitations.js';
 import { emitTripUpdated } from '../collab/presence.js';
 
 /**
@@ -18,15 +21,12 @@ import { emitTripUpdated } from '../collab/presence.js';
  * - **Approval is commenter and nothing else.** There is deliberately no role
  *   parameter in this module: the only membership write it can perform is the
  *   literal `'commenter'` below, so a request can never become editor.
- * - **Eligibility is the gallery rule.** A request is accepted only for a trip
- *   that still passes `publicTripClauses()` (published, live, personal,
- *   upcoming). Unpublishing a trip therefore closes it to new requests without
- *   touching rows already queued — the owner can still clean those up.
- *   Reading the caller's state is different: it also loads a finished trip so
- *   the page can say so and offer a copy, with `joinable: false`.
+ * - Gallery trips must pass the live gallery filter. Private ideas must
+ *   have an open, eligible invitation and space. A previous applicant may
+ *   still read and withdraw their own pending request after a pause.
  *
- * Blocks are one-way and silent: the blocked account is never told, and their
- * pending requests on the blocker's trips are declined when the block lands.
+ * Only the blocker manages the block. Fellowship introductions are closed in
+ * both directions. Gallery trips retain the original owner-to-applicant rule.
  */
 
 export const JOIN_REQUEST_MESSAGE_MAX = 280;
@@ -39,6 +39,7 @@ export interface JoinRequesterView {
 }
 
 export interface JoinRequestView {
+  recruitmentClosed?: boolean;
   _id: string;
   status: JoinRequestStatus;
   message?: string;
@@ -84,19 +85,17 @@ function isMemberOf(trip: any, userId: string): boolean {
  * The public clauses are imported from `explore.ts` on purpose: "visible in
  * the gallery" and "joinable" must never drift into two definitions.
  */
-async function loadJoinableTrip(
-  tripId: string
-): Promise<{ trip: any; ownerId: string }> {
+async function loadJoinableTrip(tripId: string) {
   if (!isObjectId(tripId)) throw new AppError('Trip not found.', 404);
 
   const trip = await Trip.findOne({ _id: tripId, $and: publicTripClauses() })
     .select('members')
     .lean();
-  if (!trip) throw new AppError('Trip not found.', 404);
-
-  const ownerId = ownerIdOf(trip);
-  if (!ownerId) throw new AppError('Trip not found.', 404);
-  return { trip, ownerId };
+  if (trip) return trip;
+  const invitation = await invitationForRequest(tripId);
+  if (!invitation) throw new AppError('Trip not found.', 404);
+  if (!invitation.available) throw new AppError('This fellowship is full.', 409);
+  return invitation;
 }
 
 /**
@@ -113,8 +112,7 @@ async function loadPublicTripForState(tripId: string): Promise<any> {
   })
     .select('members startDate')
     .lean();
-  if (!trip) throw new AppError('Trip not found.', 404);
-  return trip;
+  return trip ?? invitationForRequest(tripId);
 }
 
 /** Projects one row; `requester` is filled only for owner-facing responses. */
@@ -122,6 +120,7 @@ function projectRequest(request: ITripJoinRequest): JoinRequestView {
   return {
     _id: String(request._id),
     status: request.status,
+    ...(request.recruitmentClosed && { recruitmentClosed: true }),
     ...(request.message ? { message: request.message } : {}),
     createdAt: request.createdAt,
     decidedAt: request.decidedAt ?? null,
@@ -167,12 +166,16 @@ function normalizeMessage(message: unknown): string | undefined {
 
 export async function isBlocked(
   blockerId: string,
-  blockedId: string
+  blockedId: string,
+  mutual = false
 ): Promise<boolean> {
   if (!isObjectId(blockerId) || !isObjectId(blockedId) || blockerId === blockedId) {
     return false;
   }
-  return Boolean(await UserBlock.exists({ blockerId, blockedId }));
+  const pair = { blockerId, blockedId };
+  return Boolean(await UserBlock.exists(mutual
+    ? { $or: [pair, { blockerId: blockedId, blockedId: blockerId }] }
+    : pair));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -189,13 +192,30 @@ export async function requestToJoin(
   requesterId: string,
   message?: unknown
 ): Promise<JoinRequestView> {
-  const { trip, ownerId } = await loadJoinableTrip(tripId);
+  const trip = await loadJoinableTrip(tripId);
+  const source = 'available' in trip ? 'fellowship' : 'gallery';
+  if (source === 'fellowship' && (typeof message !== 'string' || !message.trim())) {
+    throw new AppError('Introduce yourself to the host first.', 400);
+  }
+  return submitEligibleRequest(trip, requesterId, message, source);
+}
+
+/** Internal write after the calling service verifies eligibility. Never pass request JSON here. */
+async function submitEligibleRequest(
+  trip: { _id: unknown; members?: unknown[]; recruitmentRound?: number },
+  requesterId: string,
+  message: unknown,
+  source: 'gallery' | 'fellowship'
+): Promise<JoinRequestView> {
+  const tripId = String(trip._id);
+  const ownerId = ownerIdOf(trip);
+  if (!ownerId) throw new AppError('Trip not found.', 404);
 
   if (ownerId === requesterId || isMemberOf(trip, requesterId)) {
     throw new AppError('You are already a member of this trip.', 409);
   }
 
-  if (await isBlocked(ownerId, requesterId)) {
+  if (await isBlocked(ownerId, requesterId, source === 'fellowship')) {
     // Deliberately generic: the blocked account is not told about the block.
     throw new AppError('You cannot request to join this trip.', 403);
   }
@@ -204,6 +224,7 @@ export async function requestToJoin(
     const request = await TripJoinRequest.create({
       tripId: new Types.ObjectId(tripId),
       requesterId: new Types.ObjectId(requesterId),
+      source, recruitmentRound: trip.recruitmentRound,
       message: normalizeMessage(message),
       status: 'pending',
     });
@@ -212,7 +233,7 @@ export async function requestToJoin(
     // above and the insert: the block sweep only sees rows that already exist,
     // so a row created in that window would otherwise survive. Write first,
     // then re-check, then withdraw the row before answering 403.
-    if (await isBlocked(ownerId, requesterId)) {
+    if (await isBlocked(ownerId, requesterId, source === 'fellowship')) {
       await TripJoinRequest.updateOne(
         { _id: request._id, status: 'pending' },
         { $set: { status: 'declined', decidedAt: new Date() } }
@@ -220,6 +241,16 @@ export async function requestToJoin(
       throw new AppError('You cannot request to join this trip.', 403);
     }
 
+    if (source === 'fellowship') {
+      const current = await invitationForRequest(tripId);
+      if (!current?.available || current.recruitmentRound !== trip.recruitmentRound || ownerIdOf(current) !== ownerId || isMemberOf(current, requesterId)) {
+        await TripJoinRequest.updateOne(
+          { _id: request._id, status: 'pending' },
+          { $set: { status: 'withdrawn', decidedAt: new Date() } }
+        );
+        throw new AppError('This invitation is no longer available.', 409);
+      }
+    }
     return projectRequest(request);
   } catch (error: any) {
     if (error?.code === 11000) {
@@ -229,12 +260,50 @@ export async function requestToJoin(
   }
 }
 
+// A process may stop on either side of the roster write. Fence the original
+// revision before releasing a stale claim so a delayed writer cannot add a
+// traveller after a subsequent withdrawal. No transaction support required.
+async function reconcileClaim(row: ITripJoinRequest) {
+  if (row.approvalRev == null || row.status !== 'pending' ||
+      Date.now() - row.updatedAt.getTime() < 30_000) return row;
+  const filter = { _id: row.tripId };
+  // Use the raw collection for exactly one explicit increment (the model adds its own).
+  await Trip.collection.updateOne({ ...filter, rev: row.approvalRev }, { $inc: { rev: 1 } });
+  const trip = await Trip.findOne(filter).select('members recruitmentRound recruitment startDate createdAt fellowship.month invitationExpiresAt').lean();
+  const closed = row.source === 'fellowship' && trip && (trip.recruitment === 'closed' ||
+    trip.recruitmentRound !== row.recruitmentRound || expired(trip));
+  const status = isMemberOf(trip, String(row.requesterId)) ? 'approved'
+    : closed || !trip || trip.recruitmentRound !== row.recruitmentRound ||
+      ownerIdOf(trip) !== String(row.decidedBy) || await isBlocked(String(row.decidedBy), String(row.requesterId), true)
+      ? 'declined' : 'pending';
+  return await TripJoinRequest.findOneAndUpdate(
+    { _id: row._id, status: 'pending', approvalRev: row.approvalRev },
+    { $set: { status, ...(closed && status === 'declined' && { recruitmentClosed: true }) }, $unset: { approvalRev: '', ...(status === 'pending' && { decidedBy: '', decidedAt: '' }) } },
+    { new: true }
+  ) ?? await TripJoinRequest.findById(row._id).orFail();
+}
+
 /** The caller's latest request plus enough state to render the join button. */
 export async function getJoinRequestState(
   tripId: string,
   requesterId: string
 ): Promise<JoinRequestState> {
   const trip = await loadPublicTripForState(tripId);
+  if (!trip) {
+    // Only a previous applicant can recover their own receipt after a pause.
+    const receipt = await TripJoinRequest.findOne({ tripId, requesterId, source: 'fellowship' })
+      .sort({ createdAt: -1, _id: -1 });
+    if (!receipt) throw new AppError('Trip not found.', 404);
+    if (receipt.status === 'pending') {
+      const idea = await Trip.findById(tripId).select('startDate createdAt fellowship.month invitationExpiresAt recruitment recruitmentRound').lean();
+      if (idea && (idea.recruitment === 'closed' || expired(idea))) {
+        await closeIntroductions(tripId, idea.recruitmentRound ?? 0);
+        const current = await TripJoinRequest.findById(receipt._id).orFail();
+        return { request: projectRequest(await reconcileClaim(current)), isOwner: false, isMember: false, joinable: false };
+      }
+    }
+    return { request: projectRequest(await reconcileClaim(receipt)), isOwner: false, isMember: false, joinable: false };
+  }
   const ownerId = ownerIdOf(trip);
   if (!ownerId) throw new AppError('Trip not found.', 404);
 
@@ -244,10 +313,10 @@ export async function getJoinRequestState(
   }).sort({ createdAt: -1 });
 
   return {
-    request: request ? projectRequest(request) : null,
+    request: request ? projectRequest(await reconcileClaim(request)) : null,
     isMember: isMemberOf(trip, requesterId),
     isOwner: ownerId === requesterId,
-    joinable: isTripLive(trip),
+    joinable: trip.available == null ? isTripLive(trip) : trip.available && !await isBlocked(ownerId, requesterId, true),
   };
 }
 
@@ -259,7 +328,7 @@ export async function withdrawJoinRequest(
   if (!isObjectId(tripId)) throw new AppError('Trip not found.', 404);
 
   const request = await TripJoinRequest.findOneAndUpdate(
-    { tripId, requesterId, status: 'pending' },
+    { tripId, requesterId, status: 'pending', approvalRev: null },
     { $set: { status: 'withdrawn', decidedAt: new Date() } },
     { new: true }
   );
@@ -285,13 +354,17 @@ export async function countPendingJoinRequests(tripIds: Types.ObjectId[]): Promi
 
 /** Pending queue, oldest first, with the requester's public identity. */
 export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
-  const requests = await TripJoinRequest.find({
+  if (trip.isIdeaDraft && (trip.recruitment === 'closed' || expired(trip))) {
+    await closeIntroductions(String(trip._id), trip.recruitmentRound ?? 0);
+  }
+  const pending = await TripJoinRequest.find({
     tripId: trip._id,
     status: 'pending',
   })
     .sort({ createdAt: 1 })
     .limit(100);
 
+  const requests = (await Promise.all(pending.map(reconcileClaim))).filter(row => row.status === 'pending');
   const people = await requesterMap(requests.map((row) => String(row.requesterId)));
   return requests.map((request) => ({
     ...projectRequest(request),
@@ -322,11 +395,8 @@ async function loadRequest(
 }
 
 /**
- * Approve → **commenter**. The claim flips the request out of `pending`
- * atomically, so two owner clicks can never add the same person twice; the
- * membership push is guarded by `members.userId $ne` and the cap. If the push
- * loses that race the claim is rolled back to pending, keeping the queue and
- * the membership in agreement.
+ * Fellowship approvals reserve the pending row until the guarded roster
+ * write succeeds. Gallery approvals retain their original status claim.
  */
 export async function approveJoinRequest(
   trip: any,
@@ -336,7 +406,7 @@ export async function approveJoinRequest(
   const request = await loadRequest(trip, requestId);
   const requesterId = String(request.requesterId);
 
-  if (await isBlocked(ownerId, requesterId)) {
+  if (await isBlocked(ownerId, requesterId, request.source === 'fellowship')) {
     await declineJoinRequest(trip, requestId, ownerId);
     throw new AppError('You have blocked this traveller.', 403);
   }
@@ -349,24 +419,38 @@ export async function approveJoinRequest(
     throw new AppError('This trip has reached its collaborator limit.', 409);
   }
 
+  const fellowship = request.source === 'fellowship';
+  const live = fellowship ? await invitationForRequest(String(trip._id)) : null;
+  if (fellowship && (!live?.available || live.recruitmentRound !== request.recruitmentRound ||
+    ownerIdOf(live) !== ownerId)) {
+    throw new AppError('This fellowship is no longer open.', 409);
+  }
   const now = new Date();
   const claimed = await TripJoinRequest.findOneAndUpdate(
-    { _id: request._id, tripId: trip._id, status: 'pending' },
-    { $set: { status: 'approved', decidedBy: ownerId, decidedAt: now } },
+    { _id: request._id, tripId: trip._id, status: 'pending', approvalRev: null },
+    { $set: { ...(live ? { approvalRev: live.rev } : { status: 'approved' }), decidedBy: ownerId, decidedAt: now } },
     { new: true }
   );
   if (!claimed) {
     throw new AppError('That join request was not found.', 404);
   }
 
+  if (live && await isBlocked(ownerId, requesterId, true)) {
+    await TripJoinRequest.updateOne(
+      { _id: claimed._id, approvalRev: live.rev },
+      { $set: { status: 'declined' }, $unset: { approvalRev: '' } }
+    );
+    throw new AppError('You have blocked this traveller.', 403);
+  }
+
   const pushed = await Trip.updateOne(
     {
       _id: trip._id,
       isDeleted: { $ne: true },
+      ...(live && { ...eligibleInvitation, recruitment: 'open', rev: live.rev,
+        members: { $elemMatch: { userId: ownerId, role: 'owner' } } }),
       'members.userId': { $ne: requesterId },
-      $expr: {
-        $lt: [{ $size: { $ifNull: ['$members', []] } }, env.TRIP_MAX_MEMBERS],
-      },
+      ...seatAvailable(!!live),
     },
     {
       $push: {
@@ -383,13 +467,30 @@ export async function approveJoinRequest(
 
   if (pushed.modifiedCount === 0) {
     await TripJoinRequest.updateOne(
-      { _id: claimed._id, status: 'approved' },
-      { $set: { status: 'pending' }, $unset: { decidedBy: '', decidedAt: '' } }
+      { _id: claimed._id, ...(live ? { approvalRev: live.rev, status: 'pending' } : { status: 'approved' }) },
+      { $set: { status: 'pending' }, $unset: { approvalRev: '', decidedBy: '', decidedAt: '' } }
     );
+    // A close or reopen may have skipped this row while the approval held its claim.
+    if (live) {
+      const latest = await Trip.findById(trip._id)
+        .select('recruitment recruitmentRound startDate createdAt fellowship.month invitationExpiresAt').lean();
+      if (latest && (latest.recruitmentRound !== live.recruitmentRound ||
+          latest.recruitment === 'closed' || expired(latest))) {
+        await closeIntroductions(String(trip._id), live.recruitmentRound ?? 0);
+      }
+    }
     throw new AppError(
       'That person could not be added — they may already be a member, or the trip is full.',
       409
     );
+  }
+
+  if (live) {
+    await TripJoinRequest.updateOne(
+      { _id: claimed._id, status: 'pending', approvalRev: live.rev },
+      { $set: { status: 'approved' }, $unset: { approvalRev: '' } }
+    );
+    claimed.status = 'approved';
   }
 
   // `Trip.updateOne` skips Mongoose post hooks, so the live-tier refresh is
@@ -411,7 +512,7 @@ export async function declineJoinRequest(
 ): Promise<JoinRequestView> {
   const request = await loadRequest(trip, requestId);
   const declined = await TripJoinRequest.findOneAndUpdate(
-    { _id: request._id, tripId: trip._id, status: 'pending' },
+    { _id: request._id, tripId: trip._id, status: 'pending', approvalRev: null },
     { $set: { status: 'declined', decidedBy: ownerId, decidedAt: new Date() } },
     { new: true }
   );
@@ -484,6 +585,29 @@ export async function blockUser(
     if (error?.code !== 11000) throw error;
   }
 
+  // A fellowship block works in both directions. Fence any roster write
+  // already in progress before closing the affected pending introductions.
+  const groups = await Trip.find({ isIdeaDraft: true, workspace: 'personal',
+    members: { $elemMatch: { userId: { $in: [blockerId, blockedId] }, role: 'owner' } },
+  }).select('_id members').lean();
+  for (const owner of [blockerId, blockedId]) {
+    const requesterId = owner === blockerId ? blockedId : blockerId;
+    const ids = groups.filter(group => ownerIdOf(group) === owner).map(group => group._id);
+    if (!ids.length) continue;
+    const pending = { tripId: { $in: ids }, requesterId, source: 'fellowship', status: 'pending' };
+    const claims = await TripJoinRequest.find({ ...pending, approvalRev: { $ne: null } }).lean();
+    for (const claim of claims) {
+      const fenced = await Trip.collection.updateOne(
+        { _id: claim.tripId, rev: claim.approvalRev }, { $inc: { rev: 1 } }
+      );
+      if (!fenced.modifiedCount && await Trip.exists({ _id: claim.tripId, 'members.userId': requesterId })) continue;
+      await TripJoinRequest.updateOne({ _id: claim._id, status: 'pending', approvalRev: claim.approvalRev },
+        { $set: { status: 'declined', decidedBy: blockerId, decidedAt: new Date() }, $unset: { approvalRev: '' } });
+    }
+    await TripJoinRequest.updateMany({ ...pending, approvalRev: null },
+      { $set: { status: 'declined', decidedBy: blockerId, decidedAt: new Date() } });
+  }
+
   // A block is also a queue decision: clear the pending requests it invalidates.
   const owned = (await Trip.find({
     members: { $elemMatch: { userId: blockerId, role: 'owner' } },
@@ -496,7 +620,7 @@ export async function blockUser(
       {
         tripId: { $in: owned.map((trip) => trip._id) },
         requesterId: blockedId,
-        status: 'pending',
+        approvalRev: null, status: 'pending',
       },
       {
         $set: {

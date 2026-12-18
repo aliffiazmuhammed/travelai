@@ -528,7 +528,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     try {
       const fresh = await api.getTrip(tripId);
       if (hasUnsavedChangesRef.current || agencyDraft.current) return;
-      setItinerary(fresh.tripDetails.day_by_day_itinerary);
+      setItinerary(fresh.tripDetails.day_by_day_itinerary ?? []);
       onTripUpdated?.(fresh);
     } catch {
       /* the 409 path handles real conflicts; silent here */
@@ -904,7 +904,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
     if (!isRealTrip || !tripId) return;
     try {
       const fresh = await api.getTrip(tripId);
-      setItinerary(fresh.tripDetails.day_by_day_itinerary);
+      setItinerary(fresh.tripDetails.day_by_day_itinerary ?? []);
       setHasUnsavedChanges(false);
       onTripUpdated?.(fresh);
       toast.success("Reloaded the latest version of this trip.");
@@ -936,7 +936,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         }
 
         const trip = await call();
-        setItinerary(trip.tripDetails.day_by_day_itinerary);
+        setItinerary(trip.tripDetails.day_by_day_itinerary ?? []);
         setHasUnsavedChanges(false);
         onTripUpdated?.(trip);
         toast.success(successMessage);

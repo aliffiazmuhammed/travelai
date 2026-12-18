@@ -59,6 +59,8 @@ export type RevMode =
   | 'required';
 
 export interface TripGuardOptions {
+  /** Opt in only on routes that do not require an itinerary. Role checks still apply. */
+  allowIdea?: boolean;
   /** Load `versions` too (the field is `select: false`). */
   withVersions?: boolean;
   revMode?: RevMode;
@@ -154,6 +156,10 @@ export function requireTripRole(
       ...(includeDeleted ? {} : { isDeleted: { $ne: true } }),
     }).select(options.withVersions ? '+versions' : '');
 
+    if (trip?.isIdeaDraft && (!options.allowIdea || req.query?.ideas !== '1' || trip.workspace !== 'personal')) {
+      throw new AppError('Trip not found', 404);
+    }
+
     // Not found AND no access are indistinguishable on purpose (§3.2).
     // Agency staff authorization comes from `AgencyMember`, never from the
     // trip creator field. Client collaborators on the same trip still resolve
@@ -201,6 +207,7 @@ export function requireTripRole(
     if (!identity) {
       // Personal collaborator, or an agency account that was invited directly.
       for (const candidate of candidates) {
+        if (trip?.isIdeaDraft && candidate.realm !== 'personal') continue;
         const candidateRole = roleOf(trip, candidate.userId);
         if (candidateRole) {
           identity = candidate;

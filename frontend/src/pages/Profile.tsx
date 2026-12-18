@@ -1170,7 +1170,7 @@ const Profile = () => {
                     </h2>
                     <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
                       These accounts cannot send you join requests on any of your published trips.
-                      They are never told about the block.
+                      You won’t see each other’s fellowship invitations while signed in. You can still read each other’s messages in shared groups.
                     </p>
                   </div>
                 </div>

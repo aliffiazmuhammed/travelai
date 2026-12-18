@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { emitTripUpdated } from '../services/collab/presence.js';
+import type { IdeaFields } from '../schemas/fellowship.schema.js';
 
 export interface ITripVersion {
   version: number;
@@ -152,6 +153,13 @@ export interface ITrip extends Document {
   startDate?: Date;
   endDate?: Date;
   status: 'draft' | 'planned' | 'ongoing' | 'completed';
+  /** Explicit opt-in. Legacy drafts can already contain complete itineraries. */
+  recruitmentRound?: number;
+  recruitment?: 'open' | 'paused' | 'closed';
+  invitationExpiresAt?: Date;
+  renewalReminderAt?: Date;
+  isIdeaDraft?: boolean;
+  fellowship?: Omit<IdeaFields, 'title'>;
   isDeleted: boolean;
   /** When the owner moved the trip to Recently deleted; absent while active. */
   deletedAt?: Date;
@@ -368,6 +376,19 @@ const tripSchema = new Schema<ITrip>(
     },
     startDate: { type: Date },
     endDate: { type: Date },
+    recruitmentRound: Number,
+    recruitment: { type: String, enum: ['open', 'paused', 'closed'] },
+    invitationExpiresAt: Date,
+    renewalReminderAt: Date,
+    isIdeaDraft: Boolean,
+    fellowship: {
+      type: new Schema({
+        destination: String, introduction: String, origin: String, month: String,
+        budget: { type: new Schema({ min: Number, max: Number, currency: String }, { _id: false }) },
+        pace: String, interests: String, languages: String, flexibleDetails: String, capacity: Number,
+      }, { _id: false }),
+      default: undefined,
+    },
     status: {
       type: String,
       enum: ['draft', 'planned', 'ongoing', 'completed'],
@@ -499,6 +520,7 @@ tripSchema.index({ visibility: 1, isDeleted: 1, startDate: 1 });
 // Explore cursor (G3): newest publication first, `_id` breaking same-millisecond
 // ties so paging never skips or repeats a row. The prefix still answers plain
 // "newest published" reads.
+tripSchema.index({ recruitment: 1, createdAt: -1, _id: -1 }, { partialFilterExpression: { recruitment: 'open' } });
 tripSchema.index({ visibility: 1, publishedAt: -1, _id: -1 });
 tripSchema.index({ 'gallery.tags': 1 });
 // Moderation lookups (G6): the admin console asks "which public trips are
@@ -513,6 +535,19 @@ tripSchema.index(
 
 /** Agency trips must name their tenant; personal trips must not acquire one. */
 tripSchema.pre('validate', function () {
+  if (this.isIdeaDraft) {
+    if (!this.title) this.invalidate('title', 'An idea needs a title.');
+    if (this.workspace !== 'personal' || this.visibility !== 'private' || this.isPublic || this.shareId) {
+      this.invalidate('isIdeaDraft', 'Ideas must remain private personal trips.');
+    }
+    if (this.isNew && this.$isDefault('status')) this.status = 'draft';
+    if (this.status !== 'draft' || this.tripDetails?.day_by_day_itinerary?.length) {
+      this.invalidate('isIdeaDraft', 'Clear the idea marker before applying an itinerary.');
+    }
+    if (this.isNew && !this.tripDetails) {
+      this.tripDetails = { trip_title: this.title, day_by_day_itinerary: [] };
+    }
+  }
   if (this.workspace === 'agency' && !this.agencyId) {
     this.invalidate('agencyId', 'Agency trips must belong to an agency.');
   }

@@ -21,6 +21,7 @@ import {
   type PasswordPolicy,
 } from "@/lib/passwordPolicy";
 import { cn } from "@/lib/utils";
+import { safeAuthReturn } from "@/lib/fellowshipDraft";
 
 type FieldErrors = {
   name?: string;
@@ -52,7 +53,7 @@ const Auth = () => {
   const { signup, signin, loading, error, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const showPhoto = useIsDesktop();
-  const from = location.state?.from?.pathname || "/dashboard";
+  const from = safeAuthReturn(location.state?.from?.pathname);
   const fromState = location.state?.from?.state;
 
   useEffect(() => {

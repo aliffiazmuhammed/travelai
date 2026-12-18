@@ -21,6 +21,8 @@ interface ReportDialogProps {
   targetId: string;
   /** What the visitor is reporting, shown in the dialog copy. */
   targetLabel: string;
+  requestId?: string;
+  fellowship?: boolean;
   /** Called after the server accepts the report. */
   onReported?: (hidden: boolean) => void;
 }
@@ -73,6 +75,8 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
   targetType,
   targetId,
   targetLabel,
+  requestId,
+  fellowship,
   onReported,
 }) => {
   const [reason, setReason] = useState<ReportReason>("spam");
@@ -93,13 +97,14 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
       const result = await api.reportContent({
         targetType,
         targetId,
+        requestId,
         reason,
         note,
       });
       toast.success(
         result.hidden
-          ? "Report received. This content is now hidden from the gallery pending review."
-          : "Report received. Thank you for helping keep the gallery safe."
+          ? "Report received. This content is hidden pending review."
+          : "Report received. Thank you for helping keep travellers safe."
       );
       onReported?.(result.hidden);
       onClose();
@@ -119,15 +124,18 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
           <DialogTitle className="text-xl font-black flex items-center gap-2">
             <Flag className="w-4 h-4 text-destructive" />
             Report this{" "}
-            {targetType === "trip"
-              ? "trip"
+            {requestId ? "introduction" : targetType === "trip"
+              ? (fellowship ? "invitation" : "trip")
               : targetType === "agency_profile"
                 ? "agency profile"
                 : "profile"}
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
             Reporting <strong className="text-foreground">{targetLabel}</strong>.
-            The owner is not told who reported them.
+            We won’t tell the person who reported them.
+            {requestId && " A copy of this introduction will go to moderators."}
+            {fellowship && targetType === "trip" && " Moderators will receive a copy of this invitation."}
+            {fellowship && !requestId && targetType === "profile" && " Chat messages are not attached. Describe the problem in your note."}
           </DialogDescription>
         </DialogHeader>
 
@@ -190,10 +198,10 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
           <p className="text-xs leading-relaxed text-muted-foreground">
             Reports are for genuine safety and quality problems.{" "}
             {targetType === "trip"
-              ? "Three distinct reports hide a trip from the gallery pending review."
+              ? "Three distinct reports hide the public listing pending review."
               : targetType === "agency_profile"
                 ? "Agency pages are reviewed manually and are never hidden automatically."
-                : "Profile reports go to the moderation queue; a profile is never hidden automatically."}{" "}
+                : "Moderators review profile reports before taking action."}{" "}
             Read the{" "}
             <Link to="/guidelines" className="font-bold text-primary hover:underline">
               community guidelines

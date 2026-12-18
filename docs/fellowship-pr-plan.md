@@ -1,0 +1,491 @@
+# Fellowship implementation checklist
+
+[Product roadmap](roadmap-fellowship.md) · Proposed work for review · 32 pull requests across eight milestones
+
+Start with **PR 01**. Complete **01–09** for the first internal demonstration. PR 13 is the safety checkpoint, PR 18 changes the web entry point behind a switch and PR 29 governs the wider pilot. PR 17 can ship after baseline. PR 22 is optional for the pilot. PRs 30–32 are conditional on evidence of demand.
+
+## How to use this checklist
+
+- Each numbered item is one proposed pull request, not a GitHub PR number. Copy its subtasks and acceptance test into the PR description. Check it off only after merging and recording verification. S means a focused change. M means one behaviour crossing several modules.
+- Follow the listed dependencies. Numbers give a conservative default sequence. Shared modules still need coordinated reviews. After 05, basic browsing and introductions can proceed separately against a fixed projection. After 15 and 11, mobile discovery can proceed alongside web planning once the API is stable.
+- Paths are shorthand for existing files under backend/src, frontend/src and mobile/src. New surfaces are proposals. Trace exact call sites before coding. Section numbers refer to the product roadmap.
+- **Every PR** includes a regression test for its acceptance condition, any changed API contract and a short rollback note. For UI work also check loading, empty, denied, offline, keyboard and narrow-screen behaviour where applicable. Use isolated fixtures. No production writes or public launches are part of this checklist.
+- **Verification codes** run from the repository root. B = `npm run test:backend`. W = `npm run typecheck --workspace=frontend` plus a browser walkthrough. M = `npm run typecheck:mobile` plus an Expo walkthrough. V = `npm run verify` and `npm run typecheck:mobile`, then the stated cross-client rehearsal. Combined codes require every listed check. Inspect generated build output in an isolated checkout.
+- **Decisions to record** at PR 02 confirm the draft representation, at 04 confirm group size, at 11 confirm expiry policy, at 29 approve the pilot cohort and rollback owner, and before 30 decide whether to invest in partners. Keep old routes available and default all new public exposure off.
+
+## Milestone map
+
+| Milestone | PRs | Exit condition |
+|---|---|---|
+| [M0 · Prove the architecture](#m0) | 01–03 | A flexible draft survives existing readers without exposing private data. |
+| [M1 · Form a group on the web](#m1) | 04–09 | Two travellers exchange messages without first making an itinerary. Keep this internal until M2 passes. |
+| [M2 · Make recruitment safe to operate](#m2) | 10–13 | No public recruitment until these checks pass. |
+| [M3 · Make fellowship the main web experience](#m3) | 14–18 | A visitor can find a suitable group or start one, then locate every pending action. |
+| [M4 · Turn a group into a plan](#m4) | 19–22 | Decisions and planning preserve one group, one chat and one trip ID. |
+| [M5 · Complete the mobile journey](#m5) | 23–25 | A mobile traveller and web host can complete the same journey in either direction. |
+| [M6 · Travel, return and validate](#m6) | 26–29 | Run a controlled pilot and decide whether to expand. |
+| [M7 · Optional partner work after validation](#m7) | 30–32 | Only schedule if the pilot shows groups want paid help. |
+
+<a id="m0"></a>
+
+## M0 · Prove the architecture
+
+Roadmap §§4–6, 8 · A flexible draft survives existing readers without exposing private data.
+
+### PR 01 — Record the compatibility baseline
+
+**S** · Depends on no prior PR · Verify **BWM**  
+**Code** — Trip.ts, gallery/* tests, collab/* tests, Dashboard.tsx, mobile trips.tsx
+
+- [x] Create isolated host, applicant, outsider and agency fixtures plus legacy private, shared and published trips.
+- [x] Capture existing response shapes and trace draft reads, invite redemption, approval and generation saves. Record the commands and expected results.
+- [x] **Acceptance** — Legacy fixtures still load. Identify every failing consumer of an itinerary-free draft before changing its contract.
+
+**Implemented locally · 17 December 2026.** [Baseline, verification results and PR 02 risks](fellowship-pr01-baseline.md). Four focused tests passed. Shared-link walkthroughs passed in the built web client and Expo web. Existing backend and lint failures are recorded separately. No merge or release implied.
+
+**Watch for** — Avoid real accounts and production data.
+
+### PR 02 — Prove a private draft works without an itinerary
+
+**M** · Depends on 01 · Verify **BWM**  
+**Code** — Trip.ts, collab/access.ts, Dashboard.tsx, ItineraryDisplay.tsx, mobile my-trip/
+
+- [x] Write a failing test for a personal draft with a title, host and no generated days.
+- [x] Implement the smallest valid draft representation. Guard affected readers and keep unsupported clients away from incompatible records.
+- [ ] **Acceptance** — Reload on web and mobile without fabricated dates, costs or map points. A stranger and agency account cannot read the draft.
+
+**Implemented locally, UI verification pending · 17 December 2026.** A personal Trip with `isIdeaDraft: true` validates with a title and owner, defaults to draft and keeps an empty day array. Existing drafts remain unchanged. The library and detail clients opt in with `?ideas=1`. Membership and personal realm are checked independently of that parameter. Other guarded routes remain closed to ideas. PR 03 must explicitly enable the necessary discussion paths. PR 04 owns creation UI and the write endpoint.
+
+**Evidence.** Two tests failed before implementation. All 11 tests in fellowshipBaseline.test.ts and tripAccess.middleware.test.ts now pass, including Mongoose hydration and denied outsider, agency, legacy and unsupported-route reads. Backend, web and mobile typechecks and the web build passed. The synthetic preview returned the same private owner draft on two detail reads, with no scheduled dates, itinerary days, budget or route points. No live database round trip was tested. The full backend run flagged agency route inventory, enquiry realm coverage, proposal summary keys and direct controller lookups. Mobile lint still reports the existing conditional hook and six warnings.
+
+**Remaining check.** Use the [local preview instructions](fellowship-pr01-baseline.md#reproduce-locally). In the web dashboard open Open weekend, refresh, then return to the library. In Expo web open `/my-trip/000000000000000000000002` with the synthetic session, refresh and return to Drafts. Both should show the title and private empty state without generated details or plan-only controls. Browser attachment and native window discovery timed out during verification. The acceptance box stays open until these walkthroughs pass.
+
+**Watch for** — Stop and reconsider the one-Trip design if safe draft reads require weakening access checks.
+
+### PR 03 — Prove the two-person journey in an integration test
+
+**M** · Depends on 02 · Verify **B**  
+**Code** — gallery/joinRequests.ts, gallery/projection.ts, collab/discussion.ts, TripJoinRequest.ts
+
+- [x] Exercise a test-only invitation on the draft through existing service boundaries. Add narrow policy seams where needed.
+- [x] Accept a second user as commenter and verify group discussion access. Test rejection of a third user and all legacy public reads.
+- [x] **Acceptance** — Same trip ID throughout. Invitation contains no itinerary, money or roster. No new public route is enabled.
+
+**Implemented locally.** [Two-person integration test](../backend/scripts/fellowshipJourney.test.ts) passed against an isolated MongoDB instance. Run `npm run test:fellowship --workspace=backend` from the repository root with backend test configuration and `mongod` on PATH. This separate command starts a temporary loopback database, verifies its data directory, runs the HTTP test and removes the test directory. It does not use the application database.
+
+PR 03 used a test-only invitation with trip ID and title. PR 07 replaced this shortcut with the production introduction route. The normal gallery eligibility check stays in place. Signed personal sessions exercise actual owner approval, commenter posting, discussion reads and read markers with `?ideas=1`. A pending applicant and a third traveller cannot read the conversation. Duplicate requests, repeated approval and attempts to approve as a non-owner are rejected. Gallery, profile, share and clone checks run before and after approval.
+
+Backend typecheck passed. The regular backend suite passed 1,154 of 1,158 tests, with the same four failures recorded under PR 02 and no skips. The MongoDB integration test runs separately.
+
+This proves server authorization and persistence using synthetic plaintext comments. Client encryption, real-time chat and invitation UI are outside this check. PR 02's rendered reload checks remain open.
+
+**Watch for** — A mocked membership grant does not prove the workflow. Exercise the real authorization path.
+
+<a id="m1"></a>
+
+## M1 · Form a group on the web
+
+Roadmap §§2–6, 8 · Two travellers exchange messages without first making an itinerary. Keep this internal until M2 passes.
+
+### PR 04 — Save and resume a fellowship idea
+
+**M** · Depends on 03 · Verify **BW**  
+**Code** — Trip.ts, App.tsx, Auth.tsx, proposed fellowship routes and form
+
+- [x] Add optional invitation fields, personal-only creation, a creation switch and retry-safe draft saves.
+- [x] Build the two-step idea and people form with preview, safe sign-in return and private save.
+- [x] **Acceptance** — Refresh and retry retain one private draft. Flexible dates and undecided budget work. Invalid capacity and agency sessions fail.
+
+**Verified 17 December 2026.** The browser walkthrough with simulated sign-in recovered step two after refresh, retained the invitation through login and showed one renamed idea under My trips → Drafts after editing. All four frontend tests, the web production build and the isolated MongoDB API journey passed. The full backend suite passed 1,154 of 1,158 tests with the same four failures recorded in PR 03.
+
+**Watch for** — Treat 2–8 people including host as a pilot default bounded by the system cap.
+
+**Local pilot setup.** Set `ENABLE_FELLOWSHIP_CREATION=true` in the backend environment and restart the API to enable creation. The default is off. The server also disables creation if `TRIP_MAX_MEMBERS` is below two. Turning it off hides creation and editing while leaving saved private ideas readable through My trips. No existing trips are converted.
+
+**Walkthrough.** Open `/fellowships/new` as a guest. Enter a title, destination or activity and invitation. Leave month and budget blank. Choose the group size including the host, reload, then sign in. Check that the preview survives without a write. Select Save privately, reopen from My trips and edit the idea. A second tab saving an older revision must not overwrite the latest changes. Unsubmitted input is tab-local. Only an explicit save persists the idea to the account. Publication is reserved for PR 05.
+
+**Automated checks.** Run `npm run test:fellowship --workspace=frontend` for the form and session helpers, then `npm run test:fellowship --workspace=backend` with mongod on PATH. The latter now creates the PR 03 fixture through the real API, races duplicate POSTs and checks update retries, stale writes, private reads, owner-only edits, the disabled switch, invalid values and agency rejection.
+
+### PR 05 — Publish only the invitation
+
+**M** · Depends on 04 · Verify **BW**  
+**Code** — gallery/publish.ts, projection.ts, clone.ts, traveler.ts, proposed fellowship public view
+
+- [x] Add owner-only publish and pause, handle check, revision check and recruitment switch.
+- [x] Render an allowlisted guest detail page. Prevent simultaneous gallery publication and strip recruitment from copies.
+- [x] **Acceptance** — Guest can read the pitch but no hidden details. Pausing removes public access immediately. Private links and old gallery behaviour retain their prior semantics.
+
+**Watch for** — Test both publication orders and direct URLs. Never set trip visibility to public to recruit.
+
+**Verified 18 December 2026.** The local browser preview showed the published pitch in a second tab and denied the same link after pause and reload. The MongoDB journey checked unauthenticated reads, exact response fields, both publication orders, moderation, ownership and revision conflicts. All 115 gallery tests, both type checks and the production web build passed.
+
+**Local pilot setup.** Set `ENABLE_FELLOWSHIP_RECRUITMENT=true` and restart the API. This switch is independent of creation and defaults to off. Turning it off hides all invitations and prevents publishing. Hosts can still pause. Turning it back on restores access to invitations left open.
+
+**Walkthrough.** In My trips → Drafts, open your saved idea. Claim a traveller handle in Profile if necessary. Check the invitation for personal details, publish, then open the public link in a signed-out window. Pause the invitation, reload the link and confirm it is unavailable. Editing requires pausing and a separate publish action. Guest discovery follows in PR 06.
+
+### PR 06 — Find an open group
+
+**S** · Depends on 05 · Verify **BW**  
+**Code** — gallery/explore.ts, Explore.tsx, proposed fellowship list
+
+- [x] Add a paginated list with shared public eligibility rules and basic region search.
+- [x] Display a host-led card, occupancy, coarse dates and a link to the detail view.
+- [x] **Acceptance** — A guest can find the new group. Hidden, disabled and agency records stay out. Offline and empty states differ.
+
+**Watch for** — Keep the new list behind the recruitment switch.
+
+**Local pilot.** Enable `ENABLE_FELLOWSHIP_RECRUITMENT=true`, restart the API and publish an idea. Guests can follow Find a fellowship from Home or Explore. The URL `/fellowships?q=Coorg&page=1` searches the destination or activity field by literal, case-insensitive substring. Pages show up to 12 groups, newest ideas first. Full groups leave search but their invitation links remain readable while published.
+
+**Verified 18 December 2026.** Both type checks and the web production build passed. The browser preview confirmed signed-out search and invitation access, no matches and a distinct retry prompt after stopping the fixture server. The isolated MongoDB journey checks the exact guest card fields, literal search, pagination, disabled hosts, moderation, agency records, full groups, pause and the global recruitment switch.
+
+### PR 07 — Introduce yourself and withdraw
+
+**M** · Depends on 05 · Verify **BW**  
+**Code** — TripJoinRequest.ts, itinerary.routes.ts, gallery/joinRequests.ts, JoinRequestDialog.tsx, Auth.tsx
+
+- [x] Resolve request source on the server and reuse the existing limiter and pending uniqueness rule.
+- [x] Preview the 280-character introduction, restore the intended action after login, show its receipt and allow withdrawal.
+- [x] **Acceptance** — Two clicks produce one pending request. Only the host and applicant see it. Withdrawal prevents approval. No applicant can read chat.
+
+**Watch for** — Do not auto-submit on sign-in or trust a client-supplied role.
+
+**Walkthrough.** With recruitment enabled, open a published invitation as a guest, write a short introduction and sign in to review it. Sending requires a separate click. Reload the invitation to see the receipt, then withdraw. A signed-in applicant can still withdraw from the same link after publication pauses. The host queue UI follows in PR 08.
+
+**Verified 18 December 2026.** The browser walkthrough with synthetic accounts restored the guest note after login without sending, showed the pending receipt after reload and confirmed withdrawal. Both type checks, the production build and all 115 gallery tests passed.
+
+**API verification.** The MongoDB journey now submits simultaneous requests through the rate-limited itinerary router. It checks one pending row, ignores a forged role and source, verifies owner and applicant privacy, denies discussion access, withdraws during a pause, rejects stale approval and accepts a fresh request as commenter.
+
+### PR 08 — Accept or decline the introduction
+
+**M** · Depends on 07 · Verify **BW**  
+**Code** — gallery/joinRequests.ts, collab/members.ts, collab/invites.ts, TripMembers.tsx
+
+- [x] Expose the owner queue with profile, note, accept and decline. Default acceptance to commenter.
+- [x] Guard capacity on approvals and invite claims, recheck state at write time and reconcile interrupted claims.
+- [x] **Acceptance** — Race two approvals and an invite for one spot. Only one new member joins. A stale, withdrawn or declined request grants nothing.
+
+**Watch for** — Include the owner in occupancy. Preserve legacy caps and keep membership authoritative.
+
+**Verified 18 December 2026.** The browser preview displayed two synthetic introductions. Accepting one increased occupancy from one to two of four and declining the other cleared the queue without adding a member. Both type checks, the production web build, the MongoDB journey and 134 targeted regression tests passed.
+
+**Host walkthrough.** Open an idea in My trips → Drafts. Review the applicant’s public profile and note under Introductions. Accept grants commenter access and counts the traveller toward the group limit, including the host. Decline removes the request. Pausing prevents acceptance. Republishing starts a fresh round and closes pending requests from the previous round.
+
+**Recovery.** Approval reserves the request until the roster write succeeds. After 30 seconds, the next queue or receipt read checks membership and prevents delayed writes from the interrupted attempt. Existing members receive an approved receipt. Unapplied claims return to pending if still eligible for review. A reserved invite can be retried by its holder under the existing invite rules.
+
+**MongoDB checks.** The isolated journey races two approvals and an invite for one seat. It also simulates interruptions before and after the membership write and checks withdrawal, decline, pause and republication.
+
+### PR 09 — Open the group conversation
+
+**M** · Depends on 06, 07, 08 · Verify **BW**  
+**Code** — Dashboard.tsx, useTripChatCrypto.ts, collab/discussion.ts, collab/chatKeys.ts
+
+- [x] Deep-link approved applicants and hosts into the same discussion. Provide a welcome prompt and clear access information.
+- [x] Handle missing keys and reconnect. Keep the introduction private to its original readers.
+- [x] **Acceptance** — Two separate sessions exchange readable messages on the original draft. A third session cannot read or subscribe. Refresh preserves the group.
+
+**Watch for** — Verify actual history visibility before promising what newcomers can see.
+
+**Verified 18 December 2026.** The host opened chat from My trips and the approved traveller from the invitation. Separate browser origins against the isolated MongoDB journey shared the current key, exchanged encrypted messages both ways and reopened the same draft after reload. A third browser saw Chat unavailable. Pending and unrelated accounts were denied messages, key access and event subscriptions. Of 75 targeted collaboration tests, 74 passed and the existing controller trip lookup invariant failed.
+
+**Access and recovery.** The chat route is `/fellowships/:id/chat`. Access follows current membership. The introduction is never copied to the conversation. Earlier plaintext comments remain visible to members. A newly shared key can unlock earlier messages from its epoch. Older keys are not guaranteed. The web composer refuses to send without encryption. An unlocked member can reopen chat to share the key with a waiting device. Reload and reconnect fetch the conversation again.
+
+**Repeat the walkthrough.** Build the frontend, then run the backend fellowship test with `PREVIEW_CHAT=1`. The optional preview prints three loopback URLs for synthetic host, applicant and outsider sessions. It runs for up to ten minutes. POST to `http://127.0.0.1:5071/__finish` to finish early and let the test clean up. The normal test command runs without the preview.
+
+<a id="m2"></a>
+
+## M2 · Make recruitment safe to operate
+
+Roadmap §§4–6, 8 · No public recruitment until these checks pass.
+
+### PR 10 — Handle reports, blocks and moderation
+
+**M** · Depends on 09 · Verify **BW**  
+**Code** — gallery/reports.ts, gallery/joinRequests.ts, ReportDialog.tsx, blocks.routes.ts
+
+- [x] Wire report and block actions into detail, requests and group controls.
+- [x] Enforce moderation on search, profiles, direct reads and writes. Explain shared-group limits of blocking.
+- [x] **Acceptance** — A hidden group disappears everywhere public. Blocked applicants cannot reapply or be approved from a stale tab. Moderators retain evidence.
+
+**Watch for** — Do not silently eject a member or destroy evidence.
+
+**Verified 18 December 2026.** The three-session browser walkthrough confirmed invitation and introduction reports, removal of a blocked applicant from the queue and continued encrypted chat access for a blocked group member. The isolated MongoDB journey verified that the moderation queue retained the original evidence after an edit. All 142 targeted regression tests and the production web build passed.
+
+**Safety controls.** Signed-in travellers can report an invitation or block its host. Hosts can report an introduction or block the applicant from the queue. Open Members and safety in group chat for member reports and blocks. Blocking stops new introductions in both directions and hides each host’s invitations from the other account while signed in. Shared membership, messages and signed-out access remain unchanged. Manage blocks in Profile.
+
+**Moderation.** Three distinct open reports hide an invitation from public discovery and prevent new applications and approvals. Authorised reviewers can see the invitation or reported introduction as it appeared when reported. No group messages are attached. Profile reports require human review. The local MongoDB journey tests blocked reapplication, stale approval, hidden listings and preservation of evidence and membership.
+
+### PR 11 — Close, renew and expire invitations
+
+**M** · Depends on 10 · Verify **BW**  
+**Code** — invitationWindow.ts, invitations.ts, gallery/joinRequests.ts, collab/capacity.ts, RecruitmentControls.tsx, IntroductionQueue.tsx
+
+- [x] Add owner controls for edits, pause, close, renewal and reopening. Derive full from occupancy.
+- [x] Apply expiry and departure on reads and writes. Give pending users a terminal receipt on closure. Add a configurable flexible-date renewal reminder.
+- [x] **Acceptance** — A stale page cannot recruit after expiry or departure even without a cleanup job. Reopening never revives closed requests. Full groups cannot overbook.
+
+**Verified locally.** The MongoDB journey covers stale approval, departure, leap-month boundaries, competing capacity edits and last-seat admission. In the browser, renewal kept the introduction, pausing enabled editing, and reopening left the queue empty. The applicant retained a closure receipt and could introduce themselves again.
+
+**Host workflow.** Pause to edit. Publishing again starts a new round and closes pending introductions. Renewing an open flexible invitation keeps its round and requests. Closing ends recruitment while members keep their access. Older clients receive the existing declined status. Updated clients use the recruitmentClosed flag to explain the closure.
+
+**Timing.** Flexible invitations show an in-app reminder after FELLOWSHIP_REMINDER_DAYS (default 30) and expire FELLOWSHIP_RENEWAL_GRACE_DAYS later (default 7). Changes take effect on publication or renewal. Month-only invitations expire at midnight UTC on the first day of the following month. An earlier departure takes precedence. Reads and membership writes enforce the cutoff without a scheduled job.
+
+### PR 12 — Leave, remove and protect ownership
+
+**M** · Depends on 09 · Verify **BW**  
+**Code** — collab/members.ts, access.ts, presence.ts, chatKeys.ts, TripMembers.tsx
+
+- [ ] Expose leave and removal with balance warnings. Revoke private reads, real-time subscriptions and future keys.
+- [ ] Guard sole-owner departure, document supported transfer or closure and exercise owner account deletion.
+- [ ] **Acceptance** — Removed users lose future access. Accounting history remains intact. No ownerless recruiting group survives deletion.
+
+**Watch for** — Do not promise erasure of previously seen content. Require consent for transfers.
+
+### PR 13 — Rehearse the internal release and rollback
+
+**S** · Depends on 10, 11, 12 · Verify **V**  
+**Code** — backend/src/config, App.tsx, existing route coverage tests, docs
+
+- [ ] Separate creation, recruitment and default-navigation controls. Document switch combinations and support actions.
+- [ ] Run two members plus an outsider through the full flow, then disable new recruitment and restore old navigation.
+- [ ] **Acceptance** — Old plans remain reachable. Existing groups retain a direct entry, pending receipts remain readable and disabled writes fail consistently.
+
+**Watch for** — Keep external rollout off. Record rollback owner and failed-approval recovery steps.
+
+<a id="m3"></a>
+
+## M3 · Make fellowship the main web experience
+
+Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, then locate every pending action.
+
+### PR 14 — Show compatibility with consent
+
+**M** · Depends on 13 · Verify **BW**  
+**Code** — User.ts, gallery/traveler.ts, Profile.tsx, TravelerProfile.tsx
+
+- [ ] Add optional pace, languages, interests and coarse origin with visibility controls.
+- [ ] Show public profile and introduction previews. Default other members to counts only.
+- [ ] **Acceptance** — A guest sees only selected fields. Hidden city, email and phone stay out of payloads and filters.
+
+**Watch for** — Avoid inferred identity or trust badges.
+
+### PR 15 — Match by availability and travel style
+
+**M** · Depends on 14 · Verify **BW**  
+**Code** — gallery/explore.ts, Explore.tsx, frontend/src/types/gallery.ts
+
+- [ ] Add window, origin, pace and same-currency budget filters with stable ordering and match reasons.
+- [ ] Offer prefilled creation from no matches and a separate past-plan gallery. Test pagination and flexible groups.
+- [ ] **Acceptance** — Unknown costs never appear free. Flexible groups remain discoverable. Narrow searches cannot reveal hidden dates.
+
+**Watch for** — Inspect query plans before adding indexes. Do not silently widen filters.
+
+### PR 16 — Give every action a home
+
+**M** · Depends on 13 · Verify **BW**  
+**Code** — Dashboard.tsx, TripMembers.tsx, TripReadState.ts, gallery/joinRequests.ts
+
+- [ ] Group host actions, outgoing requests, member journeys, private plans and past trips under My journeys.
+- [ ] Link Messages to existing group threads and unread state. Preserve legacy links.
+- [ ] **Acceptance** — Host finds an introduction and applicant finds its outcome after signing in again. Accounts cannot enumerate other users’ requests.
+
+**Watch for** — Keep commercial threads separate.
+
+### PR 17 — Fix partner entry states
+
+**S** · Depends on 01 · Verify **W**  
+**Code** — AgencyApply.tsx, Agencies.tsx, pages/agency/
+
+- [ ] Distinguish unavailable status, disabled workspace, invitation only and applications open.
+- [ ] Render one valid next action per state and preserve sign-in when supported.
+- [ ] **Acceptance** — An outage offers Retry. A disabled workspace has no dead sign-in link. Open application instructions match the form.
+
+**Watch for** — Can ship independently. Leave provisioning unchanged.
+
+### PR 18 — Switch the traveller front door
+
+**M** · Depends on 15, 16, 17 · Verify **W**  
+**Code** — Landing.tsx, Hero.tsx, Navbar.tsx, App.tsx, Explore.tsx
+
+- [ ] Lead with Discover, My journeys, Messages, Profile and Start a fellowship. Retain private planning.
+- [ ] Move partners to a labelled destination. Test guest and returning-user navigation on keyboard and narrow screens.
+- [ ] **Acceptance** — With the switch on, a visitor reaches a group or starts one from home. With it off, previous routes and personal plans work.
+
+**Watch for** — Enable only for the internal cohort until release review.
+
+<a id="m4"></a>
+
+## M4 · Turn a group into a plan
+
+Roadmap §§2, 4–6 · Decisions and planning preserve one group, one chat and one trip ID.
+
+### PR 19 — Agree on dates together
+
+**M** · Depends on 16 · Verify **BW**  
+**Code** — Polls.tsx, useDecodedPolls.ts, collab/polls.ts, collab/decisions.ts
+
+- [ ] Surface an unresolved decision and date poll in group home.
+- [ ] Let permitted members confirm the result, notify the group and recalculate recruitment eligibility.
+- [ ] **Acceptance** — A vote alone never changes dates. A commenter cannot silently overwrite the plan. Public dates stay coarse.
+
+**Watch for** — Check actual poll permissions and enforce role checks server-side.
+
+### PR 20 — Create the first manual itinerary
+
+**M** · Depends on 19 · Verify **BW**  
+**Code** — TripPlanner.tsx, components/wizard, ItineraryDisplay.tsx, backend/src/services/itinerary
+
+- [ ] Prefill agreed fields and support a blank plan. Apply edits to the original draft with a revision check.
+- [ ] Expose map and cost views only when useful. Test retries and concurrent edits.
+- [ ] **Acceptance** — Saving preserves trip ID, members, messages, decisions and visibility. A stale edit prompts review.
+
+**Watch for** — Prevent the existing create flow from silently creating a second trip.
+
+### PR 21 — Preview an optional AI itinerary
+
+**M** · Depends on 20 · Verify **BW**  
+**Code** — TripPlanner.tsx, components/wizard, backend/src/services/ai, services/itinerary
+
+- [ ] Generate a proposal from explicitly selected planning inputs. Preview before applying.
+- [ ] Reuse the manual apply path and handle failures, cancellation and duplicate responses.
+- [ ] **Acceptance** — Rejecting or failing generation leaves group data unchanged. Accepting once creates one revision on the same trip.
+
+**Watch for** — Exclude private chat, contact information and application notes from prompts.
+
+### PR 22 — Recruit for an existing private plan
+
+**M** · Depends on 20, 11 · Verify **BW**  
+**Code** — gallery/publish.ts, gallery/clone.ts, Dashboard.tsx, TripMembers.tsx
+
+- [ ] Offer an owner-only opt-in preview of current access, occupancy and invitation details.
+- [ ] Reject already-published gallery trips and verify copy and revoke behaviour.
+- [ ] **Acceptance** — No automatic conversion. An eligible private plan can recruit while its itinerary remains private. Copies inherit no recruitment state.
+
+**Watch for** — Defer if legacy share semantics cannot be explained clearly.
+
+<a id="m5"></a>
+
+## M5 · Complete the mobile journey
+
+Roadmap §§3, 6, 8 · A mobile traveller and web host can complete the same journey in either direction.
+
+### PR 23 — Discover and introduce yourself on mobile
+
+**M** · Depends on 15, 11 · Verify **M**  
+**Code** — mobile/src/app/(app)/index.tsx, api/explore.ts, api/joinRequests.ts, components/JoinSheet.tsx
+
+- [ ] Consume the new contract separately from legacy gallery data. Add detail, filters, report and block.
+- [ ] Restore login intent, submit, withdraw and display terminal receipts.
+- [ ] **Acceptance** — Mobile applicant can join a web-hosted group. Retry creates no duplicate. Legacy details still open.
+
+**Watch for** — Check old app versions against new response types.
+
+### PR 24 — Host and manage a group on mobile
+
+**M** · Depends on 23, 16 · Verify **M**  
+**Code** — mobile/src/app/(app)/create.tsx, trips.tsx, mobile/src/navigation/tabs.ts
+
+- [ ] Add draft, preview, publish and recruitment controls. Preserve private creation.
+- [ ] Expose request review, capacity conflicts, group conversation, safe leave and removal actions.
+- [ ] **Acceptance** — Web applicant receives mobile host approval. Both can chat, reconnect and locate the same group.
+
+**Watch for** — Verify secure key recovery and deep links on a device.
+
+### PR 25 — Carry group decisions into mobile planning
+
+**M** · Depends on 24, 21 · Verify **M**  
+**Code** — mobile/src/app/(app)/my-trip/, edit-trip/, mobile/src/navigation/tabs.ts
+
+- [ ] Surface decisions and the current plan. Support safe authenticated web handoff for unsupported editing steps.
+- [ ] Refresh on return and handle revision conflicts and disabled features.
+- [ ] **Acceptance** — A date agreed on mobile appears on web. A web plan opens in the same mobile group. No credentials are embedded in links.
+
+**Watch for** — Record any handoff gaps explicitly before calling mobile parity complete.
+
+<a id="m6"></a>
+
+## M6 · Travel, return and validate
+
+Roadmap §§2, 4, 8–9 · Run a controlled pilot and decide whether to expand.
+
+### PR 26 — Handle departure, cancellation and balances
+
+**M** · Depends on 20, 24 · Verify **BWM**  
+**Code** — Trip.ts, services/finance, ExpenseTracker.tsx, mobile my-trip/
+
+- [ ] Close recruitment at departure and surface today's itinerary, map and expenses. Handle host cancellation with member notices.
+- [ ] Keep historic debts intact and require explicit expense participation.
+- [ ] **Acceptance** — A new member owes nothing automatically. Cancelled groups reject requests. Unsettled balances survive completion.
+
+**Watch for** — Test ongoing trips, missing dates and timezone boundaries.
+
+### PR 27 — Record a journey and invite again
+
+**M** · Depends on 26 · Verify **BWM**  
+**Code** — TripMedia.ts, services/tripMedia, Dashboard.tsx, mobile trips.tsx
+
+- [ ] Offer private memories and voluntary travel confirmations, deduplicated per member and journey.
+- [ ] Create a fresh private idea for a repeat journey with explicit new invitations.
+- [ ] **Acceptance** — Two independent confirmations including a discovery joiner qualify once. No inherited members, chats, balances or public recap.
+
+**Watch for** — Do not turn attendance into public ratings.
+
+### PR 28 — Measure the discovery and conversation funnel
+
+**M** · Depends on 18, 09 · Verify **BW**  
+**Code** — gallery/joinRequests.ts, collab/discussion.ts, Explore.tsx, proposed event adapter
+
+- [ ] Define deduplicated discovery, introduction, response and reciprocal-message events with coarse cohorts.
+- [ ] Exclude failed searches from supply metrics and distinguish real replies from system messages. Document metrics and retention.
+- [ ] **Acceptance** — A fixture journey produces one introduction and one reciprocal conversation within the 72-hour window. Inspect payloads for sensitive fields.
+
+**Watch for** — No message text, notes, exact locations or keys. Review data handling before collection.
+
+### PR 29 — Run the pilot and decide on expansion
+
+**S** · Depends on 13, 18, 21, 25, 27, 28 · Verify **V**  
+**Code** — README.md, docs/feature-list.md, docs/roadmap-fellowship.md
+
+- [ ] Run release checks and rollback rehearsal. Record known gaps and update product docs.
+- [ ] After pilot approval, recruit one region, observe 10–15 travellers and review search supply, host response, confirmations and safety incidents.
+- [ ] **Acceptance** — Record evidence and a go, revise or pause decision. Distinguish missing supply from failed conversion. No automatic wider release.
+
+**Watch for** — Live invitations, outreach and public enablement are separate decisions from merging this plan.
+
+<a id="m7"></a>
+
+## M7 · Optional partner work after validation
+
+Roadmap §7 · Only schedule if the pilot shows groups want paid help.
+
+### PR 30 — Track partner applications
+
+**M** · Depends on 17, 29 · Verify **BW**  
+**Code** — AgencyApply.tsx, pages/agency/, existing agency application services to locate
+
+- [ ] Reuse application records, verify email and expose a private review status.
+- [ ] Support corrections and declines without exposing the application publicly.
+- [ ] **Acceptance** — Applicants see only their status. A pending agency cannot publish or access a traveller group.
+
+**Watch for** — Confirm demand and operational ownership first.
+
+### PR 31 — Activate an approved partner
+
+**M** · Depends on 30 · Verify **BW**  
+**Code** — pages/agency/, backend/src/services/auth, existing provisioning path to trace
+
+- [ ] Issue a time-limited activation link after approval. Support expiry and safe resend.
+- [ ] Guide the partner through profile preview and first service publication.
+- [ ] **Acceptance** — Expired and replayed links fail. Existing tenants still sign in. No reusable password is sent.
+
+**Watch for** — Review tenant isolation and activation security.
+
+### PR 32 — Request help from a group
+
+**M** · Depends on 31, 20 · Verify **BW**  
+**Code** — Dashboard.tsx, Enquiries.tsx, MyProposals.tsx, components/directory/ConversationThread.tsx
+
+- [ ] Let an authorised traveller preview a minimal brief, choose providers and explicitly send.
+- [ ] Reuse enquiry and proposal threads. Show the group only information intentionally shared back.
+- [ ] **Acceptance** — No enquiry before confirmation. The provider cannot access membership, chat or private itinerary through the enquiry.
+
+**Watch for** — Do not share roster, contact details or exact logistics by default.

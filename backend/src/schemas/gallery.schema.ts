@@ -81,6 +81,7 @@ export const REPORT_TARGET_REF_MAX = 40;
 export const createReportSchema = z
   .object({
     targetType: z.enum(['trip', 'profile', 'agency_profile']),
+    requestId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
     targetId: z
       .string()
       .trim()
