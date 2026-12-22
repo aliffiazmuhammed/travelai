@@ -45,6 +45,7 @@ export async function reviseIdea(id: string, owner: string, baseRev: number, fie
   const { title, ...fellowship } = fields;
   const saved = await Trip.findOneAndUpdate({
     ...ownedIdea(id, owner), recruitment: { $ne: 'open' }, rev: baseRev,
+    $or: [{ confirmedDatePolls: { $exists: false } }, { 'fellowship.month': fields.month ?? null }],
     $expr: { $lte: [{ $size: '$members' }, fields.capacity] },
   }, {
     $set: { title, 'tripDetails.trip_title': title, fellowship },

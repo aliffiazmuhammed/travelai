@@ -156,6 +156,7 @@ export interface ITrip extends Document {
   /** Explicit opt-in. Legacy drafts can already contain complete itineraries. */
   chatGeneration?: number;
   recruitmentRound?: number;
+  confirmedDatePolls?: string[];
   recruitment?: 'open' | 'paused' | 'closed';
   invitationExpiresAt?: Date;
   renewalReminderAt?: Date;
@@ -379,6 +380,7 @@ const tripSchema = new Schema<ITrip>(
     endDate: { type: Date },
     chatGeneration: Number,
     recruitmentRound: Number,
+    confirmedDatePolls: { type: [String], default: undefined },
     recruitment: { type: String, enum: ['open', 'paused', 'closed'] },
     invitationExpiresAt: Date,
     renewalReminderAt: Date,

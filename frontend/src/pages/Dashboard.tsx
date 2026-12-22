@@ -216,7 +216,7 @@ const Dashboard: React.FC = () => {
         if (!fresh) return prev.isIdeaDraft ? null : prev;
         return {
           ...prev,
-          ...(prev.isIdeaDraft && { recruitment: fresh.recruitment, fellowship: fresh.fellowship,
+          ...(prev.isIdeaDraft && { confirmedDatePolls: fresh.confirmedDatePolls, endDate: fresh.endDate, recruitment: fresh.recruitment, fellowship: fresh.fellowship,
             invitationExpiresAt: fresh.invitationExpiresAt, renewalReminderAt: fresh.renewalReminderAt }),
           rev: typeof fresh.rev === "number" ? fresh.rev : prev.rev,
           role: fresh.role ?? prev.role,
@@ -514,6 +514,9 @@ const Dashboard: React.FC = () => {
               <section className="space-y-4 rounded-2xl border bg-card p-6" aria-labelledby="idea-title">
                 <p className="text-sm text-muted-foreground">Private trip · Only members can see the plan</p>
                 <h1 id="idea-title" className="font-display text-3xl">{selectedTrip.title}</h1>
+                <p className="font-medium">{selectedTrip.confirmedDatePolls?.length
+                  ? "Agreed dates: " + selectedTrip.startDate?.slice(0, 10) + " to " + selectedTrip.endDate?.slice(0, 10)
+                  : "Still to decide: travel dates"}</p>
                 {selectedTrip.fellowship ? (
                   <div className="space-y-3 break-words">
                     <p>{selectedTrip.fellowship.destination} · {selectedTrip.fellowship.month || "Flexible dates"} · Up to {selectedTrip.fellowship.capacity} travellers</p>
@@ -524,7 +527,7 @@ const Dashboard: React.FC = () => {
                   </div>
                 ) : <p>No itinerary yet. Dates, budget and route are still open.</p>}
                 {selectedTrip.fellowship && (
-                  <Button asChild className="mr-3"><Link to={"/fellowships/" + selectedTrip._id + "/chat"}>Open group chat</Link></Button>
+                  <Button asChild className="mr-3"><Link to={"/fellowships/" + selectedTrip._id + "/chat"}>{selectedTrip.confirmedDatePolls?.length ? "Open group chat" : "Discuss dates in group chat"}</Link></Button>
                 )}
                 {selectedTrip.role === "owner" && selectedTrip.fellowship && (
                   <>

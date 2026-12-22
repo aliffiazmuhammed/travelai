@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -30,7 +31,6 @@ import TripReport from '../src/models/TripReport.js';
 import itineraryRouter from '../src/routes/itinerary.routes.js';
 import fellowshipRouter from '../src/routes/fellowships.routes.js';
 import { env } from '../src/config/env.js';
-import { randomUUID } from 'node:crypto';
 import { signRealmToken } from '../src/services/auth/realm.js';
 import { findPublicSharedTrip } from '../src/services/collab/publicTrip.js';
 import { cloneGalleryTrip } from '../src/services/gallery/clone.js';
@@ -383,6 +383,62 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.deepEqual(saved.members.map(m => [String(m.userId), m.role]),
     [[String(host), 'owner'], [String(applicant), 'commenter']]);
   assert.equal(await Trip.countDocuments(), 1);
+
+  const makeDateGroup = () => Trip.create({ userId: host, title: 'Date vote', isIdeaDraft: true,
+    fellowship: { destination: 'Valley', capacity: 4, introduction: 'Choose a weekend' },
+    recruitment: 'open', recruitmentRound: 1,
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }] });
+  if (process.env.PREVIEW_DATES === '1') {
+    const { previewChat } = await import('./previewFellowshipChat.js');
+    const preview = await makeDateGroup();
+    await previewChat(app, String(preview._id), identities, personal);
+    await Trip.collection.deleteOne({ _id: preview._id });
+  }
+  const dateGroup = await makeDateGroup();
+  const datePath = '/' + dateGroup._id;
+  const polls = datePath + '/polls';
+  const selection = { start: '2091-04-02', end: '2091-04-05', salt: randomUUID(), baseRev: dateGroup.rev };
+  const hash = createHash('sha256').update([selection.salt, selection.start, selection.end].join('|')).digest('hex');
+  await call('outsider', polls + '?ideas=1', 404);
+  await call('host', polls, 404);
+  const poll = (await call('applicant', polls + '?ideas=1', 201, {
+    body: 'sealed.body', dateOptions: [hash, 'a'.repeat(64)],
+  })).poll;
+  const pollPath = polls + '/' + poll._id;
+  const confirm = pollPath + '/confirm-dates?ideas=1';
+  await call('applicant', pollPath + '/votes?ideas=1', 200, { choice: 'AAAAAAAAAAAAAAAA.YQ==' });
+  const unchanged = await call('host', datePath + '?ideas=1', 200);
+  assert.equal(unchanged.startDate, undefined);
+  assert.equal(unchanged.rev, dateGroup.rev);
+  await call('host', confirm, 409, selection);
+  await call('host', pollPath + '/close?ideas=1', 200, {});
+  await call('applicant', confirm, 403, selection);
+  await call('outsider', confirm, 404, selection);
+  await call('host', confirm, 400, { ...selection, end: '2091-04-06' });
+  await call('host', confirm, 400, { ...selection, start: '2091-02-30' });
+  const agreed = await call('host', confirm, 200, selection);
+  await call('host', confirm, 409, selection);
+  await call('host', confirm, 409, { ...selection, baseRev: agreed.rev });
+  const memberView = await call('applicant', datePath + '?ideas=1', 200);
+  assert.equal(memberView.startDate.slice(0, 10), selection.start);
+  assert.equal(memberView.invitationExpiresAt, memberView.startDate);
+  assert.deepEqual(memberView.confirmedDatePolls, [poll._id]);
+  const publicDates = await (await fetch(endpoint + datePath)).json() as { month: string };
+  assert.equal(publicDates.month, '2091-04');
+  assert.doesNotMatch(JSON.stringify(publicDates), /2091-04-|confirmedDatePolls|dateOptions/);
+  // A later decision by an editor must not revive an expired invitation.
+  await Trip.collection.updateOne({ _id: dateGroup._id, 'members.userId': applicant },
+    { $set: { 'members.$.role': 'editor', invitationExpiresAt: new Date(0) } });
+  const later = (await call('host', polls + '?ideas=1', 201, {
+    body: 'sealed.second', dateOptions: [hash, 'b'.repeat(64)],
+  })).poll;
+  const laterPath = polls + '/' + later._id;
+  await call('host', laterPath + '/votes?ideas=1', 200, { choice: 'AAAAAAAAAAAAAAAA.YQ==' });
+  await call('host', laterPath + '/close?ideas=1', 200, {});
+  await call('applicant', laterPath + '/confirm-dates?ideas=1', 200, { ...selection, baseRev: agreed.rev });
+  assert.equal((await call('host', datePath + '?ideas=1', 200)).recruitment, 'paused');
+  assert.equal((await fetch(endpoint + datePath)).status, 404);
+  await Trip.collection.deleteOne({ _id: dateGroup._id });
 
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');

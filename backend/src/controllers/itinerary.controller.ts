@@ -598,7 +598,7 @@ export const getUserTrips = catchAsync(
     const trips = await Trip.find(query)
       .sort({ createdAt: -1 })
       .select(
-        'title status isIdeaDraft recruitment invitationExpiresAt renewalReminderAt fellowship version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
+        'title status isIdeaDraft confirmedDatePolls recruitment invitationExpiresAt renewalReminderAt fellowship version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
       );
 
     // Annotate each row with the caller's role and project owner-only fields

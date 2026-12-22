@@ -1,3 +1,6 @@
+import { confirmDates, dateDecisionSchema } from '../services/collab/dateDecision.js';
+import { catchAsync } from '../utils/catchAsync.js';
+import type { AuthenticatedRequest } from '../types/index.js';
 import { Router } from 'express';
 import {
   generateItinerary,
@@ -83,7 +86,7 @@ import {
   deleteTripRoute,
 } from '../controllers/route.controller.js';
 import { protectPersonal, protectSession } from '../middleware/auth.middleware.js';
-import { requireTripRole } from '../middleware/tripAccess.middleware.js';
+import { requireTripRole, tripContext } from '../middleware/tripAccess.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import {
   generateItinerarySchema,
@@ -577,22 +580,28 @@ router.delete(
 // message); close/remove sit at `viewer` because creator-or-owner is the rule,
 // not rank — the service decides 403/404. The sealed payload is opaque to the
 // server; the routes validate shape and size only.
-router.get('/:id/polls', protectSession, requireTripRole('viewer'), getTripPolls);
+router.get('/:id/polls', protectSession, requireTripRole('viewer', { allowIdea: true }), getTripPolls);
 router.post(
   '/:id/polls',
   protectSession,
-  requireTripRole('commenter'),
+  requireTripRole('commenter', { allowIdea: true }),
   validate(createPollSchema),
   postTripPoll
 );
 router.post(
   '/:id/polls/:pollId/votes',
   protectSession,
-  requireTripRole('commenter'),
+  requireTripRole('commenter', { allowIdea: true }),
   validate(votePollSchema),
   postTripPollVote
 );
-router.post('/:id/polls/:pollId/close', protectSession, requireTripRole('viewer'), postTripPollClose);
+router.post('/:id/polls/:pollId/close', protectSession, requireTripRole('viewer', { allowIdea: true }), postTripPollClose);
+router.post('/:id/polls/:pollId/confirm-dates', protectSession,
+  requireTripRole('editor', { allowIdea: true, revMode: 'required' }),
+  validate(dateDecisionSchema), catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.json(await confirmDates(trip, String(req.userId), String(req.params.pollId), req.body));
+  }));
 router.delete('/:id/polls/:pollId', protectSession, requireTripRole('viewer'), deleteTripPoll);
 
 // Chat keys (Milestone 7, F10) — the blind-carrier plumbing of end-to-end

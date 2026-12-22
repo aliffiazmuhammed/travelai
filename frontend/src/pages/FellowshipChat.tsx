@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, LockKeyhole, Send } from "lucide-react";
+import { GroupDates } from "@/components/GroupDates";
 import { GroupSafety } from "@/components/FellowshipSafety";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,11 @@ function Conversation({ trip, userId, refresh }: { trip: Trip; userId: string; r
   });
   const { refetch } = history;
   const { retry, syncRows, status } = crypto;
-  useTripEvents(id, { idea: true, onTripUpdated: refresh, onCommentEvent: () => void refetch() });
+  const polls = useQuery({
+    queryKey: ["group-dates", id, userId], queryFn: () => api.getTripPolls(id, true),
+    gcTime: 0, retry: false, refetchInterval: 30000,
+  });
+  useTripEvents(id, { idea: true, onTripUpdated: refresh, onPollEvent: () => void polls.refetch(), onCommentEvent: () => void refetch() });
   useEffect(() => {
     const reconnect = () => { setOffline(false); retry(); void refetch(); };
     const disconnect = () => setOffline(true);
@@ -104,6 +109,8 @@ function Conversation({ trip, userId, refresh }: { trip: Trip; userId: string; r
       <p className="text-sm text-muted-foreground">Only members can open this chat. New members may read earlier messages shared with the current key. Introductions are never posted to the group.</p>
       <GroupSafety id={id} userId={userId} />
     </header>
+    <GroupDates trip={trip} userId={userId} crypto={crypto} polls={polls.data?.polls}
+      failed={polls.isError} refresh={() => { refresh(); void polls.refetch(); }} />
     <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6" aria-label="Group conversation">
       {offline ? <p role="status">You’re offline. Messages will refresh when you reconnect.</p>
         : status === "ready" ? <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4" aria-hidden="true" />New messages are end-to-end encrypted</p>

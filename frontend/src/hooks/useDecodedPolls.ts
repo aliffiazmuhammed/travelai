@@ -16,6 +16,7 @@ import type { TripPoll } from '@/types/trip';
  */
 export interface DecodedPoll {
   question: string;
+  salts?: string[];
   options: string[];
   /** Votes per option index (only in-range indices are counted). */
   counts: number[];
@@ -53,7 +54,7 @@ export function useDecodedPolls(
         const signature = `${poll.body}|${poll.votes.map((vote) => vote.choice).join('|')}`;
         if (cacheRef.current.get(poll._id)?.signature === signature) continue;
 
-        const payload = await openJson<{ q?: unknown; o?: unknown }>(poll.body);
+        const payload = await openJson<{ q?: unknown; o?: unknown; salts?: unknown }>(poll.body);
         const options = Array.isArray(payload?.o)
           ? payload.o.slice(0, MAX_OPTIONS).map((option) => String(option))
           : [];
@@ -82,6 +83,7 @@ export function useDecodedPolls(
           signature,
           value: {
             question: typeof payload?.q === 'string' ? payload.q : '',
+            salts: Array.isArray(payload?.salts) && payload.salts.every(s => typeof s === "string") ? payload.salts : undefined,
             options,
             counts,
             total: voters.length,

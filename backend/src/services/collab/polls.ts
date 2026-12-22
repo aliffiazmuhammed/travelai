@@ -239,7 +239,8 @@ async function projectLoaded(row: any, viewerId: string): Promise<PollRow> {
 export async function createTripPoll(
   tripId: string,
   userId: string,
-  body: string
+  body: string,
+  dateOptions?: string[]
 ): Promise<PollRow> {
   const activeCount = await TripPoll.countDocuments({
     tripId: new Types.ObjectId(tripId),
@@ -251,6 +252,7 @@ export async function createTripPoll(
     tripId: new Types.ObjectId(tripId),
     createdBy: new Types.ObjectId(userId),
     body: pollBodyFrom(body),
+    dateOptions,
     // The server stores ciphertext as-is — it cannot read the question either.
     e2ee: true,
     votes: [],
