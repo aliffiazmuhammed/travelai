@@ -265,10 +265,26 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     method: 'POST', headers: { authorization: 'Bearer ' + personal(String(applicant)), 'content-type': 'application/json' },
     body: JSON.stringify(introduction),
   });
+  const sentUrl = endpoint + '/me/introductions';
+  async function sentBy(who: keyof typeof identities, suffix = '', status = 200) {
+    const response = await fetch(sentUrl + suffix, {
+      headers: { authorization: 'Bearer ' + personal(String(identities[who])) },
+    });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json() as Promise<{ items: { tripId: string; isMember: boolean; request: { status: string } }[] }>;
+  }
+  assert.equal((await fetch(sentUrl)).status, 401);
   const pair = await Promise.all([send(), send()]);
   assert.deepEqual(pair.map(r => r.status).sort(), [201, 409]);
   const receipt = (await call('applicant', path, 200)).request;
   assert.equal(receipt.message, introduction.message);
+  assert.equal((await sentBy('applicant')).items[0].request.status, 'pending');
+  assert.deepEqual(await sentBy('outsider'), empty);
+  assert.deepEqual(await sentBy('host'), empty);
+  await sentBy('outsider', '?requesterId=' + applicant, 400);
+  assert.deepEqual(await sentBy('applicant', '?page=2'), empty);
+  assert.equal((await call('host', '?ideas=1', 200)).find((t: { _id: string }) => t._id === id).pendingJoinRequests, 1);
   assert.equal(receipt.status, 'pending');
   assert.equal(await TripJoinRequest.countDocuments({ source: 'fellowship', status: 'pending' }), 1);
   assert.equal((await call('outsider', path, 200)).request, null);
@@ -299,6 +315,11 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   }
   const result = await call('host', approve, 200, {});
   assert.equal(result.request.status, 'approved');
+  const accepted = await sentBy('applicant');
+  assert.equal(accepted.items.length, 1);
+  assert.equal(accepted.items[0].isMember, true);
+  assert.equal(accepted.items[0].request.status, 'approved');
+  assert.doesNotMatch(JSON.stringify(accepted), /requesterId|decidedBy|members|travelStyle/);
   assert.equal((await call('applicant', detail, 200)).role, 'commenter');
   await call('applicant', approve, 403, {});
   await call('host', approve, 404, {});
@@ -354,9 +375,14 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     { $set: { approvalRev: saved.rev, decidedBy: host, updatedAt: old } });
   assert.equal((await call('host', queue, 200)).requests[0]._id, next._id);
   assert.ok((await Trip.findById(id).orFail()).rev > saved.rev);
+  if (process.env.PREVIEW_JOURNEYS === '1') {
+    const { previewChat } = await import('./previewFellowshipChat.js');
+    await previewChat(app, id, identities, personal);
+  }
   await call('host', path + 's/' + next._id + '/decline?ideas=1', 200, {});
   await call('host', path + 's/' + next._id + '/approve?ideas=1', 404, {});
   assert.equal((await call('outsider', path, 200)).request.status, 'declined');
+  assert.equal((await sentBy('outsider')).items[0].request.status, 'declined');
   await call('outsider', discussion, 404);
 
   const stale = (await call('outsider', path, 201, { message: 'Another weekend?' })).request;

@@ -286,10 +286,28 @@ async function reconcileClaim(row: ITripJoinRequest) {
   ) ?? await TripJoinRequest.findById(row._id).orFail();
 }
 
+// One receipt per group. Reuse the single-request authorization and closure
+// rules, including recovery of interrupted approvals. Never populate a private trip.
+export async function sentIntroductions(requesterId: string, page: number) {
+  const limit = 10;
+  const groups = await TripJoinRequest.aggregate<{ _id: Types.ObjectId }>([
+    { $match: { requesterId: new Types.ObjectId(requesterId), source: 'fellowship' } },
+    { $group: { _id: '$tripId', latest: { $max: '$createdAt' } } },
+    { $sort: { latest: -1, _id: -1 } },
+    { $skip: (page - 1) * limit }, { $limit: limit + 1 },
+  ]);
+  const items = await Promise.all(groups.slice(0, limit).map(async group => {
+    const tripId = String(group._id);
+    const { request, isMember } = await getJoinRequestState(tripId, requesterId, true);
+    return { tripId, request, isMember };
+  }));
+  return { items, hasMore: groups.length > limit };
+}
+
 /** The caller's latest request plus enough state to render the join button. */
 export async function getJoinRequestState(
   tripId: string,
-  requesterId: string
+  requesterId: string, fellowshipOnly = false
 ): Promise<JoinRequestState> {
   const trip = await loadPublicTripForState(tripId);
   if (!trip) {
@@ -316,8 +334,8 @@ export async function getJoinRequestState(
 
   const request = await TripJoinRequest.findOne({
     tripId,
-    requesterId,
-  }).sort({ createdAt: -1 });
+    requesterId, ...(fellowshipOnly && { source: 'fellowship' }),
+  }).sort({ createdAt: -1, _id: -1 });
 
   return {
     request: request ? projectRequest(await reconcileClaim(request)) : null,

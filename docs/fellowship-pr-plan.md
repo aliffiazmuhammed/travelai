@@ -293,14 +293,18 @@ Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, th
 
 ### PR 16 — Give every action a home
 
-**M** · Depends on 13 · Verify **BW**  
-**Code** — Dashboard.tsx, TripMembers.tsx, TripReadState.ts, gallery/joinRequests.ts
+[Issue #3](https://github.com/aliffiazmuhammed/travelai/issues/3) · [Draft PR #22](https://github.com/aliffiazmuhammed/travelai/pull/22) · Implemented, awaiting merge
 
-- [ ] Group host actions, outgoing requests, member journeys, private plans and past trips under My journeys.
-- [ ] Link Messages to existing group threads and unread state. Preserve legacy links.
-- [ ] **Acceptance** — Host finds an introduction and applicant finds its outcome after signing in again. Accounts cannot enumerate other users’ requests.
+**M** · Depends on 13 · Verify **BW**  
+**Code** — Dashboard.tsx, Journeys.tsx, Navbar.tsx, api.ts, fellowships.routes.ts, gallery/joinRequests.ts
+
+- [x] Group host actions, outgoing requests, member journeys, private plans and past trips under My journeys.
+- [x] Link Messages to existing group threads and unread state. Preserve legacy links.
+- [x] **Acceptance** — Host finds an introduction and applicant finds its outcome after signing in again. Accounts cannot enumerate other users’ requests.
 
 **Watch for** — Keep commercial threads separate.
+
+**Verification and rollback.** All 1,160 backend tests, both TypeScript checks, the web build and isolated journey passed. A 390px browser walkthrough verified host review, accepted status after reload, group chat access and a separate pending applicant. Disable ENABLE_FELLOWSHIP_NAVIGATION to restore the previous dashboard. No migration is needed.
 
 ### PR 17 — Fix partner entry states
 

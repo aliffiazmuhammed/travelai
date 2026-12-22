@@ -8,6 +8,7 @@ import { TravellerBreadcrumbs } from "@/components/traveller/TravellerBreadcrumb
 import { api } from "@/services/api";
 import { toast } from "sonner";
 import ItineraryDisplay from "@/components/ItineraryDisplay";
+import { Journeys } from "@/components/dashboard/Journeys";
 import { MyTripsView } from "@/components/dashboard/MyTripsView";
 import { TripsGridSkeleton, ItinerarySkeleton } from "@/components/dashboard/TripSkeletons";
 import { AsyncErrorPanel, AsyncLiveStatus } from "@/components/states/AsyncState";
@@ -36,6 +37,7 @@ const Dashboard: React.FC = () => {
 
   // Milestone 6 §3.8: role → UI gating. Cosmetic only — the server enforces.
   const access = useTripAccess(selectedTrip, user?._id);
+  const journeysEnabled = !!user && creation.data?.navigation === true;
   const tripsWithRequests = trips.filter((trip) => trip.role === "owner" && (trip.pendingJoinRequests ?? 0) > 0);
 
   // Fetch all user trips on mount
@@ -535,7 +537,7 @@ const Dashboard: React.FC = () => {
                 <Button variant="outline" onClick={() => {
                   setSelectedTrip(null);
                   navigate(location, { replace: true, state: null });
-                }}>Back to my trips</Button>
+                }}>{journeysEnabled ? "Back to my journeys" : "Back to my trips"}</Button>
               </section>
             ) : (
             <ItineraryDisplay
@@ -582,7 +584,7 @@ const Dashboard: React.FC = () => {
           </div>
         ) : (
           /* ALL TRIPS LIBRARY (GRID & LIST) VIEW */
-          <>
+          <Journeys trips={trips} userId={journeysEnabled ? user?._id : undefined} open={handleSelectTrip}>
             {creation.showCreation && (
               <div className="mx-auto mb-5 max-w-6xl">
                 <Button asChild><Link to="/fellowships/new">Start a fellowship</Link></Button>
@@ -605,6 +607,7 @@ const Dashboard: React.FC = () => {
               </section>
             ) : null}
             <MyTripsView
+              heading={journeysEnabled ? "All trips" : undefined}
               trips={trips}
               deletedTrips={deletedTrips}
               onSelectTrip={handleSelectTrip}
@@ -617,7 +620,7 @@ const Dashboard: React.FC = () => {
               canDeleteTrip={(trip) => !trip.isIdeaDraft}
               travelPageHandle={user?.handle}
             />
-          </>
+          </Journeys>
         )}
       </main>
     </div>

@@ -2966,6 +2966,13 @@ class ApiClient {
     });
   }
 
+  sentIntroductions(page: number) {
+    return this.request<{
+      items: { tripId: string; request: TripJoinRequest; isMember: boolean }[];
+      hasMore: boolean;
+    }>("/api/fellowships/me/introductions?page=" + page);
+  }
+
   /** My latest request for this trip plus membership flags. */
   async getJoinRequestState(
     tripId: string
@@ -3172,9 +3179,9 @@ class ApiClient {
   // Discussion extras (Milestone 7, F8a/F8b).
   /** The caller's read marker + unread count (server truth; seeds the FAB badge). */
   async getTripReadState(
-    id: string
+    id: string, idea = false
   ): Promise<{ success: boolean; lastReadAt: string; unread: number }> {
-    return this.request(`/api/itinerary/${id}/comments/read-state`);
+    return this.request(`/api/itinerary/${id}/comments/read-state` + (idea ? '?ideas=1' : ''));
   }
 
   /** Marks the whole stream read up to now (flushed when a chat surface opens). */
