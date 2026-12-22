@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAgencyAuth } from '@/context/AgencyAuthContext';
-import { useAgencyEnabled } from '@/hooks/useAgencyEnabled';
 import { api } from '@/services/api';
 import type { AgencyPublicTenant } from '@/types';
 
@@ -80,7 +79,6 @@ const PROMISES = [
 const AgencyLogin: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const enabled = useAgencyEnabled();
   const { signin, isAuthenticated, loading: authLoading } = useAgencyAuth();
 
   const queryWorkspace = (searchParams.get('workspace') ?? '').trim().toLowerCase();
@@ -158,39 +156,12 @@ const AgencyLogin: React.FC = () => {
     }
   };
 
-  if (enabled === null || authLoading) {
+  if (authLoading) {
     return (
       <div className="grid min-h-screen place-items-center bg-agency-canvas">
         <div className="flex items-center gap-2 text-sm text-agency-muted">
           <Loader2 className="h-4 w-4 animate-spin" />
           Checking agency workspace...
-        </div>
-      </div>
-    );
-  }
-
-  if (!enabled) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-agency-canvas px-4">
-        <div className="w-full max-w-md rounded-2xl border border-agency-line bg-agency-panel p-8 text-center shadow-sm">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-agency-accent-soft text-agency-accent-ink">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <div className="mt-4 space-y-1.5">
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-agency-ink">
-              Agency workspace is not enabled
-            </h1>
-            <p className="text-sm leading-6 text-agency-muted">
-              This private pilot feature is currently switched off. Your
-              personal trips and messages are unchanged.
-            </p>
-          </div>
-          <Button
-            asChild
-            className="mt-6 h-11 w-full rounded-lg bg-agency-accent text-agency-accent-foreground hover:bg-agency-accent/90"
-          >
-            <Link to="/dashboard">Back to my trips</Link>
-          </Button>
         </div>
       </div>
     );

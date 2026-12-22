@@ -1,11 +1,8 @@
 import React from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { Building2, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Navigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { AgencyProvider } from '@/context/AgencyContext';
 import { useAgencyAuth } from '@/context/AgencyAuthContext';
-import { useAgencyEnabled } from '@/hooks/useAgencyEnabled';
 import AgencyLayout from './AgencyLayout';
 import AgencyPasswordChange from './AgencyPasswordChange';
 
@@ -19,40 +16,15 @@ import AgencyPasswordChange from './AgencyPasswordChange';
  * a new one before the tenant API becomes reachable.
  */
 const AgencyApp: React.FC = () => {
-  const enabled = useAgencyEnabled();
   const { isAuthenticated, loading, mustChangePassword } = useAgencyAuth();
 
-  if (enabled === null || loading) {
+  if (loading) {
     return (
       <div className="grid min-h-screen place-items-center bg-muted dark:bg-background">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           Checking agency workspace...
         </div>
-      </div>
-    );
-  }
-
-  if (!enabled) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-muted px-4 dark:bg-background">
-        <Card className="w-full max-w-md">
-          <CardContent className="space-y-4 p-8 text-center">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground dark:bg-background">
-              <Building2 className="h-6 w-6" />
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-xl font-semibold">Agency workspace is not enabled</h1>
-              <p className="text-sm text-muted-foreground">
-                This private pilot feature is currently switched off. Your
-                personal trips and messages are unchanged.
-              </p>
-            </div>
-            <Button asChild className="w-full">
-              <Link to="/dashboard">Back to my trips</Link>
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     );
   }
