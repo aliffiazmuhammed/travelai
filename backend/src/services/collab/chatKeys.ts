@@ -39,6 +39,7 @@ export interface ChatKeySlot {
 
 /** What a client receives for `GET /:id/chat/keys`. */
 export interface ChatKeyState {
+  rotationRequired?: boolean;
   /** Current epoch (absent when the trip has no key yet). */
   epoch?: number;
   /**
@@ -350,6 +351,9 @@ export async function getTripChatKeyState(
       : Promise.resolve([]),
   ]);
 
+  if (trip.isIdeaDraft && doc && (doc.generation ?? 0) !== (trip.chatGeneration ?? 0)) {
+    return { ...projectKeyState(null, users as any, viewerId), epoch: doc.epoch, rotationRequired: true };
+  }
   return projectKeyState(doc, users as any, viewerId);
 }
 
@@ -377,6 +381,7 @@ export async function setTripChatKeys(
     await TripChatKey.create({
       tripId: new Types.ObjectId(tripId),
       epoch: input.epoch,
+      ...(trip.isIdeaDraft && { generation: trip.chatGeneration ?? 0 }),
       envelopes: new Map(Object.entries(input.envelopes)),
       createdBy: new Types.ObjectId(callerId),
     });
@@ -419,7 +424,7 @@ export async function addTripChatEnvelopes(
     throw new AppError('This trip has no chat key yet — bootstrap it first.', 404);
   }
 
-  if (doc.epoch !== expectedEpoch) {
+  if ((trip.isIdeaDraft && (doc.generation ?? 0) !== (trip.chatGeneration ?? 0)) || doc.epoch !== expectedEpoch) {
     throw new AppError('The chat key epoch changed. Fetch the current key before adding envelopes.', 409);
   }
   const fields: Record<string, string> = {};

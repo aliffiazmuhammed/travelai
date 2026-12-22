@@ -66,6 +66,7 @@ const envSchema = z.object({
   TRIP_MAX_MEMBERS: z.coerce.number().positive().default(25),
   FELLOWSHIP_REMINDER_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   FELLOWSHIP_RENEWAL_GRACE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  ENABLE_FELLOWSHIP_NAVIGATION: z.string().optional().transform(parseBooleanFlag),
   ENABLE_FELLOWSHIP_RECRUITMENT: z.string().optional().transform(parseBooleanFlag),
   ENABLE_FELLOWSHIP_CREATION: z.string().optional().transform(parseBooleanFlag),
   INVITE_TTL_HOURS: z.coerce.number().positive().default(168),

@@ -112,8 +112,28 @@ export function assertLeave(trip: any, userId: string): void {
   const members = (trip.members || []) as Array<any>;
   const me = members.find((entry) => String(entry?.userId) === String(userId));
   if (me?.role === 'owner') {
+    if (trip.isIdeaDraft) throw new AppError('Hosts must stay in the group. Close recruitment from My trips.', 409);
     throw new AppError('Transfer ownership to someone else before leaving the trip.', 409);
   }
+}
+
+export async function stillInFellowship(tripId: string, userId: string) {
+  return !!await Trip.exists({ _id: tripId, isDeleted: false, isIdeaDraft: true, 'members.userId': userId });
+}
+
+// Match the roster revision so a concurrent admission or promotion cannot be overwritten.
+export async function departFellowship(trip: any, userId: string) {
+  const updated = await Trip.findOneAndUpdate({
+    _id: trip._id, rev: trip.rev, isIdeaDraft: true, workspace: 'personal', isDeleted: false,
+    members: { $elemMatch: { userId, role: { $ne: 'owner' } } },
+  }, {
+    $pull: { members: { userId } },
+    $unset: { 'participants.$[person].userId': '' },
+    $inc: { chatGeneration: 1 },
+  }, { new: true, arrayFilters: [{ 'person.userId': new Types.ObjectId(userId) }] });
+  if (!updated) throw new AppError('Membership changed. Refresh the group and try again.', 409);
+  emitTripUpdated(String(trip._id));
+  return updated;
 }
 
 export interface TransferInput {

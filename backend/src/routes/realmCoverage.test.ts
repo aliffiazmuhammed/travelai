@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fellowshipRouter from './fellowships.routes.js';
 import authRouter from './auth.routes.js';
 import invitesRouter from './invites.routes.js';
 import itineraryRouter from './itinerary.routes.js';
@@ -79,6 +80,14 @@ test('every non-public personal auth route uses protectPersonal', () => {
     [],
     'Personal auth routes must use protectPersonal'
   );
+});
+
+test('fellowship rollout keeps only config and discovery public and protects every write', () => {
+  const routes = routeLayers(fellowshipRouter);
+  const publicReads = routes.filter(layer => !guarded(layer))
+    .map(layer => pathOf(layer) + ' ' + Object.keys(layer.route!.methods).join(','));
+  assert.deepEqual(publicReads, ['/config get', '/ get', '/:id get']);
+  for (const layer of routes.filter(guarded)) assert.equal(guardKind(layer), 'personal', pathOf(layer));
 });
 
 test('every trip-invite route uses protectPersonal', () => {
@@ -212,7 +221,7 @@ test('a traveller’s own enquiry history and thread are personal-realm only', (
   const layers = routeLayers(enquiriesRouter);
   assert.deepEqual(
     layers.map((layer) => `${pathOf(layer)} ${Object.keys(layer.route?.methods ?? {})}`),
-    ['/ get', '/summary get', '/events get', '/:id/read post', '/:id get', '/:id/messages post'],
+    ['/ get', '/summary get', '/events get', '/:id/read post', '/:id/trip-access/accept post', '/:id get', '/:id/messages post'],
     'The consumer side owns the history, its badge summary, the live stream, the thread and one read receipt; the write is public and lives on the directory router, guest replies on the conversation router'
   );
   assert.deepEqual(

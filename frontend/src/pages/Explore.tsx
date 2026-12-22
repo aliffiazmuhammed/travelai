@@ -507,7 +507,7 @@ const Explore = () => {
             that's still ahead, or borrow the plan from a trip that's already
             happened — the copy is yours to change.
           </p>
-          {config.data?.recruitment && (
+          {config.showDiscovery && (
             <Button asChild variant="outline" className="mt-5 rounded-full">
               <Link to="/fellowships">Find a fellowship <ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
             </Button>

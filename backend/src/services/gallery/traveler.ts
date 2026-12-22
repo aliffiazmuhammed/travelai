@@ -33,7 +33,7 @@ export async function loadTravelerProfile(
     status: 'active',
     'profile.handle': handle,
   })
-    .select('name avatarUrl profile')
+    .select('name avatarUrl profile travelStyle')
     .lean();
 
   if (!user) {

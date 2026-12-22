@@ -1,3 +1,4 @@
+import { StylePreview } from "@/components/TravelStyle";
 import { useInvitationExpired } from "./useInvitationExpired";
 import { SafetyActions } from "./FellowshipSafety";
 import { useState } from "react";
@@ -70,6 +71,7 @@ export function IntroductionQueue({ trip, enabled, onDecision }: {
                 {requester?.handle && <Link className="text-sm underline" to={"/travelers/" + encodeURIComponent(requester.handle)}>@{requester.handle}</Link>}
               </div>
             </div>
+            <StylePreview style={requester?.travelStyle} />
             <p className="whitespace-pre-wrap break-words">{message}</p>
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy || !open || count >= capacity} onClick={() => void decide(_id, true)}>Accept</Button>

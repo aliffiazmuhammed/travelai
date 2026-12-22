@@ -736,6 +736,7 @@ export interface ChatKeyMember {
 
 export interface ChatKeysState {
   /** Current conversation-key epoch; absent until the first bootstrap. */
+  rotationRequired?: boolean;
   epoch?: number;
   /** The caller's first envelope (base64) — kept for older clients. */
   mine?: string;

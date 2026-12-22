@@ -478,10 +478,15 @@ export function useTripChatCrypto(
     check();
     const state = await api.getTripChatKeys(tripId!, idea);
     check();
+    if (state.rotationRequired) {
+      session.held = null;
+      session.epoch = state.epoch ?? null;
+      return state;
+    }
     await adoptState(identity, state, check);
     check();
     return state;
-  }, [tripId, adoptState, idea]);
+  }, [tripId, adoptState, idea, session]);
 
   const getIdentity = useCallback(async (check: CheckScope, publish = false) => {
     check();
@@ -548,7 +553,7 @@ export function useTripChatCrypto(
       const identity = await getIdentity(check, true);
       if (!identity) return;
       const state = await fetchCurrent(identity, check);
-      if (!state.epoch) await mintEpoch(identity, state, check);
+      if (!state.epoch || state.rotationRequired) await mintEpoch(identity, state, check);
       else await healSlots(identity, state, check);
       await syncBackup(check);
     } catch (error) {
@@ -721,7 +726,8 @@ export function useTripChatCrypto(
     const identity = await getIdentity(check);
     if (!identity) return { body: plaintext, e2ee: false };
     // Rotation can happen between polls: confirm current state for every send.
-    await fetchCurrent(identity, check);
+    const state = await fetchCurrent(identity, check);
+    if (state.rotationRequired) await mintEpoch(identity, state, check);
     const held = session.held;
     if (!held) {
       if (session.epoch === 0) return { body: plaintext, e2ee: false };
@@ -738,7 +744,7 @@ export function useTripChatCrypto(
     // Optimistic-send hints only, not another unbounded plaintext cache.
     if (session.sentBodies.size > 32) session.sentBodies.delete(session.sentBodies.keys().next().value!);
     return { body, e2ee: true };
-  }), [serialize, enabled, tripId, currentUserId, session, getIdentity, fetchCurrent]);
+  }), [serialize, enabled, tripId, currentUserId, session, getIdentity, fetchCurrent, mintEpoch]);
 
   const rememberPlaintext = useCallback((rowId: string, plaintext: string) => {
     if (!isCurrent()) return;

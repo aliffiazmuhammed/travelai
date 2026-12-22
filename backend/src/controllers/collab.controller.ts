@@ -1,6 +1,5 @@
 import { Request, Response } from 'express';
 import TripInvite from '../models/TripInvite.js';
-import Trip from '../models/Trip.js';
 import User from '../models/User.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AppError } from '../utils/AppError.js';
@@ -8,6 +7,7 @@ import { AuthenticatedRequest } from '../types/index.js';
 import { tripContext } from '../middleware/tripAccess.middleware.js';
 import type { TripRole } from '../services/collab/access.js';
 import {
+  appliedEnquiryHashes,
   createTripInvite,
   linkOriginHints,
   projectInvite,
@@ -17,6 +17,8 @@ import {
 } from '../services/collab/invites.js';
 import {
   assertLeave,
+  departFellowship,
+  stillInFellowship,
   assertMemberRemoval,
   assertRoleChange,
   linkParticipant,
@@ -90,6 +92,10 @@ export const leaveTrip = catchAsync(
     const userId = String(req.userId);
 
     assertLeave(trip, userId);
+    if (trip.isIdeaDraft) {
+      await departFellowship(trip, userId);
+      return res.status(200).json({ success: true, message: 'You have left this fellowship.' });
+    }
 
     const index = (trip.members as any[]).findIndex(
       (member) => String(member?.userId) === userId
@@ -136,6 +142,10 @@ export const removeMember = catchAsync(
     const { trip } = tripContext(req);
     const targetUserId = String(req.params.userId);
     assertMemberRemoval(trip, targetUserId);
+    if (trip.isIdeaDraft) {
+      const updated = await departFellowship(trip, targetUserId);
+      return res.status(200).json({ success: true, members: await projectMembers(updated, String(req.userId), 'owner') });
+    }
 
     const index = (trip.members as any[]).findIndex(
       (member) => String(member?.userId) === targetUserId
@@ -222,7 +232,7 @@ export const listTripInvites = catchAsync(
       .sort({ createdAt: -1 })
       .limit(50);
     const applied = invites.some((invite) => invite.enquiryId)
-      ? (await Trip.findById(trip._id).select('+appliedEnquiryInviteHashes').lean())?.appliedEnquiryInviteHashes
+      ? await appliedEnquiryHashes(trip._id)
       : undefined;
 
     res.status(200).json({
@@ -643,7 +653,15 @@ export const subscribeTripEvents = async (req: AuthenticatedRequest, res: Respon
   };
 
   const unsubscribe = subscribe((eventTripId, event) => {
-    if (eventTripId === tripId) writeEvent(event);
+    if (eventTripId !== tripId || res.writableEnded) return;
+    if (!trip.isIdeaDraft) return writeEvent(event);
+    // Check even on other workers' streams and on the periodic presence frame.
+    void stillInFellowship(tripId, userId)
+      .then(member => {
+        if (res.writableEnded) return;
+        if (member) writeEvent(event);
+        else res.end();
+      }).catch(() => res.end());
   });
 
   // Initial presence snapshot so avatars appear immediately.
@@ -658,7 +676,15 @@ export const subscribeTripEvents = async (req: AuthenticatedRequest, res: Respon
 
   // Roster broadcast timer: catches TTL expiries that no heartbeat retriggers.
   const presenceTimer = setInterval(announce, PRESENCE_ANNOUNCE_MS);
-  const keepAlive = setInterval(() => res.write(':ping\n\n'), PRESENCE_BROADCAST_MS);
+  const keepAlive = setInterval(() => {
+    if (!trip.isIdeaDraft) return void res.write(':ping\n\n');
+    void stillInFellowship(tripId, userId)
+      .then(member => {
+        if (res.writableEnded) return;
+        if (member) res.write(':ping\n\n');
+        else res.end();
+      }).catch(() => res.end());
+  }, PRESENCE_BROADCAST_MS);
 
   const cleanup = () => {
     clearInterval(presenceTimer);

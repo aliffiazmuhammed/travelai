@@ -127,6 +127,7 @@ export interface GalleryTrip extends GalleryTripSummary {
 }
 
 export interface GalleryTravelerProfile {
+  travelStyle?: import("./travelStyle").VisibleStyle;
   handle: string;
   name: string;
   bio: string;
@@ -210,6 +211,7 @@ export type JoinRequestStatus = 'pending' | 'approved' | 'declined' | 'withdrawn
  * photo only — the server never sends an email on this surface.
  */
 export interface JoinRequester {
+  travelStyle?: import("./travelStyle").VisibleStyle;
   id: string;
   label: string;
   handle?: string;

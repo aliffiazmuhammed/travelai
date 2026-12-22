@@ -30,7 +30,7 @@ export async function previewChat(api: express.Express, id: string,
       });
       app.post('/__finish', (_req, res) => { res.sendStatus(204); finish(); });
       app.get('/api/auth/me', (_req, res) => {
-        res.json({ success: true, user: { _id: String(oid), name, email: name + '@example.test' } });
+        res.json({ success: true, user: { _id: String(oid), name, ...(process.env.PREVIEW_STYLE === '1' && { handle: 'trail_' + name }), email: name + '@example.test' } });
       });
       app.get('/api/health', (_req, res) => { res.json({ collab: { sse: true } }); });
       app.use(api);

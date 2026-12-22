@@ -101,8 +101,8 @@ const Hero = ({
               size="lg"
               className="w-full rounded-full px-6 text-sm font-bold sm:w-auto"
             >
-              <Link to={creation.data?.recruitment ? "/fellowships" : "/explore"}>
-                {creation.data?.recruitment ? "Find a fellowship" : "Explore real trips"}
+              <Link to={creation.showDiscovery ? "/fellowships" : "/explore"}>
+                {creation.showDiscovery ? "Find a fellowship" : "Explore real trips"}
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -112,7 +112,7 @@ const Hero = ({
               size="lg"
               className="w-full rounded-full border-primary/30 bg-transparent px-6 text-sm font-bold text-primary hover:bg-primary/5 sm:w-auto"
             >
-              {creation.data?.enabled ? <Link to="/fellowships/new">Start a fellowship</Link> : <Link to="/plan">Start planning</Link>}
+              {creation.showCreation ? <Link to="/fellowships/new">Start a fellowship</Link> : <Link to="/plan">Start planning</Link>}
             </Button>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-muted-foreground">

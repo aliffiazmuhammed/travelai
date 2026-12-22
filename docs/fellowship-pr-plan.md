@@ -6,6 +6,8 @@ Start with **PR 01**. Complete **01–09** for the first internal demonstration.
 
 ## How to use this checklist
 
+Phases 01–14 share one consolidated GitHub pull request. From phase 15 onward, use a separate branch and GitHub pull request for each phase. Link the PR beside its checklist heading and identify any unmerged dependency in the description.
+
 - Each numbered item is one proposed pull request, not a GitHub PR number. Copy its subtasks and acceptance test into the PR description. Check it off only after merging and recording verification. S means a focused change. M means one behaviour crossing several modules.
 - Follow the listed dependencies. Numbers give a conservative default sequence. Shared modules still need coordinated reviews. After 05, basic browsing and introductions can proceed separately against a fixed projection. After 15 and 11, mobile discovery can proceed alongside web planning once the API is stable.
 - Paths are shorthand for existing files under backend/src, frontend/src and mobile/src. New surfaces are proposals. Trace exact call sites before coding. Section numbers refer to the product roadmap.
@@ -232,24 +234,30 @@ Roadmap §§4–6, 8 · No public recruitment until these checks pass.
 ### PR 12 — Leave, remove and protect ownership
 
 **M** · Depends on 09 · Verify **BW**  
-**Code** — collab/members.ts, access.ts, presence.ts, chatKeys.ts, TripMembers.tsx
+**Code** — collab/members.ts, collab.controller.ts, chatKeys.ts, User.ts, FellowshipSafety.tsx, useTripChatCrypto.ts
 
-- [ ] Expose leave and removal with balance warnings. Revoke private reads, real-time subscriptions and future keys.
-- [ ] Guard sole-owner departure, document supported transfer or closure and exercise owner account deletion.
-- [ ] **Acceptance** — Removed users lose future access. Accounting history remains intact. No ownerless recruiting group survives deletion.
+- [x] Expose leave and removal with balance warnings. Revoke private reads, real-time subscriptions and future keys.
+- [x] Guard sole-owner departure, document supported transfer or closure and exercise owner account deletion.
+- [x] **Acceptance** — Removed users lose future access. Accounting history remains intact. No ownerless recruiting group survives deletion.
 
-**Watch for** — Do not promise erasure of previously seen content. Require consent for transfers.
+**Verified locally.** The MongoDB journey covers departure, host-only removal, a live stream disconnect, denied private reads, required key rotation, preserved expenses and support deletion. Browser checks covered the leave warning, host removal, the updated roster and denied chat access after reload.
+
+**Members and safety.** In group chat, a traveller can leave and the host can remove a non-owner. Check balances before confirming. Departure unlinks the account from its participant row, preserving expense references and amounts. Previously saved messages and keys may remain on devices. Current members must generate a new group key before sending more encrypted messages.
+
+**Ownership during the pilot.** Hosts can close recruitment from My trips. This preserves the group and does not let the host leave. Transfers stay disabled until the recipient can explicitly consent. Blocking alone does not remove a member.
+
+**Support deletion.** A deletion request only opens a support case. When fulfilling it, use the User model's deleteOne with an explicit account _id or findByIdAndDelete. These paths close hosted invitations and pending introductions without assigning another host. Raw database deletes and bulk operations bypass these hooks. Verify that the host has no open invitations before resolving the case.
 
 ### PR 13 — Rehearse the internal release and rollback
 
 **S** · Depends on 10, 11, 12 · Verify **V**  
-**Code** — backend/src/config, App.tsx, existing route coverage tests, docs
+**Code** — backend/src/config, fellowships.routes.ts, collab/invites.ts, useFellowshipConfig.ts, Navbar.tsx, Hero.tsx, route coverage tests
 
-- [ ] Separate creation, recruitment and default-navigation controls. Document switch combinations and support actions.
-- [ ] Run two members plus an outsider through the full flow, then disable new recruitment and restore old navigation.
-- [ ] **Acceptance** — Old plans remain reachable. Existing groups retain a direct entry, pending receipts remain readable and disabled writes fail consistently.
+- [x] Separate creation, recruitment and default-navigation controls. Document switch combinations and support actions.
+- [x] Run two members plus an outsider through the full flow, then disable new recruitment and restore old navigation.
+- [x] **Acceptance** — Old plans remain reachable. Existing groups retain a direct entry, pending receipts remain readable and disabled writes fail consistently.
 
-**Watch for** — Keep external rollout off. Record rollback owner and failed-approval recovery steps.
+**Internal rehearsal.** [Switch matrix, rollback owner and approval recovery](fellowship-release.md). The host and accepted traveller retained private access after all three switches were disabled. The outsider could still see their pending receipt and could not open chat. The homepage restored Explore and Start planning, and My trips retained the legacy itinerary. Stale recruitment and creation requests returned 404. No external switches were enabled.
 
 <a id="m3"></a>
 
@@ -262,11 +270,15 @@ Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, th
 **M** · Depends on 13 · Verify **BW**  
 **Code** — User.ts, gallery/traveler.ts, Profile.tsx, TravelerProfile.tsx
 
-- [ ] Add optional pace, languages, interests and coarse origin with visibility controls.
-- [ ] Show public profile and introduction previews. Default other members to counts only.
-- [ ] **Acceptance** — A guest sees only selected fields. Hidden city, email and phone stay out of payloads and filters.
+- [x] Add optional pace, languages, interests and coarse origin with visibility controls.
+- [x] Show public profile and introduction previews. Default other members to counts only.
+- [x] **Acceptance** — A guest sees only selected fields. Hidden city, email and phone stay out of payloads and filters.
 
-**Watch for** — Avoid inferred identity or trust badges.
+**Verified locally.** All 1,160 backend tests, both typechecks, the web build and bundle budgets passed. The browser showed public pace and interests, introduction-only languages and a private city. The MongoDB journey checked anonymous reads, revoked permissions and hidden-city searches.
+
+**Consent.** In Profile → Public page → How you travel, save preferences separately from the handle and bio. Each field starts private. Public selections appear on the profile and hosted invitation detail. Introduction selections appear in a host’s pending queue, including previously sent requests. A public profile remains accessible through the handle even if a field is omitted from the introduction. Clearing a value also clears its permissions. No compatibility score or location inference is used.
+
+**Privacy and rollback.** The owner-only settings are excluded from ordinary account queries. Guest and host responses use separate allowlists. Search still matches invitation destinations only. Previously seen information cannot be recalled. To roll back, remove the presentation and restore the previous public projections without deleting stored preferences. A missing or invalid permission set exposes nothing.
 
 ### PR 15 — Match by availability and travel style
 

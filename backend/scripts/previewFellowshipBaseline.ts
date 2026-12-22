@@ -44,7 +44,7 @@ app.post('/api/auth/signin', (_req, res) => {
   res.cookie('fixture', user._id, { httpOnly: true, sameSite: 'strict' }).json({ success: true, user, token: 'preview-only' });
 });
 // Memory-only UI preview. The separate integration suite exercises actual writes.
-app.get('/api/fellowships/config', (_req, res) => { res.json({ enabled: true, recruitment: true, capacityLimit: 8 }); });
+app.get('/api/fellowships/config', (_req, res) => { res.json({ enabled: true, recruitment: true, navigation: true, capacityLimit: 8 }); });
 app.post('/api/fellowships/:id/recruitment', express.json(), (req, res) => {
   const row = ideas.get(req.params.id);
   if (!row || row.rev !== req.body.baseRev) { res.sendStatus(409); return; }

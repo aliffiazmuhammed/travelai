@@ -583,7 +583,7 @@ const Dashboard: React.FC = () => {
         ) : (
           /* ALL TRIPS LIBRARY (GRID & LIST) VIEW */
           <>
-            {creation.data?.enabled && (
+            {creation.showCreation && (
               <div className="mx-auto mb-5 max-w-6xl">
                 <Button asChild><Link to="/fellowships/new">Start a fellowship</Link></Button>
               </div>

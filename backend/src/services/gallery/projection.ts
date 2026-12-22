@@ -1,3 +1,4 @@
+import { visibleStyle, type VisibleStyle } from '../../schemas/travelStyle.js';
 /**
  * Public gallery projections (Milestone 8 G1).
  *
@@ -31,6 +32,7 @@ export interface GalleryPublisher {
 }
 
 export interface GalleryProfileSource {
+  travelStyle?: unknown;
   name?: string;
   avatarUrl?: string;
   profile?: { handle?: string; bio?: string };
@@ -112,6 +114,7 @@ export interface GalleryTrip extends GalleryTripSummary {
 }
 
 export interface GalleryTravelerProfile {
+  travelStyle?: VisibleStyle;
   handle: string;
   name: string;
   bio: string;
@@ -459,6 +462,7 @@ export function projectTravelerProfile(
     handle: publisher.handle,
     name: publisher.name,
     bio: asText(user?.profile?.bio),
+    ...visibleStyle(user?.travelStyle, 'publicFields'),
     trips: (Array.isArray(trips) ? trips : []).map((trip) =>
       projectGalleryTripSummary(trip, publisher)
     ),

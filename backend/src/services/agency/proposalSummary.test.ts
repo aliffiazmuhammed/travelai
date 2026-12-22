@@ -140,7 +140,9 @@ test('a version is settled when another quote on its trip is accepted', async ()
 
 test('the summary keeps its exact key set', async () => {
   const [first] = await listProposalsForEnquiry(row);
+  assert.equal(typeof first.acceptancePending, 'boolean');
   assert.deepEqual(Object.keys(first).sort(), [
+    'acceptancePending',
     'acceptedAt',
     'agency',
     'createdAt',

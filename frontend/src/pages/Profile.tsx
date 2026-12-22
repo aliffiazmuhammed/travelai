@@ -1,3 +1,4 @@
+import { TravelStyleEditor } from "@/components/TravelStyle";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -327,7 +328,7 @@ const Profile = () => {
   const [blocks, setBlocks] = useState<BlockedAccount[]>([]);
   const [blocksBusy, setBlocksBusy] = useState<string | null>(null);
   const [section, setSection] = useState<"account" | "public" | "activity">(
-    "account"
+    window.location.hash === "#travel-style" ? "public" : "account"
   );
 
   // Sent enquiries (Milestone 9). Anonymous submissions cannot be listed, so
@@ -1137,6 +1138,7 @@ const Profile = () => {
                     : "You need a handle before publishing a trip. Leaving it empty removes it."}
                 </p>
               </form>
+              <TravelStyleEditor key={user._id} userId={user._id} />
             </section>
 
             <aside className="min-w-0">

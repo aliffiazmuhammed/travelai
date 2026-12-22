@@ -21,7 +21,7 @@ import {
   type PasswordPolicy,
 } from "@/lib/passwordPolicy";
 import { cn } from "@/lib/utils";
-import { safeAuthReturn } from "@/lib/fellowshipDraft";
+import { safeAuthReturn } from "@/lib/safeAuthReturn";
 
 type FieldErrors = {
   name?: string;

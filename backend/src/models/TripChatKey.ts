@@ -29,6 +29,7 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 export interface ITripChatKey extends Document {
   tripId: Types.ObjectId;
   /** 1 = bootstrap; higher = rotation. Monotonic per trip. */
+  generation?: number;
   epoch: number;
   /** userId (hex string) → base64 envelope (the conversation key wrapped for that member). */
   envelopes: Map<string, string>;
@@ -46,6 +47,7 @@ const tripChatKeySchema = new Schema<ITripChatKey>(
       required: true,
       index: true,
     },
+    generation: Number,
     epoch: {
       type: Number,
       required: true,

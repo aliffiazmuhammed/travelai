@@ -1,3 +1,4 @@
+import { StylePreview } from "@/components/TravelStyle";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -245,6 +246,7 @@ const TravelerProfile = () => {
                   <p className="text-sm font-medium text-muted-foreground">
                     @{traveler.handle}
                   </p>
+                  <StylePreview style={traveler.travelStyle} />
                   {traveler.bio && (
                     <p
                       className="line-clamp-2 max-w-xl text-sm leading-relaxed text-foreground/80"

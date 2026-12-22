@@ -10,13 +10,14 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import mongoose from 'mongoose';
 import { protectPersonal } from '../src/middleware/auth.middleware.js';
+import travelersRouter from '../src/routes/travelers.routes.js';
 import { publishChatKey } from '../src/controllers/auth.controller.js';
 import { validate } from '../src/middleware/validate.middleware.js';
 import { publishChatKeySchema } from '../src/schemas/chatKey.schema.js';
 import Trip from '../src/models/Trip.js';
 import User from '../src/models/User.js';
 import TripInvite from '../src/models/TripInvite.js';
-import { hashToken, redeemInvite } from '../src/services/collab/invites.js';
+import { hashToken, previewInvite, redeemInvite } from '../src/services/collab/invites.js';
 import { approveJoinRequest, getJoinRequestState } from '../src/services/gallery/joinRequests.js';
 import TripJoinRequest from '../src/models/TripJoinRequest.js';
 import { errorHandler } from '../src/middleware/error.middleware.js';
@@ -83,12 +84,16 @@ test('a private idea becomes a two-person discussion without publishing a trip',
       status: 'active', tokenVersion: 0, profile: { handle: 'trail_' + name },
     });
   }
+  const previousNavigation = env.ENABLE_FELLOWSHIP_NAVIGATION;
+  t.after(() => { env.ENABLE_FELLOWSHIP_NAVIGATION = previousNavigation; });
+  env.ENABLE_FELLOWSHIP_NAVIGATION = true;
   const originalFlag = env.ENABLE_FELLOWSHIP_CREATION;
   t.after(() => { env.ENABLE_FELLOWSHIP_CREATION = originalFlag; });
   const app = express();
   app.use(express.json(), cookieParser(), verifyCsrf);
   app.put('/api/auth/chat-key', protectPersonal, validate(publishChatKeySchema), publishChatKey);
   app.use('/api/fellowships', fellowshipRouter);
+  app.use('/api/travelers', travelersRouter);
   app.use('/api/itinerary', itineraryRouter);
   app.use('/api/reports', reportsRouter);
   app.use('/api/blocks', blocksRouter);
@@ -355,7 +360,109 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   await call('outsider', discussion, 404);
 
   const stale = (await call('outsider', path, 201, { message: 'Another weekend?' })).request;
+  // Rehearse an operational rollback without restarting the database or modifying the group.
+  const styleUrl = endpoint + '/me/style';
+  const preferences = { pace: 'relaxed', languages: 'English, Tamil', interests: 'Hiking',
+    origin: 'Mysuru', publicFields: ['pace'], introductionFields: ['languages'] };
+  const putStyle = (token: string, style: object) => fetch(styleUrl, { method: 'PUT',
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(style) });
+  const visitorToken = personal(String(outsider));
+  assert.equal((await fetch(styleUrl)).status, 401);
+  assert.equal((await putStyle(agencyToken, preferences)).status, 401);
+  for (const invalid of [{ publicFields: ['email'] }, { interests: 'me@example.test' },
+    { origin: '9876543210' }, { phone: '123' }, { introductionFields: ['phone'] }]) {
+    assert.equal((await putStyle(visitorToken, { ...preferences, ...invalid })).status, 400);
+  }
+  assert.equal((await putStyle(visitorToken, preferences)).status, 200);
+  assert.equal((await putStyle(ownerToken, preferences)).status, 200);
+  const ownStyle = await fetch(styleUrl, { headers: { authorization: 'Bearer ' + visitorToken } });
+  assert.deepEqual((await ownStyle.json()).style, preferences);
+  assert.equal((await User.findById(outsider).lean())?.travelStyle, undefined);
+  const guestProfile = async () => {
+    const response = await fetch(new URL('/api/travelers/trail_outsider', base));
+    assert.equal(response.status, 200);
+    return (await response.json()).traveler;
+  };
+  const profile = await guestProfile();
+  assert.deepEqual(profile.travelStyle, { pace: 'relaxed' });
+  const publicInvite = await (await fetch(publicUrl)).json();
+  assert.deepEqual(publicInvite.travelStyle, { pace: 'relaxed' });
+  assert.equal(publicInvite.occupancy, 2);
+  assert.equal('members' in publicInvite, false);
+  const requester = async () => (await call('host', queue, 200)).requests[0].requester;
+  const sender = await requester();
+  assert.deepEqual(sender.travelStyle, { languages: 'English, Tamil' });
+  assert.doesNotMatch(JSON.stringify([profile, publicInvite, sender]), /Mysuru|@example.test|phone|publicFields|introductionFields|Hiking/i);
+  assert.deepEqual(await browse('?q=Mysuru'), empty);
+  assert.equal((await fetch(endpoint + '?origin=Mysuru')).status, 400);
+  if (process.env.PREVIEW_STYLE === '1') {
+    const { previewChat } = await import('./previewFellowshipChat.js');
+    await previewChat(app, id, identities, personal);
+  }
+  const hidden = { ...preferences, publicFields: [], introductionFields: [] };
+  assert.equal((await putStyle(visitorToken, hidden)).status, 200);
+  assert.equal((await putStyle(ownerToken, hidden)).status, 200);
+  assert.equal('travelStyle' in await guestProfile(), false);
+  assert.equal('travelStyle' in await requester(), false);
+  assert.equal('travelStyle' in await (await fetch(publicUrl)).json(), false);
   const beforePause = await Trip.findById(id).orFail();
+  const legacy = baseline().privateTrip;
+  legacy.userId = host;
+  legacy.members[0].userId = host;
+  await legacy.save();
+  const checkFlags = async (enabled: boolean, recruitment: boolean, navigation: boolean) => {
+    const response = await fetch(endpoint + '/config');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const flags = await response.json();
+    assert.deepEqual([flags.enabled, flags.recruitment, flags.navigation], [enabled, recruitment, navigation]);
+  };
+  const previewRelease = async (phase: string) => {
+    if (process.env.PREVIEW_ROLLBACK !== '1') return;
+    console.log('Rehearsal phase', phase);
+    const { previewChat } = await import('./previewFellowshipChat.js');
+    await previewChat(app, id, identities, personal);
+  };
+  await checkFlags(true, true, true);
+  await previewRelease('internal');
+  env.ENABLE_FELLOWSHIP_NAVIGATION = false;
+  await checkFlags(true, true, false);
+  assert.equal((await fetch(publicUrl)).status, 200);
+  env.ENABLE_FELLOWSHIP_RECRUITMENT = false;
+  await checkFlags(true, false, false);
+  assert.equal((await fetch(endpoint)).status, 404);
+  assert.equal((await fetch(publicUrl)).status, 404);
+  assert.equal((await toggle(true, beforePause.rev)).status, 404);
+  await call('host', path + 's/' + stale._id + '/approve?ideas=1', 404, {});
+  await call('outsider', path, 404, { message: 'Stale page' });
+  const rollbackToken = randomUUID();
+  const rollbackInvite = await TripInvite.create({ tokenHash: hashToken(rollbackToken),
+    tokenHint: rollbackToken.slice(0, 6), tripId: beforePause._id, role: 'commenter', kind: 'link',
+    createdBy: host, maxUses: 1, expiresAt: new Date(Date.now() + 60000) });
+  await assert.rejects(previewInvite(rollbackToken), { statusCode: 404 });
+  await assert.rejects(redeemInvite(rollbackToken, { id: String(outsider) }), { statusCode: 404 });
+  assert.equal((await TripInvite.findById(rollbackInvite._id).orFail()).acceptedBy.length, 0);
+  env.ENABLE_FELLOWSHIP_CREATION = false;
+  await checkFlags(false, false, false);
+  assert.equal((await save({ ...creation, attempt: randomUUID() })).status, 404);
+  assert.equal((await save(edit, ownerToken, id)).status, 404);
+  assert.equal((await call('host', '/' + legacy._id, 200)).title, legacy.title);
+  assert.deepEqual((await call('host', '', 200)).map((row: { _id: string }) => row._id), [String(legacy._id)]);
+  for (const who of ['host', 'applicant'] as const) {
+    assert.equal((await call(who, detail, 200))._id, id);
+    assert.equal((await call(who, discussion, 200)).comments.length, 2);
+    assert.equal((await call(who, keys, 200)).members.length, 2);
+  }
+  await call('outsider', discussion, 404);
+  const pendingReceipt = await call('outsider', path, 200);
+  assert.equal(pendingReceipt.request._id, stale._id);
+  assert.equal(pendingReceipt.request.status, 'pending');
+  assert.equal(pendingReceipt.joinable, false);
+  await previewRelease('rollback');
+  await Trip.collection.deleteOne({ _id: legacy._id });
+  env.ENABLE_FELLOWSHIP_RECRUITMENT = true;
+  await checkFlags(false, true, false);
+  assert.equal((await fetch(publicUrl)).status, 200);
+  env.ENABLE_FELLOWSHIP_CREATION = true;
   assert.equal((await toggle(false, beforePause.rev)).status, 200);
   await call('host', path + 's/' + stale._id + '/approve?ideas=1', 409, {});
   assert.equal((await toggle(true, beforePause.rev + 1)).status, 200);
@@ -491,6 +598,59 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     reviseIdea(String(cycle._id), owner, paused.rev, { ...idea, capacity })));
   assert.deepEqual(edits.map(result => result.status), ['rejected', 'fulfilled']);
   assert.equal((await Trip.findById(cycle._id).orFail()).members.length, 3);
+
+  // Use a separate host so deletion cannot affect the browser preview.
+  const departingHost = new mongoose.Types.ObjectId();
+  await User.collection.insertOne({ _id: departingHost, accountType: 'personal', name: 'Host',
+    status: 'active', tokenVersion: 0, email: String(departingHost) + '@example.test',
+    profile: { handle: 'departing_host' } });
+  const hostId = String(departingHost);
+  const payer = new mongoose.Types.ObjectId();
+  const groupTrip = await Trip.create({ userId: departingHost, isIdeaDraft: true, title: 'Departure test',
+    recruitment: 'open', recruitmentRound: 1,
+    fellowship: { destination: 'Coorg', introduction: 'Walk together this weekend.', capacity: 4 },
+    members: [{ userId: departingHost, role: 'owner' }, { userId: reporters[1], role: 'commenter' },
+      { userId: reporters[2], role: 'commenter' }],
+    participants: [{ _id: payer, name: 'Walker', userId: reporters[1] }],
+    expenses: [{ label: 'Bus fare', amount: 50, paidBy: String(payer) }] });
+  const groupUrl = base + '/' + groupTrip._id;
+  const remove = (actor: string, target: string) => fetch(groupUrl + '/members/' + target + '?ideas=1',
+    { ...signed(actor), method: 'DELETE' });
+  assert.equal((await remove(hostId, 'me')).status, 409);
+  assert.equal((await remove(hostId, hostId)).status, 409);
+  assert.equal((await remove(second, third)).status, 403);
+  const { default: TripChatKey } = await import('../src/models/TripChatKey.js');
+  await TripChatKey.create({ tripId: groupTrip._id, epoch: 1, createdBy: departingHost,
+    envelopes: new Map([[second, 'YWJj']]) });
+  const stream = await fetch(groupUrl + '/events?ideas=1', { ...signed(second), signal: AbortSignal.timeout(20000) });
+  assert.equal(stream.status, 200);
+  const endedStream = stream.text();
+  assert.equal((await remove(hostId, second)).status, 200);
+  assert.match(await endedStream, /:ok/);
+  for (const suffix of ['', '/members', '/comments', '/events', '/chat/keys']) {
+    const denied = await fetch(groupUrl + suffix + '?ideas=1', signed(second));
+    assert.equal(denied.status, 404, suffix);
+  }
+  const keyState = await (await fetch(groupUrl + '/chat/keys?ideas=1', signed(hostId))).json();
+  assert.equal(keyState.rotationRequired, true);
+  assert.equal(keyState.members.length, 2);
+  assert.equal((await remove(third, 'me')).status, 200);
+  assert.equal((await fetch(groupUrl + '/comments?ideas=1', signed(third))).status, 404);
+  const ledger = await Trip.findById(groupTrip._id).orFail();
+  assert.equal(ledger.members.length, 1);
+  assert.equal(ledger.participants[0].userId, undefined);
+  assert.equal(String(ledger.participants[0]._id), String(payer));
+  assert.equal(ledger.expenses[0].paidBy, String(payer));
+  assert.equal(ledger.expenses[0].amount, 50);
+  const orphanRequest = await TripJoinRequest.create({ tripId: groupTrip._id, requesterId: reporters[0],
+    source: 'fellowship', recruitmentRound: 1, message: 'Can I come?' });
+  const { requestAccountDeletion } = await import('../src/services/auth/deletionRequests.js');
+  await requestAccountDeletion(hostId, 'Test support flow');
+  assert.equal((await fetch(endpoint + '/' + groupTrip._id)).status, 200);
+  await User.deleteOne({ _id: departingHost });
+  assert.equal((await fetch(endpoint + '/' + groupTrip._id)).status, 404);
+  assert.equal((await Trip.findById(groupTrip._id).orFail()).recruitment, 'closed');
+  assert.equal((await TripJoinRequest.findById(orphanRequest._id).orFail()).recruitmentClosed, true);
 
   if (process.env.PREVIEW_SAFETY === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');

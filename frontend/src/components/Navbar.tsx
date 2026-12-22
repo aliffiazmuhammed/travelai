@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import TravellerCommandMenu, { commandIconFor } from "@/components/traveller/TravellerCommandMenu";
 import { SkipLink } from "@/components/a11y/SkipLink";
+import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import { useAuth } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useGalleryEnabled } from "@/hooks/useGalleryEnabled";
@@ -108,6 +109,7 @@ const Navbar = () => {
   // Milestone 8 G3: Explore is a content gate, not a feature flag. It appears
   // only once the gallery holds at least 5 published trips, so the link is never
   // offered to an empty room. Direct `/explore` links keep working regardless.
+  const { showDiscovery } = useFellowshipConfig();
   const galleryEnabled = useGalleryEnabled();
   // Milestone 10 E1: Explore also carries upcoming agency events, so a live
   // event is enough to offer the link even while the gallery is still thin.
@@ -119,7 +121,7 @@ const Navbar = () => {
   const onHome = location.pathname === "/";
   // Discovery leads: trips to join, events and agencies before the planner.
   const navItems = [
-    ...(exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
+    ...(showDiscovery ? [{ label: "Fellowships", path: "/fellowships" }] : exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
     ...(directoryEnabled === true ? [{ label: "Agencies", path: "/agencies" }] : []),
     ...(isAuthenticated ? [{ label: "My trips", path: "/dashboard" }] : []),
     // M9: replies live in conversations, so the list of sent enquiries needs a

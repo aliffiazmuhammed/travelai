@@ -86,6 +86,7 @@ test('A1-A9 agency API exposes the expected route table', () => {
     '/enquiries/:enquiryId PATCH',
     '/enquiries/:enquiryId/convert POST',
     '/enquiries/:enquiryId/trip POST',
+    '/enquiries/:enquiryId/trip-access POST',
     '/enquiries/:enquiryId/messages POST',
     '/enquiries/:enquiryId/read POST',
     '/overview GET',
@@ -123,6 +124,7 @@ test('A1-A9 agency API exposes the expected route table', () => {
     '/:agencyId/clients/:clientId PATCH',
     '/:agencyId/clients/:clientId DELETE',
     '/:agencyId/templates GET',
+    '/:agencyId/templates/brochure-preview POST',
     '/:agencyId/templates POST',
     '/:agencyId/templates/pdf POST',
     '/:agencyId/templates/pdf-tokens GET',
@@ -147,6 +149,7 @@ test('A1-A9 agency API exposes the expected route table', () => {
     '/:agencyId/trips/:tripId/shares GET',
     '/:agencyId/trips/:tripId/shares/:shareId GET',
     '/:agencyId/trips/:tripId/shares/:shareId DELETE',
+    '/:agencyId/trips/:tripId/shares/:shareId/sent POST',
     '/:agencyId/trips GET',
     '/:agencyId/trips POST',
     '/:agencyId/trash GET',
@@ -255,6 +258,7 @@ test('every tenant-scoped route carries a tenant guard', () => {
 
 test('team, settings, trash, assets and invite management require admin rank', () => {
   const adminRoutes = new Set([
+    '/enquiries/:enquiryId/trip-access POST',
     '/:agencyId PATCH',
     '/:agencyId/profile PUT',
     '/:agencyId/profile/publish POST',
@@ -280,6 +284,7 @@ test('team, settings, trash, assets and invite management require admin rank', (
     '/:agencyId/invites GET',
     '/:agencyId/invites POST',
     '/:agencyId/invites/:inviteId DELETE',
+    '/:agencyId/templates/brochure-preview POST',
     '/:agencyId/templates POST',
     '/:agencyId/templates/pdf POST',
     '/:agencyId/templates/pdf-tokens GET',
@@ -354,6 +359,7 @@ test('trip writes, directory writes, quote actions and exports require planner r
     '/:agencyId/trips/:tripId/exports/:exportId/retry POST',
     '/:agencyId/trips/:tripId/exports/:exportId/share POST',
     '/:agencyId/trips/:tripId/shares/:shareId DELETE',
+    '/:agencyId/trips/:tripId/shares/:shareId/sent POST',
     '/:agencyId/trips/:tripId/quote PUT',
     '/:agencyId/trips/:tripId/quote/send POST',
     '/:agencyId/trips/:tripId/quote/share POST',

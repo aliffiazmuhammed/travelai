@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flag, ShieldBan } from "lucide-react";
@@ -74,11 +75,36 @@ export function SafetyActions({ target }: { target: Target }) {
 
 export function GroupSafety({ id, userId }: { id: string; userId: string }) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const leaving = target?.id === userId;
   const members = useQuery({
     queryKey: ["group-safety", id, userId],
     queryFn: () => api.getTripMembers(id, true),
     enabled: open, retry: false, staleTime: 0, gcTime: 0,
   });
+  const host = members.data?.members.some(row => row.userId === userId && row.role === "owner");
+  async function confirmDeparture() {
+    if (!target || busy) return;
+    setBusy(true);
+    try {
+      if (leaving) await api.leaveTrip(id, true);
+      else await api.removeMember(id, target.id, true);
+      setTarget(null);
+      if (leaving) navigate("/dashboard", { replace: true });
+      for (const queryKey of [["fellowships"], ["invitation", id], ["chat-membership", userId, id], ["group-safety", id]]) {
+        void client.invalidateQueries({ queryKey });
+      }
+      toast.success(leaving ? "You left the fellowship." : "Traveller removed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update the group. Try again.");
+      void members.refetch();
+    } finally {
+      setBusy(false);
+    }
+  }
   return <details className="rounded-xl border px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-medium">Members and safety</summary>
     <p className="my-3 text-muted-foreground">Blocking stops new introductions. Both of you remain in shared groups and can still read the chat.</p>
@@ -87,6 +113,29 @@ export function GroupSafety({ id, userId }: { id: string; userId: string }) {
       : members.data.members.map(member => <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
         <span>{member.userId === userId ? "You" : member.label} · {member.role}</span>
         {member.userId !== userId && <SafetyActions target={{ kind: "member", id: member.userId, label: member.label || "this traveller" }} />}
+        {member.role !== "owner" && (member.userId === userId || host) &&
+          <Button size="sm" variant="outline" onClick={() => setTarget({ id: member.userId, name: member.label || "this traveller" })}>
+            {member.userId === userId ? "Leave fellowship" : "Remove traveller"}
+          </Button>}
       </div>)}
+    {host && <p className="mt-3">As host, you stay with the group. Close the invitation in My trips to stop new introductions. Ownership transfer is unavailable.</p>}
+    {target && <Dialog open onOpenChange={value => { if (!value && !busy) setTarget(null); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{leaving ? "Leave this fellowship?" : "Remove " + target.name + " from this fellowship?"}</DialogTitle>
+          <DialogDescription>
+            {leaving ? "You will lose" : "This traveller will lose"} access to the private trip and group chat.
+            Previously seen messages may still be saved. Check any outstanding balances first.
+            Expense records stay in the trip and unpaid balances are not settled automatically.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => setTarget(null)}>Cancel</Button>
+          <Button variant="destructive" disabled={busy} onClick={() => void confirmDeparture()}>
+            {leaving ? "Confirm leave" : "Confirm removal"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>}
   </details>;
 }

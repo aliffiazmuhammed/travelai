@@ -1,3 +1,4 @@
+import { StylePreview } from "@/components/TravelStyle";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import Introduction from "@/components/Introduction";
@@ -31,6 +32,10 @@ export default function Invitation() {
           <h1 className="font-display text-4xl">{data.title}</h1>
           <p>{data.destination} · {data.month || "Flexible dates"} · {data.occupancy} of {data.capacity} travellers</p>
           <p className="whitespace-pre-wrap text-lg">{data.introduction}</p>
+          {data.travelStyle && <section className="space-y-2 rounded-xl bg-muted p-4">
+            <h2 className="font-semibold">About @{data.handle}</h2>
+            <StylePreview style={data.travelStyle} />
+          </section>}
           <dl className="space-y-3 border-t pt-5">
             {[
               ["Starting from", data.origin],

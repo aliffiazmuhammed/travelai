@@ -2437,6 +2437,16 @@ class ApiClient {
     }
   }
 
+  getTravelStyle() {
+    return this.request<{ style: import("../types/travelStyle").TravelStyle | null }>("/api/fellowships/me/style");
+  }
+
+  saveTravelStyle(style: import("../types/travelStyle").TravelStyle) {
+    return this.request<{ style: import("../types/travelStyle").TravelStyle }>("/api/fellowships/me/style", {
+      method: "PUT", body: JSON.stringify(style),
+    });
+  }
+
   fellowships(q: string, page: number) {
     const params = new URLSearchParams({ q, page: String(page) });
     type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity">
@@ -2445,7 +2455,7 @@ class ApiClient {
   }
 
   invitation(id: string) {
-    return this.request<import("../lib/fellowshipDraft").Idea & { handle: string; occupancy: number }>(
+    return this.request<import("../lib/fellowshipDraft").Idea & { handle: string; occupancy: number; travelStyle?: import("../types/travelStyle").VisibleStyle }>(
       '/api/fellowships/' + encodeURIComponent(id)
     );
   }
@@ -2458,7 +2468,7 @@ class ApiClient {
   }
 
   fellowshipConfig() {
-    return this.request<{ enabled: boolean; recruitment: boolean; capacityLimit: number }>('/api/fellowships/config');
+    return this.request<{ enabled: boolean; recruitment: boolean; navigation: boolean; capacityLimit: number }>('/api/fellowships/config');
   }
 
   saveIdea(idea: import('../lib/fellowshipDraft').Idea, attempt: string, edit?: { id: string; baseRev: number }) {
@@ -3068,8 +3078,8 @@ class ApiClient {
     return this.request(`/api/itinerary/${id}/members` + (idea ? '?ideas=1' : ''));
   }
 
-  async leaveTrip(id: string): Promise<{ success: boolean; message: string }> {
-    return this.request(`/api/itinerary/${id}/members/me`, { method: 'DELETE' });
+  async leaveTrip(id: string, idea = false): Promise<{ success: boolean; message: string }> {
+    return this.request(`/api/itinerary/${id}/members/me` + (idea ? '?ideas=1' : ''), { method: 'DELETE' });
   }
 
   async changeMemberRole(id: string, userId: string, role: TripRole): Promise<{ success: boolean; members: TripMember[] }> {
@@ -3079,8 +3089,8 @@ class ApiClient {
     });
   }
 
-  async removeMember(id: string, userId: string): Promise<{ success: boolean; members: TripMember[] }> {
-    return this.request(`/api/itinerary/${id}/members/${userId}`, { method: 'DELETE' });
+  async removeMember(id: string, userId: string, idea = false): Promise<{ success: boolean; members: TripMember[] }> {
+    return this.request(`/api/itinerary/${id}/members/${userId}` + (idea ? '?ideas=1' : ''), { method: 'DELETE' });
   }
 
   async transferOwnership(id: string, toUserId: string): Promise<{ success: boolean; message: string; members: TripMember[] }> {

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readIdeaSession, safeAuthReturn, toForm, toIdea } from "./fellowshipDraft.js";
+import { safeAuthReturn } from "./safeAuthReturn.js";
+import { readIdeaSession, toForm, toIdea } from "./fellowshipDraft.js";
 
 const values = { ...toForm(8), title: "Weekend", destination: "Coorg", introduction: "Easy hikes" };
 

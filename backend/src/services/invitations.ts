@@ -1,3 +1,4 @@
+import { visibleStyle } from '../schemas/travelStyle.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { Types, type PipelineStage } from 'mongoose';
 import Trip from '../models/Trip.js';
@@ -26,7 +27,7 @@ async function hostHandle(owner: string) {
 type PublicRow = {
   recruitmentRound?: number; rev: number;
   _id: Types.ObjectId; title: string; fellowship: Record<string, unknown>;
-  occupancy: number; handle: string;
+  occupancy: number; handle: string; travelStyle?: unknown;
 };
 
 // Resolve the current owner before pagination so disabled hosts never occupy slots.
@@ -50,11 +51,11 @@ function publicRows(match: Record<string, unknown>, membership = false, excluded
       from: User.collection.name, localField: 'owner.userId', foreignField: '_id', as: 'host',
       pipeline: [
         { $match: { accountType: 'personal', status: 'active', 'profile.handle': { $type: 'string', $ne: '' } } },
-        { $project: { 'profile.handle': 1 } },
+        { $project: { 'profile.handle': 1, ...(!membership && match._id ? { travelStyle: 1 } : {}) } },
       ],
     } },
     { $unwind: '$host' },
-    { $project: { ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, occupancy: 1, handle: '$host.profile.handle' } },
+    { $project: { ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, occupancy: 1, handle: '$host.profile.handle', travelStyle: '$host.travelStyle' } },
   ];
 }
 
@@ -99,6 +100,7 @@ export async function readInvitation(id: string, viewer?: string) {
   return {
     title, destination, introduction, origin, month, pace, interests, languages,
     flexibleDetails, capacity, handle: trip.handle, occupancy: trip.occupancy,
+    ...visibleStyle(trip.travelStyle, 'publicFields'),
     budget: budget && { min: budget.min, max: budget.max, currency: budget.currency },
   };
 }

@@ -1,3 +1,5 @@
+import User from '../models/User.js';
+import { travelStyleSchema } from '../schemas/travelStyle.js';
 import { z } from 'zod';
 import { blockUser } from '../services/gallery/joinRequests.js';
 import { invitationForRequest, listInvitations, readInvitation, setRecruitment } from '../services/invitations.js';
@@ -12,8 +14,25 @@ import { catchAsync } from '../utils/catchAsync.js';
 const router = Router();
 const enabled = () => env.ENABLE_FELLOWSHIP_CREATION && capacityLimit >= 2;
 router.get('/config', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ enabled: enabled(), recruitment: env.ENABLE_FELLOWSHIP_RECRUITMENT, capacityLimit });
+  res.set('Cache-Control', 'no-store').json({
+    enabled: enabled(), recruitment: env.ENABLE_FELLOWSHIP_RECRUITMENT,
+    navigation: env.ENABLE_FELLOWSHIP_NAVIGATION, capacityLimit,
+  });
 });
+// Profile preferences remain editable during recruitment rollback.
+router.get('/me/style', protectPersonal, catchAsync(async (req: AuthenticatedRequest, res) => {
+  const user = await User.findById(req.userId).select('travelStyle').lean();
+  const style = travelStyleSchema.safeParse(user?.travelStyle);
+  return res.set('Cache-Control', 'no-store').json({ style: style.success ? style.data : null });
+}));
+router.put('/me/style', protectPersonal, catchAsync(async (req: AuthenticatedRequest, res) => {
+  const input = travelStyleSchema.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const saved = await User.updateOne({ _id: req.userId, accountType: 'personal', status: 'active' },
+    { $set: { travelStyle: input.data } });
+  if (!saved.matchedCount) return res.status(404).json({ error: 'Account unavailable.' });
+  return res.set('Cache-Control', 'no-store').json({ style: input.data });
+}));
 const discovery = z.object({
   q: z.string().trim().max(100).regex(/^[^\x00]*$/).default(''),
   page: z.coerce.number().int().min(1).max(10000).default(1),

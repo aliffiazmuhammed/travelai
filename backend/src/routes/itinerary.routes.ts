@@ -481,7 +481,7 @@ router.delete(
 // would be captured by the remove-member route. Covered by the router-ordering
 // test in `services/collab/routerCoverage.test.ts`.
 router.get('/:id/members', protectSession, requireTripRole('viewer', { allowIdea: true }), listTripMembers);
-router.delete('/:id/members/me', protectSession, requireTripRole('viewer'), leaveTrip);
+router.delete('/:id/members/me', protectSession, requireTripRole('viewer', { allowIdea: true }), leaveTrip);
 router.patch(
   '/:id/members/:userId',
   protectSession,
@@ -489,7 +489,7 @@ router.patch(
   validate(changeMemberRoleSchema),
   changeMemberRole
 );
-router.delete('/:id/members/:userId', protectSession, requireTripRole('owner'), removeMember);
+router.delete('/:id/members/:userId', protectSession, requireTripRole('owner', { allowIdea: true }), removeMember);
 
 // Ownership transfer: only owners transfer; required `baseRev` so a stale
 // owner cannot clobber a concurrent members change.

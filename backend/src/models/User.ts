@@ -1,3 +1,4 @@
+import type { TravelStyle } from '../schemas/travelStyle.js';
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { isCanonicalBase64url, type AccountKeyBackup } from '../schemas/keyBackup.schema.js';
 
@@ -75,6 +76,7 @@ export interface IUser extends Document {
    * handle is a URL key for the gallery, never an authorization identity.
    */
   profile?: IUserProfile;
+  travelStyle?: TravelStyle;
   /**
    * Chat identity public key (base64 SPKI, ECDH P-256) — Milestone 7, F10.
    * Published by the browser right after it mints the keypair; the matching
@@ -187,6 +189,14 @@ const userSchema = new Schema<IUser>(
       type: String,
     },
     // Milestone 8 G1: public traveler identity (personal accounts only).
+    // Keep consent separate from legacy handle/bio replacements and default account reads.
+    travelStyle: {
+      type: new Schema<TravelStyle>({
+        pace: String, languages: String, interests: String, origin: String,
+        publicFields: [String], introductionFields: [String],
+      }, { _id: false }),
+      select: false, default: undefined,
+    },
     profile: {
       type: userProfileSchema,
       default: undefined,
@@ -285,6 +295,27 @@ userSchema.pre('validate', function (next) {
   }
 
   next();
+});
+
+// Support processes personal deletions by account id. A pending request alone
+// does not end membership or publish a change to the group.
+async function closeHostedInvitations(id: unknown) {
+  if (!id || !mongoose.isObjectIdOrHexString(id)) return;
+  const { default: Trip } = await import('./Trip.js');
+  const { closeIntroductions } = await import('../services/invitationWindow.js');
+  const hosted = { workspace: 'personal', isIdeaDraft: true,
+    members: { $elemMatch: { userId: id, role: 'owner' } } };
+  await Trip.updateMany({ ...hosted, recruitment: { $in: ['open', 'paused'] } },
+    { $set: { recruitment: 'closed' } });
+  const groups = await Trip.find({ ...hosted, recruitment: 'closed' }).select('_id rev').lean();
+  for (const group of groups) await closeIntroductions(String(group._id), group.rev);
+}
+
+userSchema.post('findOneAndDelete', async function (user) {
+  if (user) await closeHostedInvitations(user._id);
+});
+userSchema.post('deleteOne', { query: true, document: false }, async function (result) {
+  if (result.deletedCount) await closeHostedInvitations(this.getFilter()._id);
 });
 
 export default mongoose.model<IUser>('User', userSchema);

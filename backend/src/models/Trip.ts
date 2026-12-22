@@ -154,6 +154,7 @@ export interface ITrip extends Document {
   endDate?: Date;
   status: 'draft' | 'planned' | 'ongoing' | 'completed';
   /** Explicit opt-in. Legacy drafts can already contain complete itineraries. */
+  chatGeneration?: number;
   recruitmentRound?: number;
   recruitment?: 'open' | 'paused' | 'closed';
   invitationExpiresAt?: Date;
@@ -376,6 +377,7 @@ const tripSchema = new Schema<ITrip>(
     },
     startDate: { type: Date },
     endDate: { type: Date },
+    chatGeneration: Number,
     recruitmentRound: Number,
     recruitment: { type: String, enum: ['open', 'paused', 'closed'] },
     invitationExpiresAt: Date,

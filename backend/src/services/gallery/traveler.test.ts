@@ -196,3 +196,17 @@ test('an account with no published trips still has a public profile', async () =
   assert.deepEqual(profile.trips, []);
   assert.equal(profile.handle, 'ada');
 });
+
+test('travel style is opt-in per field and invalid consent never expands public data', async () => {
+  reset();
+  const style = { pace: 'active', languages: 'Tamil', interests: 'Cycling', origin: 'Chennai',
+    introductionFields: ['origin'], publicFields: ['languages', 'interests'] };
+  currentUser = traveler({ travelStyle: style, phone: '1234567890' });
+  const page = await loadTravelerProfile('ada');
+  assert.deepEqual(page.travelStyle, { languages: 'Tamil', interests: 'Cycling' });
+  assert.doesNotMatch(JSON.stringify(page), /Chennai|1234567890|ada@example|introductionFields|publicFields/);
+  for (const publicFields of [undefined, [], ['email'], ['origin', 'phone']]) {
+    currentUser = traveler({ travelStyle: { ...style, publicFields } });
+    assert.equal('travelStyle' in await loadTravelerProfile('ada'), false);
+  }
+});

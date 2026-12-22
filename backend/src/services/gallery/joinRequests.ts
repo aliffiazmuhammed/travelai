@@ -1,3 +1,4 @@
+import { visibleStyle, type VisibleStyle } from '../../schemas/travelStyle.js';
 import { expired, closeIntroductions } from '../invitationWindow.js';
 import { seatAvailable } from '../collab/capacity.js';
 import mongoose, { Types } from 'mongoose';
@@ -32,6 +33,7 @@ import { emitTripUpdated } from '../collab/presence.js';
 export const JOIN_REQUEST_MESSAGE_MAX = 280;
 
 export interface JoinRequesterView {
+  travelStyle?: VisibleStyle;
   id: string;
   label: string;
   handle?: string;
@@ -129,14 +131,14 @@ function projectRequest(request: ITripJoinRequest): JoinRequestView {
 
 /** Display identity for request cards and the block list — never an email. */
 async function requesterMap(
-  userIds: string[]
+  userIds: string[], introductions = false
 ): Promise<Map<string, JoinRequesterView>> {
   const ids = [...new Set(userIds)].filter(isObjectId);
   const map = new Map<string, JoinRequesterView>();
   if (ids.length === 0) return map;
 
   const users = (await User.find({ _id: { $in: ids } })
-    .select('_id name avatarUrl profile')
+    .select(introductions ? '_id name avatarUrl profile travelStyle' : '_id name avatarUrl profile')
     .lean()) as any[];
 
   for (const user of users) {
@@ -145,6 +147,7 @@ async function requesterMap(
     map.set(String(user._id), {
       id: String(user._id),
       label,
+      ...(introductions && visibleStyle(user.travelStyle, 'introductionFields')),
       ...(handle ? { handle } : {}),
       ...(user.avatarUrl ? { avatarUrl: String(user.avatarUrl) } : {}),
     });
@@ -294,6 +297,10 @@ export async function getJoinRequestState(
     const receipt = await TripJoinRequest.findOne({ tripId, requesterId, source: 'fellowship' })
       .sort({ createdAt: -1, _id: -1 });
     if (!receipt) throw new AppError('Trip not found.', 404);
+    if (receipt.status === 'approved') {
+      const member = await Trip.exists({ _id: tripId, isDeleted: false, isIdeaDraft: true, 'members.userId': requesterId });
+      return { request: projectRequest(receipt), isOwner: false, isMember: !!member, joinable: false };
+    }
     if (receipt.status === 'pending') {
       const idea = await Trip.findById(tripId).select('startDate createdAt fellowship.month invitationExpiresAt recruitment recruitmentRound').lean();
       if (idea && (idea.recruitment === 'closed' || expired(idea))) {
@@ -365,7 +372,7 @@ export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
     .limit(100);
 
   const requests = (await Promise.all(pending.map(reconcileClaim))).filter(row => row.status === 'pending');
-  const people = await requesterMap(requests.map((row) => String(row.requesterId)));
+  const people = await requesterMap(requests.map((row) => String(row.requesterId)), !!trip.isIdeaDraft);
   return requests.map((request) => ({
     ...projectRequest(request),
     ...(people.get(String(request.requesterId))
@@ -405,6 +412,8 @@ export async function approveJoinRequest(
 ): Promise<JoinRequestView> {
   const request = await loadRequest(trip, requestId);
   const requesterId = String(request.requesterId);
+  if (request.source === 'fellowship' && !env.ENABLE_FELLOWSHIP_RECRUITMENT)
+    throw new AppError('Invitation unavailable.', 404);
 
   if (await isBlocked(ownerId, requesterId, request.source === 'fellowship')) {
     await declineJoinRequest(trip, requestId, ownerId);

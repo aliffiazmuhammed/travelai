@@ -245,9 +245,9 @@ export async function previewInvite(rawToken: string, viewerEmail?: string): Pro
   }
 
   const trip = await Trip.findOne({ _id: invite.tripId, isDeleted: { $ne: true } }).select(
-    'title tripDetails.trip_title generationMeta.request.destination isDeleted'
+    'title tripDetails.trip_title generationMeta.request.destination isDeleted isIdeaDraft'
   );
-  if (!trip) {
+  if (!trip || (trip.isIdeaDraft && !env.ENABLE_FELLOWSHIP_RECRUITMENT)) {
     throw new AppError('This invite link is invalid or has expired.', 404);
   }
 
@@ -293,6 +293,10 @@ function assertEmailBinding(invite: ITripInvite, userEmail: string): void {
   }
 }
 
+export async function appliedEnquiryHashes(tripId: unknown) {
+  return (await Trip.findById(tripId).select('+appliedEnquiryInviteHashes').lean())?.appliedEnquiryInviteHashes;
+}
+
 export async function redeemInvite(rawToken: string, user: { id: string; email?: string }): Promise<RedeemResult> {
   const invite = await TripInvite.findOne({
     tokenHash: hashToken(rawToken),
@@ -312,8 +316,9 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
   }
 
   if (trip.isIdeaDraft) {
+    if (!env.ENABLE_FELLOWSHIP_RECRUITMENT) throw new AppError('This invitation is unavailable.', 404);
     const host = trip.members.find(member => member.role === 'owner')?.userId;
-    if (!host || trip.moderation?.hiddenAt || await UserBlock.exists({ $or: [
+    if (!host || trip.moderation?.hiddenAt || !await User.exists({ _id: host, status: 'active', accountType: 'personal' }) || await UserBlock.exists({ $or: [
       { blockerId: host, blockedId: user.id }, { blockerId: user.id, blockedId: host },
     ] })) throw new AppError('This invitation is unavailable.', 404);
   }
