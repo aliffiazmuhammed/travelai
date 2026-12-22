@@ -109,7 +109,7 @@ const Navbar = () => {
   // Milestone 8 G3: Explore is a content gate, not a feature flag. It appears
   // only once the gallery holds at least 5 published trips, so the link is never
   // offered to an empty room. Direct `/explore` links keep working regardless.
-  const { showDiscovery } = useFellowshipConfig();
+  const { showDiscovery, data: fellowship } = useFellowshipConfig();
   const galleryEnabled = useGalleryEnabled();
   // Milestone 10 E1: Explore also carries upcoming agency events, so a live
   // event is enough to offer the link even while the gallery is still thin.
@@ -123,7 +123,7 @@ const Navbar = () => {
   const navItems = [
     ...(showDiscovery ? [{ label: "Fellowships", path: "/fellowships" }] : exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
     ...(directoryEnabled === true ? [{ label: "Agencies", path: "/agencies" }] : []),
-    ...(isAuthenticated ? [{ label: "My trips", path: "/dashboard" }] : []),
+    ...(isAuthenticated ? [{ label: fellowship?.navigation ? "My journeys" : "My trips", path: "/dashboard" }] : []),
     // M9: replies live in conversations, so the list of sent enquiries needs a
     // door of its own — signed-in only, because anonymous enquiries are never
     // attributed to an account.

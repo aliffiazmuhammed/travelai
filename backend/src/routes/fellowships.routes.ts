@@ -1,7 +1,7 @@
 import User from '../models/User.js';
 import { travelStyleSchema } from '../schemas/travelStyle.js';
 import { z } from 'zod';
-import { blockUser } from '../services/gallery/joinRequests.js';
+import { blockUser, sentIntroductions } from '../services/gallery/joinRequests.js';
 import { invitationForRequest, listInvitations, readInvitation, setRecruitment } from '../services/invitations.js';
 import { Router } from 'express';
 import { env } from '../config/env.js';
@@ -19,6 +19,13 @@ router.get('/config', (_req, res) => {
     navigation: env.ENABLE_FELLOWSHIP_NAVIGATION, capacityLimit,
   });
 });
+router.get('/me/introductions', protectPersonal, catchAsync(async (req: AuthenticatedRequest, res) => {
+  res.set('Cache-Control', 'no-store');
+  const query = z.object({ page: z.coerce.number().int().min(1).max(10000).default(1) }).strict().safeParse(req.query);
+  if (!query.success) return res.status(400).json({ error: 'Invalid page.' });
+  return res.json(await sentIntroductions(String(req.userId), query.data.page));
+}));
+
 // Profile preferences remain editable during recruitment rollback.
 router.get('/me/style', protectPersonal, catchAsync(async (req: AuthenticatedRequest, res) => {
   const user = await User.findById(req.userId).select('travelStyle').lean();
