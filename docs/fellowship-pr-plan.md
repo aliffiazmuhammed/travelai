@@ -304,14 +304,18 @@ Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, th
 
 ### PR 17 — Fix partner entry states
 
+[Issue #4](https://github.com/aliffiazmuhammed/travelai/issues/4) · [Draft PR #23](https://github.com/aliffiazmuhammed/travelai/pull/23) · Implemented, awaiting merge
+
 **S** · Depends on 01 · Verify **W**  
 **Code** — AgencyApply.tsx, Agencies.tsx, pages/agency/
 
-- [ ] Distinguish unavailable status, disabled workspace, invitation only and applications open.
-- [ ] Render one valid next action per state and preserve sign-in when supported.
-- [ ] **Acceptance** — An outage offers Retry. A disabled workspace has no dead sign-in link. Open application instructions match the form.
+- [x] Distinguish unavailable status, disabled workspace, invitation only and applications open.
+- [x] Render one valid next action per state and preserve sign-in when supported.
+- [x] **Acceptance** — An outage offers Retry. A disabled workspace has no dead sign-in link. Open application instructions match the form.
 
 **Watch for** — Can ship independently. Leave provisioning unchanged.
+
+**Verification and rollback.** Two access tests, frontend typecheck and production build passed. A 390px Chrome walkthrough with simulated health responses covered Retry, disabled workspaces, invitation instructions, public links, form fields and sign-in. Disabled routes made no agency API requests. Revert this frontend change to roll back. Provisioning is unchanged.
 
 ### PR 18 — Switch the traveller front door
 
