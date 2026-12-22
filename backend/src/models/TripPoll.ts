@@ -32,6 +32,7 @@ export interface ITripPoll extends Document {
   createdBy: Types.ObjectId;
   /** Sealed `{ q: string, o: string[] }` — question and option labels. */
   body: string;
+  dateOptions?: string[];
   /** E2EE marker for the sealed payload (always true today; stored, not assumed). */
   e2ee: boolean;
   /** One entry per member; changing a vote replaces it. */
@@ -60,6 +61,7 @@ const tripPollSchema = new Schema<ITripPoll>(
     // NOT `required`: removal tombstones the row and empties the payload, so
     // the document legitimately holds an empty string after a remove.
     body: { type: String, default: '' },
+    dateOptions: { type: [String], default: undefined },
     e2ee: { type: Boolean, default: true },
     votes: { type: [pollVoteSchema], default: [] },
     closedAt: { type: Date, default: undefined },

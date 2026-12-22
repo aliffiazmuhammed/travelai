@@ -442,10 +442,12 @@ export const getTripPolls = catchAsync(
 export const postTripPoll = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
     const { trip } = tripContext(req);
+    if (trip.isIdeaDraft && !req.body.dateOptions) throw new AppError('Propose at least two date ranges.', 400);
     const poll = await createTripPoll(
       String((trip as any)._id),
       String(req.userId),
-      req.body?.body
+      req.body?.body,
+      trip.isIdeaDraft ? req.body.dateOptions : undefined
     );
     res.status(201).json({ success: true, poll });
   }

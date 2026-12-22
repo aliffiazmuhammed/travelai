@@ -132,7 +132,8 @@ function IdeaEditor({ limit, owner, trip }: { limit: number; owner?: string; tri
               placeholder="What would you love to do together? Leave out contact details and meeting points." /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label>Starting city (optional)<Input {...field("origin")} maxLength={80} /></label>
-              <label>Month (blank for flexible)<Input type="month" {...field("month")} /></label>
+              <label>{trip?.confirmedDatePolls?.length ? "Month agreed in group chat" : "Month (blank for flexible)"}
+                <Input type="month" {...field("month")} readOnly={!!trip?.confirmedDatePolls?.length} /></label>
             </div>
             <fieldset className="min-w-0">
               <legend>Budget per person (leave both blank if undecided)</legend>

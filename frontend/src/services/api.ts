@@ -3226,26 +3226,26 @@ class ApiClient {
   /*  server validates shape and size only, and never counts a vote.            */
   /* ------------------------------------------------------------------------ */
 
-  async getTripPolls(id: string): Promise<{ success: boolean; polls: TripPoll[] }> {
-    return this.request(`/api/itinerary/${id}/polls`);
+  async getTripPolls(id: string, idea = false): Promise<{ success: boolean; polls: TripPoll[] }> {
+    return this.request(`/api/itinerary/${id}/polls` + (idea ? "?ideas=1" : ""));
   }
 
   async createTripPoll(
     id: string,
-    body: string
+    body: string, dateOptions?: string[]
   ): Promise<{ success: boolean; poll: TripPoll }> {
-    return this.request(`/api/itinerary/${id}/polls`, {
+    return this.request(`/api/itinerary/${id}/polls` + (dateOptions ? "?ideas=1" : ""), {
       method: 'POST',
-      body: JSON.stringify({ body, e2ee: true }),
+      body: JSON.stringify({ body, e2ee: true, dateOptions }),
     });
   }
 
   async voteTripPoll(
     id: string,
     pollId: string,
-    choice: string
+    choice: string, idea = false
   ): Promise<{ success: boolean; poll: TripPoll }> {
-    return this.request(`/api/itinerary/${id}/polls/${pollId}/votes`, {
+    return this.request(`/api/itinerary/${id}/polls/${pollId}/votes` + (idea ? "?ideas=1" : ""), {
       method: 'POST',
       body: JSON.stringify({ choice }),
     });
@@ -3253,9 +3253,15 @@ class ApiClient {
 
   async closeTripPoll(
     id: string,
-    pollId: string
+    pollId: string, idea = false
   ): Promise<{ success: boolean; poll: TripPoll }> {
-    return this.request(`/api/itinerary/${id}/polls/${pollId}/close`, { method: 'POST' });
+    return this.request(`/api/itinerary/${id}/polls/${pollId}/close` + (idea ? "?ideas=1" : ""), { method: 'POST' });
+  }
+
+  confirmGroupDates(id: string, pollId: string, input: { start: string; end: string; salt: string; baseRev: number }) {
+    return this.request("/api/itinerary/" + id + "/polls/" + pollId + "/confirm-dates?ideas=1", {
+      method: "POST", body: JSON.stringify(input),
+    });
   }
 
   async removeTripPoll(

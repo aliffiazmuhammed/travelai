@@ -19,6 +19,7 @@ export const createPollSchema = z
       .max(env.COMMENT_MAX_LEN * 2, 'That poll is too large to store.'),
     /** E2EE marker — cosmetic here (the service always stores a sealed body). */
     e2ee: z.boolean().optional(),
+    dateOptions: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(2).max(5).optional(),
   })
   .superRefine((value, ctx) => {
     if (!value.body.includes('.')) {

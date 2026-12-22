@@ -429,6 +429,7 @@ export interface Trip {
   invitationExpiresAt?: string | null;
   renewalReminderAt?: string | null;
   isIdeaDraft?: boolean;
+  confirmedDatePolls?: string[];
   fellowship?: import("../lib/fellowshipDraft").Fellowship;
   _id: string;
   /** Present on personal dashboard summaries for the trip owner. */
