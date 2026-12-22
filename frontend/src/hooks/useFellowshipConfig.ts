@@ -14,6 +14,7 @@ export function useFellowshipConfig() {
   const promote = !query.isError && !query.isPaused && query.data?.navigation === true;
   return {
     ...query,
+    promote,
     showDiscovery: promote && !!query.data?.recruitment,
     showCreation: promote && !!query.data?.enabled,
   };

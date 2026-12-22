@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -23,6 +23,7 @@ import type { TripPublicationState } from "@/types/gallery";
 
 const Dashboard: React.FC = () => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const { user } = useAuth();
   const creation = useFellowshipConfig();
@@ -30,6 +31,13 @@ const Dashboard: React.FC = () => {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [deletedTrips, setDeletedTrips] = useState<Trip[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  // A header link can reopen the library while a detail is mounted on this route.
+  useEffect(() => {
+    if (navigationType !== "REPLACE" && !location.state) {
+      setSelectedTrip(null);
+    }
+  }, [location.key, location.state, navigationType]);
+
   const [openJoinQueue, setOpenJoinQueue] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
