@@ -377,9 +377,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.ok((await Trip.findById(id).orFail()).rev > saved.rev);
   if (process.env.PREVIEW_JOURNEYS === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
-    env.ENABLE_FELLOWSHIP_NAVIGATION = true;
-    try { await previewChat(app, id, identities, personal); }
-    finally { env.ENABLE_FELLOWSHIP_NAVIGATION = false; }
+    await previewChat(app, id, identities, personal);
   }
   await call('host', path + 's/' + next._id + '/decline?ideas=1', 200, {});
   await call('host', path + 's/' + next._id + '/approve?ideas=1', 404, {});
