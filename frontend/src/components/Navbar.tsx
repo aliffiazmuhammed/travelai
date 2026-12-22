@@ -1,3 +1,4 @@
+import { activeDestination, travellerLinks } from "@/lib/travellerNavigation";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -109,7 +110,7 @@ const Navbar = () => {
   // Milestone 8 G3: Explore is a content gate, not a feature flag. It appears
   // only once the gallery holds at least 5 published trips, so the link is never
   // offered to an empty room. Direct `/explore` links keep working regardless.
-  const { showDiscovery, data: fellowship } = useFellowshipConfig();
+  const { showDiscovery, showCreation, promote } = useFellowshipConfig();
   const galleryEnabled = useGalleryEnabled();
   // Milestone 10 E1: Explore also carries upcoming agency events, so a live
   // event is enough to offer the link even while the gallery is still thin.
@@ -119,24 +120,24 @@ const Navbar = () => {
   // profiles before the link is offered, while `/agencies` stays reachable.
   const directoryEnabled = useAgencyDirectoryEnabled();
   const onHome = location.pathname === "/";
-  // Discovery leads: trips to join, events and agencies before the planner.
-  const navItems = [
-    ...(showDiscovery ? [{ label: "Fellowships", path: "/fellowships" }] : exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
+  const navItems = promote ? travellerLinks(isAuthenticated, showDiscovery, showCreation) : [
+    ...(exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
     ...(directoryEnabled === true ? [{ label: "Agencies", path: "/agencies" }] : []),
-    ...(isAuthenticated ? [{ label: fellowship?.navigation ? "My journeys" : "My trips", path: "/dashboard" }] : []),
+    ...(isAuthenticated ? [{ label: "My trips", path: "/dashboard" }] : []),
     // M9: replies live in conversations, so the list of sent enquiries needs a
     // door of its own — signed-in only, because anonymous enquiries are never
     // attributed to an account.
     ...(isAuthenticated ? [{ label: "Enquiries", path: "/enquiries" }] : []),
   ];
   const howItWorks = { label: "How it works", path: "/#how-it-works" };
-  const desktopLinks = [...navItems, ...(onHome ? [howItWorks] : [])];
+  const desktopLinks = [...navItems, ...(onHome && !promote ? [howItWorks] : [])];
 
   const commandSections = [
     {
       label: "Go to",
       items: [
         { label: "Home", to: "/", icon: Home },
+        ...(promote && isAuthenticated ? [{ label: "Partner enquiries", to: "/enquiries", icon: FileText }] : []),
         ...navItems.map((item) => ({
           label: item.label,
           to: item.path,
@@ -159,7 +160,7 @@ const Navbar = () => {
 
   const linkClass = (path: string) => {
     const isActive =
-      path !== "/" && !path.includes("#") && location.pathname.startsWith(path);
+      activeDestination(path, location);
     return cn(
       "relative flex min-h-[44px] items-center gap-1 text-sm font-semibold transition-colors",
       isActive
@@ -185,16 +186,17 @@ const Navbar = () => {
               alt=""
               width="148"
               height="30"
-              className="h-[30px] w-[148px]"
+              className="h-auto w-[124px] sm:w-[148px]"
             />
           </Link>
 
           {/* Plain links with an active underline */}
-          <div className="hidden items-center gap-7 md:flex">
+          <div className={cn("hidden items-center gap-7", promote ? "lg:flex" : "md:flex")}>
             {desktopLinks.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={activeDestination(item.path, location) ? "page" : undefined}
                 className={cn(
                   linkClass(item.path),
                   item.path === howItWorks.path && "hidden lg:flex"
@@ -241,10 +243,11 @@ const Navbar = () => {
             </Button>
 
             {/* Desktop Auth Controls */}
-            <div className="hidden items-center gap-1 md:flex">
+            <div className={cn("hidden items-center gap-1", promote ? "lg:flex" : "md:flex")}>
               {isAuthenticated ? (
                 <>
-                  {user?.handle && (
+                  {promote && <Link className="px-2 text-sm font-medium" to="/plan">Plan privately</Link>}
+                  {user?.handle && !promote && (
                     <Button
                       asChild
                       variant="ghost"
@@ -263,7 +266,7 @@ const Navbar = () => {
                   <Link
                     to="/profile"
                     className="flex min-h-[40px] items-center gap-2 rounded-full px-1.5 py-1 text-xs font-semibold text-foreground/90 transition-colors hover:bg-muted coarse:min-h-11"
-                    title="Your profile"
+                    aria-label="Profile" title="Your profile"
                   >
                     <Avatar className="h-8 w-8 shrink-0">
                       {avatarSrc(user?.avatarUrl) && (
@@ -274,7 +277,7 @@ const Navbar = () => {
                       </AvatarFallback>
                     </Avatar>
                     <span className="hidden max-w-[140px] truncate lg:inline">
-                      {displayName}
+                      {promote ? "Profile" : displayName}
                     </span>
                   </Link>
                   <Button
@@ -301,7 +304,7 @@ const Navbar = () => {
                     className="ml-1 h-10 rounded-full px-5 text-xs font-bold shadow-sm"
                   >
                     <Link to="/plan">
-                      Plan a trip
+                      {promote ? "Plan privately" : "Plan a trip"}
                       <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Link>
                   </Button>
@@ -310,7 +313,7 @@ const Navbar = () => {
             </div>
 
             {/* Mobile sheet */}
-            <div className="md:hidden">
+            <div className={promote ? "lg:hidden" : "md:hidden"}>
               <Sheet open={isOpen} onOpenChange={setIsOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -322,7 +325,7 @@ const Navbar = () => {
                     <Menu className="h-5 w-5" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="right" className="w-[300px] space-y-6 p-6">
+                <SheetContent side="right" className="w-[300px] space-y-6 overflow-y-auto p-6">
                   <SheetTitle className="sr-only">Navigation</SheetTitle>
                   <SheetDescription className="sr-only">
                     Explore waytowalk, plan a trip, or open your account.
@@ -355,13 +358,13 @@ const Navbar = () => {
                   <div className="flex flex-col gap-1 pt-1">
                     {desktopLinks.map((item) => {
                       const isActive =
-                        !item.path.includes("#") &&
-                        location.pathname.startsWith(item.path);
+                        activeDestination(item.path, location);
 
                       return (
                         <Link
                           key={item.path}
                           to={item.path}
+                          aria-current={isActive ? "page" : undefined}
                           onClick={() => setIsOpen(false)}
                           className={cn(
                             "flex min-h-[44px] items-center rounded-2xl px-4 py-3 text-sm font-bold transition-all",
@@ -418,7 +421,7 @@ const Navbar = () => {
                         </Avatar>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-bold text-foreground">
-                            {displayName}
+                            {promote ? "Profile" : displayName}
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
                             {user?.email}
@@ -426,11 +429,9 @@ const Navbar = () => {
                         </div>
                         <UserCircle2 className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
                       </Link>
-                      <Link to="/plan" onClick={() => setIsOpen(false)}>
-                        <Button className="h-11 w-full rounded-2xl text-xs font-bold">
-                          Plan a trip
-                        </Button>
-                      </Link>
+                      <Button asChild className="h-11 w-full rounded-2xl text-xs font-bold">
+                        <Link to="/plan" onClick={() => setIsOpen(false)}>{promote ? "Plan privately" : "Plan a trip"}</Link>
+                      </Button>
                       {user?.handle && (
                         <Link
                           to={`/travelers/${encodeURIComponent(user.handle)}`}
@@ -466,11 +467,9 @@ const Navbar = () => {
                           Sign in
                         </Button>
                       </Link>
-                      <Link to="/plan" onClick={() => setIsOpen(false)}>
-                        <Button className="h-11 w-full rounded-2xl text-xs font-bold shadow-sm">
-                          Plan a trip
-                        </Button>
-                      </Link>
+                      <Button asChild className="h-11 w-full rounded-2xl text-xs font-bold shadow-sm">
+                        <Link to="/plan" onClick={() => setIsOpen(false)}>{promote ? "Plan privately" : "Plan a trip"}</Link>
+                      </Button>
                     </div>
                   )}
                 </SheetContent>

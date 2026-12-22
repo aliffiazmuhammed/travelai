@@ -6,6 +6,8 @@ import {
   MapPin,
   ShieldCheck,
 } from "lucide-react";
+import FellowshipHome from "@/components/FellowshipHome";
+import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import LandingChat from "@/components/LandingChat";
@@ -294,6 +296,12 @@ const EventSkeleton = () => (
 );
 
 const Landing = () => {
+  const config = useFellowshipConfig();
+  if (config.isLoading) return <main id="main-content" role="status" className="p-12 text-center">Opening waytowalk...</main>;
+  return config.promote ? <FellowshipHome /> : <LegacyLanding />;
+};
+
+const LegacyLanding = () => {
   const partner = usePartnerAccess();
   const discovery = useLandingDiscovery();
   const { isAuthenticated } = useAuth();
