@@ -327,14 +327,18 @@ Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, th
 
 ### PR 18 — Switch the traveller front door
 
-**M** · Depends on 15, 16, 17 · Verify **W**  
-**Code** — Landing.tsx, Hero.tsx, Navbar.tsx, App.tsx, Explore.tsx
+[Issue #5](https://github.com/aliffiazmuhammed/travelai/issues/5) · [Draft PR #24](https://github.com/aliffiazmuhammed/travelai/pull/24) · Implemented, awaiting merge
 
-- [ ] Lead with Discover, My journeys, Messages, Profile and Start a fellowship. Retain private planning.
-- [ ] Move partners to a labelled destination. Test guest and returning-user navigation on keyboard and narrow screens.
-- [ ] **Acceptance** — With the switch on, a visitor reaches a group or starts one from home. With it off, previous routes and personal plans work.
+**M** · Depends on 15, 16, 17 · Verify **W**  
+**Code** — Landing.tsx, FellowshipHome.tsx, Navbar.tsx, Dashboard.tsx, travellerNavigation.ts, useFellowshipConfig.ts
+
+- [x] Lead with Discover, My journeys, Messages, Profile and Start a fellowship. Retain private planning.
+- [x] Move partners to a labelled destination. Test guest and returning-user navigation on keyboard and narrow screens.
+- [x] **Acceptance** — With the switch on, a visitor reaches a group or starts one from home. With it off, previous routes and personal plans work.
 
 **Watch for** — Enable only for the internal cohort until release review.
+
+**Verification and rollback.** Navigation tests, frontend typecheck, production build, bundle budgets and isolated fellowship journey passed. Chrome checks at 320, 390 and 1024px covered keyboard navigation, guest and member flows, empty results, errors and the previous personal library. Disable ENABLE_FELLOWSHIP_NAVIGATION to restore the previous home. Retarget the draft to main once its prerequisite PRs land.
 
 <a id="m4"></a>
 
