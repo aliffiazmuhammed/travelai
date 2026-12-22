@@ -348,14 +348,18 @@ Roadmap §§2, 4–6 · Decisions and planning preserve one group, one chat and 
 
 ### PR 19 — Agree on dates together
 
-**M** · Depends on 16 · Verify **BW**  
-**Code** — Polls.tsx, useDecodedPolls.ts, collab/polls.ts, collab/decisions.ts
+[Issue #6](https://github.com/aliffiazmuhammed/travelai/issues/6) · [Draft PR #25](https://github.com/aliffiazmuhammed/travelai/pull/25) · Implemented, awaiting merge
 
-- [ ] Surface an unresolved decision and date poll in group home.
-- [ ] Let permitted members confirm the result, notify the group and recalculate recruitment eligibility.
-- [ ] **Acceptance** — A vote alone never changes dates. A commenter cannot silently overwrite the plan. Public dates stay coarse.
+**M** · Depends on 16 · Verify **BW**  
+**Code** — GroupDates.tsx, FellowshipChat.tsx, Dashboard.tsx, useDecodedPolls.ts, collab/polls.ts, collab/dateDecision.ts
+
+- [x] Surface an unresolved decision and date poll in group home.
+- [x] Let permitted members confirm the result, notify the group and recalculate recruitment eligibility.
+- [x] **Acceptance** — A vote alone never changes dates. A commenter cannot silently overwrite the plan. Public dates stay coarse.
 
 **Watch for** — Check actual poll permissions and enforce role checks server-side.
+
+**Verification and rollback.** All 1,160 backend tests, both typechecks, production build, bundle budgets and the isolated journey passed. Chrome at 390px verified poll creation, voting, closing, confirmation and reload. Votes remain advisory. Owners and editors confirm a proposed range, and the existing trip update stream refreshes the decision for members. Revert the web and API changes together and retain confirmed dates and encrypted polls.
 
 ### PR 20 — Create the first manual itinerary
 
