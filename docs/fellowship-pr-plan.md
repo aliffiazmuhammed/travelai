@@ -282,14 +282,18 @@ Roadmap §§2–3, 6–7 · A visitor can find a suitable group or start one, th
 
 ### PR 15 — Match by availability and travel style
 
-**M** · Depends on 14 · Verify **BW**  
-**Code** — gallery/explore.ts, Explore.tsx, frontend/src/types/gallery.ts
+[Issue #2](https://github.com/aliffiazmuhammed/travelai/issues/2) · [Draft PR #21](https://github.com/aliffiazmuhammed/travelai/pull/21) · Implemented, awaiting merge
 
-- [ ] Add window, origin, pace and same-currency budget filters with stable ordering and match reasons.
-- [ ] Offer prefilled creation from no matches and a separate past-plan gallery. Test pagination and flexible groups.
-- [ ] **Acceptance** — Unknown costs never appear free. Flexible groups remain discoverable. Narrow searches cannot reveal hidden dates.
+**M** · Depends on 14 · Verify **BW**  
+**Code** — invitations.ts, fellowships.routes.ts, Fellowships.tsx, FellowshipDraft.tsx, fellowshipDraft.ts, api.ts
+
+- [x] Add window, origin, pace and same-currency budget filters with stable ordering and match reasons.
+- [x] Offer prefilled creation from no matches and a separate past-plan gallery. Test pagination and flexible groups.
+- [x] **Acceptance** — Unknown costs never appear free. Flexible groups remain discoverable. Narrow searches cannot reveal hidden dates.
 
 **Watch for** — Inspect query plans before adding indexes. Do not silently widen filters.
+
+**Verification and rollback.** All 1,160 backend tests, the isolated fellowship journey, five draft tests, both TypeScript checks and the web build passed. A 390px Chrome walkthrough covered dated and flexible matches, empty results and draft prefill. Revert this phase to restore destination-only search. No migration or new index is required.
 
 ### PR 16 — Give every action a home
 

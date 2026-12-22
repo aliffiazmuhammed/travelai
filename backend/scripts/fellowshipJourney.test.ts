@@ -213,11 +213,35 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   const empty = { items: [], hasMore: false };
   assert.deepEqual(await browse('?q=OoR'), { items: [{
     id, title: idea.title, destination: 'Coorg', month: (new Date().getUTCFullYear() + 1) + '-06', capacity: 4,
-    introduction: idea.introduction, handle: 'trail_host', occupancy: 1,
+    introduction: idea.introduction, handle: 'trail_host', occupancy: 1, budget: edit.idea.budget, reasons: ['Destination or activity matches'],
   }], hasMore: false });
   assert.deepEqual(await browse('?q=.*'), empty);
   assert.equal((await fetch(endpoint + '?page=0')).status, 400);
   assert.equal((await fetch(endpoint + '?limit=25')).status, 400);
+  const matchPitch = { destination: 'Test valley', introduction: 'Walk together', capacity: 4,
+    origin: 'Pune', pace: 'active', budget: { min: 100, max: 300, currency: 'INR' } };
+  const matches = await Promise.all([{}, { month: '2090-03' }, { month: '2090-04' }, { budget: undefined }]
+    .map(extra => Trip.create({ userId: host, title: 'Valley walk', isIdeaDraft: true,
+      recruitment: 'open', recruitmentRound: 1, fellowship: { ...matchPitch, ...extra } })));
+  const query = '?q=valley&origin=pune&pace=active&from=2090-02&to=2090-03&min=300&max=400&currency=INR';
+  const firstMatchPage = await browse(query + '&limit=1');
+  const nextPage = await browse(query + '&limit=1&page=2');
+  assert.equal(firstMatchPage.hasMore, true);
+  assert.equal(nextPage.hasMore, false);
+  assert.deepEqual(await browse(query + '&limit=1'), firstMatchPage);
+  assert.deepEqual([...firstMatchPage.items, ...nextPage.items].map(i => i.id).sort(),
+    matches.slice(0, 2).map(t => String(t._id)).sort());
+  for (const [value, mismatch] of [['INR', 'USD'], ['300', '301'], ['active', 'relaxed'], ['pune', 'Mumbai']]) {
+    assert.deepEqual(await browse(query.replace(value, mismatch)), empty);
+  }
+  for (const invalid of ['min=10', 'max=1&min=2&currency=USD', 'from=2090-13', 'from=2090-03&to=2090-01']) {
+    assert.equal((await fetch(endpoint + '?' + invalid)).status, 400);
+  }
+  if (process.env.PREVIEW_MATCH === '1') {
+    const { previewChat } = await import('./previewFellowshipChat.js');
+    await previewChat(app, id, identities, personal);
+  }
+  await Trip.collection.deleteMany({ _id: { $in: matches.map(t => t._id) } });
   const source = await Trip.collection.findOne(key);
   assert.ok(source);
   const fixtures = [
@@ -230,7 +254,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   const firstPage = await browse('?limit=1');
   assert.equal(firstPage.hasMore, true);
   assert.deepEqual(firstPage.items.map(item => item.id), [String(fixtures.at(-1)!._id)]);
-  assert.deepEqual(await browse('?page=2&limit=1'), await browse('?q=Coorg&page=2&limit=1'));
+  assert.deepEqual((await browse('?q=Coorg&page=2&limit=1')).items.map(item => item.id), [id]);
   assert.deepEqual((await browse('?page=2&limit=1')).items.map(item => item.id), [id]);
   assert.deepEqual(await browse('?page=3&limit=1'), empty);
   await Trip.collection.deleteMany({ _id: { $in: fixtures.map(row => row._id) } });
@@ -394,7 +418,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.deepEqual(sender.travelStyle, { languages: 'English, Tamil' });
   assert.doesNotMatch(JSON.stringify([profile, publicInvite, sender]), /Mysuru|@example.test|phone|publicFields|introductionFields|Hiking/i);
   assert.deepEqual(await browse('?q=Mysuru'), empty);
-  assert.equal((await fetch(endpoint + '?origin=Mysuru')).status, 400);
+  assert.deepEqual(await browse('?origin=Mysuru'), empty);
   if (process.env.PREVIEW_STYLE === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

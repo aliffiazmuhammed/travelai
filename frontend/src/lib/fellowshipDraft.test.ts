@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { safeAuthReturn } from "./safeAuthReturn.js";
-import { readIdeaSession, toForm, toIdea } from "./fellowshipDraft.js";
+import { fromSearch, readIdeaSession, toForm, toIdea } from "./fellowshipDraft.js";
+
+test("search prefill retains flexible windows and does not invent costs", () => {
+  const draft = fromSearch(8, "?q=Coorg&origin=Pune&from=2090-03&to=2090-04&pace=active&max=500&currency=USD");
+  assert.deepEqual(draft, { ...toForm(8), destination: "Coorg", origin: "Pune", pace: "active",
+    flexibleDetails: "From 2090-03 through 2090-04", max: "500", currency: "USD" });
+  assert.equal(fromSearch(8, "?from=2090-03&to=2090-03").month, "2090-03");
+});
 
 const values = { ...toForm(8), title: "Weekend", destination: "Coorg", introduction: "Easy hikes" };
 

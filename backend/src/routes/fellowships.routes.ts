@@ -6,7 +6,7 @@ import { invitationForRequest, listInvitations, readInvitation, setRecruitment }
 import { Router } from 'express';
 import { env } from '../config/env.js';
 import { attachPersonalIfPresent, protectPersonal } from '../middleware/auth.middleware.js';
-import { capacityLimit, createIdea, editIdea } from '../schemas/fellowship.schema.js';
+import { capacityLimit, createIdea, editIdea, discoveryFilters } from '../schemas/fellowship.schema.js';
 import { reviseIdea, saveNewIdea } from '../services/fellowships.js';
 import type { AuthenticatedRequest } from '../types/index.js';
 import { catchAsync } from '../utils/catchAsync.js';
@@ -33,17 +33,19 @@ router.put('/me/style', protectPersonal, catchAsync(async (req: AuthenticatedReq
   if (!saved.matchedCount) return res.status(404).json({ error: 'Account unavailable.' });
   return res.set('Cache-Control', 'no-store').json({ style: input.data });
 }));
-const discovery = z.object({
+const discovery = discoveryFilters.extend({
   q: z.string().trim().max(100).regex(/^[^\x00]*$/).default(''),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   limit: z.coerce.number().int().min(1).max(24).default(12),
-}).strict();
+}).strict().refine(f => (!f.from || !f.to || f.from <= f.to)
+  && (f.min === undefined || f.max === undefined || f.min <= f.max)
+  && (!!f.currency === (f.min !== undefined || f.max !== undefined)));
 router.get('/', attachPersonalIfPresent, catchAsync(async (req: AuthenticatedRequest, res) => {
   res.set('Cache-Control', 'no-store');
   const input = discovery.safeParse(req.query);
   if (!input.success) return res.status(400).json({ error: 'Invalid search or page.' });
-  const { q, page, limit } = input.data;
-  return res.json(await listInvitations(q, page, limit, req.userId ? String(req.userId) : undefined));
+  const { q, page, limit, ...filters } = input.data;
+  return res.json(await listInvitations(q, page, limit, req.userId ? String(req.userId) : undefined, filters));
 }));
 router.get('/:id', attachPersonalIfPresent, catchAsync(async (req: AuthenticatedRequest, res) => {
   res.set('Cache-Control', 'no-store');
