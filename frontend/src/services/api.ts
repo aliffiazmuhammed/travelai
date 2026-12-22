@@ -2447,10 +2447,10 @@ class ApiClient {
     });
   }
 
-  fellowships(q: string, page: number) {
-    const params = new URLSearchParams({ q, page: String(page) });
-    type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity">
-      & { id: string; handle: string; occupancy: number };
+  fellowships(filters: Record<string, string>, page: number) {
+    const params = new URLSearchParams({ ...filters, page: String(page) });
+    type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity" | "budget">
+      & { id: string; handle: string; occupancy: number; reasons: string[] };
     return this.request<{ items: Card[]; hasMore: boolean }>("/api/fellowships?" + params);
   }
 

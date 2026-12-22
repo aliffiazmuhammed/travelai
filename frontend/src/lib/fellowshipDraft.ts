@@ -26,6 +26,28 @@ export function toForm(limit: number, title = "", idea?: Fellowship): IdeaForm {
   };
 }
 
+export function fromSearch(limit: number, search: string): IdeaForm {
+  const params = new URLSearchParams(search);
+  const values = toForm(limit);
+  values.destination = (params.get("q") ?? "").slice(0, 100);
+  values.origin = (params.get("origin") ?? "").slice(0, 80);
+  const pace = form.shape.pace.safeParse(params.get("pace"));
+  if (pace.success) values.pace = pace.data;
+  const currency = form.shape.currency.safeParse(params.get("currency"));
+  if (currency.success) {
+    values.currency = currency.data;
+    for (const key of ["min", "max"] as const) {
+      const amount = params.get(key);
+      if (amount && /^\d{1,9}$/.test(amount) && Number(amount) <= 100000000) values[key] = amount;
+    }
+  }
+  const [from, to] = ["from", "to"].map(key => params.get(key)).map(value =>
+    value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : "");
+  if (from && from === to) values.month = from;
+  else if (from || to) values.flexibleDetails = [from && "From " + from, to && "through " + to].filter(Boolean).join(" ");
+  return values;
+}
+
 export function toIdea(values: IdeaForm, limit: number): Idea {
   const { title, destination, introduction, origin, month, min, max, currency, pace,
     interests, languages, flexibleDetails } = values;

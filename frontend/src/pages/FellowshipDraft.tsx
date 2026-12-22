@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/UserContext";
 import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
-import { readIdeaSession, toForm, toIdea, type IdeaForm, type IdeaSession } from "@/lib/fellowshipDraft";
+import { fromSearch, readIdeaSession, toForm, toIdea, type IdeaForm, type IdeaSession } from "@/lib/fellowshipDraft";
 import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
 
@@ -50,7 +50,7 @@ function IdeaEditor({ limit, owner, trip }: { limit: number; owner?: string; tri
   const transfer = !!owner && !trip && location.state?.resumeGuest === true;
   const [session, setSession] = useState<IdeaSession>(() =>
     (transfer ? readIdeaSession(guestKey) : undefined) ?? readIdeaSession(key) ?? {
-      step: 1, values: toForm(limit, trip?.title, trip?.fellowship),
+      step: 1, values: trip ? toForm(limit, trip.title, trip.fellowship) : fromSearch(limit, location.search),
       attempt: crypto.randomUUID(), baseRev: trip?.rev,
     });
   const [error, setError] = useState("");

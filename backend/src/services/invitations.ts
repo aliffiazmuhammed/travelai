@@ -5,7 +5,7 @@ import Trip from '../models/Trip.js';
 import { closeIntroductions, expired, publicationDates, withinWindow } from './invitationWindow.js';
 import UserBlock from '../models/UserBlock.js';
 import User from '../models/User.js';
-import { ideaFields } from '../schemas/fellowship.schema.js';
+import { ideaFields, type DiscoveryFilters } from '../schemas/fellowship.schema.js';
 import { AppError } from '../utils/AppError.js';
 import { env } from '../config/env.js';
 
@@ -59,9 +59,22 @@ function publicRows(match: Record<string, unknown>, membership = false, excluded
   ];
 }
 
-export async function listInvitations(q: string, page: number, limit: number, viewer?: string) {
+export async function listInvitations(q: string, page: number, limit: number, viewer?: string, filters: DiscoveryFilters = {}) {
   if (!env.ENABLE_FELLOWSHIP_RECRUITMENT) throw missing();
-  const search = q ? { 'fellowship.destination': new RegExp(escapeRegex(q), 'i') } : {};
+  // Only compare fields published on the invitation. Never query profile or itinerary dates.
+  const { from, to, origin, pace, currency, min, max } = filters;
+  const search = {
+    ...(q && { 'fellowship.destination': new RegExp(escapeRegex(q), 'i') }),
+    ...(origin && { 'fellowship.origin': new RegExp('^' + escapeRegex(origin) + '$', 'i') }),
+    ...(pace && { 'fellowship.pace': pace }),
+    ...(currency && { 'fellowship.budget.currency': currency,
+      'fellowship.budget.min': { $lte: max ?? 100000000 },
+      'fellowship.budget.max': { $gte: min ?? 0 } }),
+    ...((from || to) && { $or: [
+      { 'fellowship.month': null },
+      { 'fellowship.month': { ...(from && { $gte: from }), ...(to && { $lte: to }) } },
+    ] }),
+  };
   const rows = await Trip.aggregate<PublicRow>([
     ...publicRows(search, false, await excludedHosts(viewer)),
     { $match: { $expr: { $lt: ['$occupancy', '$fellowship.capacity'] } } },
@@ -70,9 +83,16 @@ export async function listInvitations(q: string, page: number, limit: number, vi
   const items = rows.slice(0, limit).flatMap(row => {
     const pitch = ideaFields.safeParse({ ...row.fellowship, title: row.title });
     if (!pitch.success) return [];
-    const { title, destination, month, capacity, introduction } = pitch.data;
+    const { title, destination, month, capacity, introduction, budget } = pitch.data;
+    const reasons = [
+      (from || to) && (month ? 'Within your dates' : 'Flexible dates'),
+      origin && 'From ' + pitch.data.origin,
+      pace && pace + ' pace',
+      currency && budget && 'Budget overlaps in ' + currency,
+      q && 'Destination or activity matches',
+    ].filter(Boolean);
     return [{ id: String(row._id), title, destination, month, capacity, introduction,
-      handle: row.handle, occupancy: row.occupancy }];
+      handle: row.handle, occupancy: row.occupancy, budget, reasons }];
   });
   return { items, hasMore: rows.length > limit };
 }
