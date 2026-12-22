@@ -1,3 +1,4 @@
+import { usePartnerAccess } from "@/hooks/usePartnerAccess";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
@@ -238,6 +239,7 @@ const FilterDropdown = ({
 };
 
 const Agencies = () => {
+  const partner = usePartnerAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   const resultsRef = useRef<HTMLDivElement>(null);
 
@@ -459,7 +461,7 @@ const Agencies = () => {
           size="xl"
           title="Find an agency that plans your kind of trip"
           description="Local experts and small teams who plan trips for a living."
-          actions={
+          actions={partner.status !== "disabled" && partner.status !== "loading" &&
             <Button
               asChild
               variant="outline"
@@ -468,7 +470,7 @@ const Agencies = () => {
             >
               <Link to="/agencies/apply">
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                List your agency
+                {partner.entryLabel}
               </Link>
             </Button>
           }

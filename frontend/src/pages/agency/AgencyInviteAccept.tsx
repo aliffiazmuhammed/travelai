@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAgencyAuth } from '@/context/AgencyAuthContext';
-import { useAgencyEnabled } from '@/hooks/useAgencyEnabled';
 import { api } from '@/services/api';
 import { agencyRoleBadgeClass, agencyRoleLabel } from '@/lib/agency';
 import { toast } from 'sonner';
@@ -33,7 +32,6 @@ import type { AgencyInvitePreview } from '@/types';
 const AgencyInviteAccept: React.FC = () => {
   const { token = '' } = useParams();
   const navigate = useNavigate();
-  const enabled = useAgencyEnabled();
   const { isAuthenticated, user, applySession } = useAgencyAuth();
 
   const [preview, setPreview] = useState<AgencyInvitePreview | null>(null);
@@ -52,13 +50,7 @@ const AgencyInviteAccept: React.FC = () => {
   }, [isAuthenticated, user?.email]);
 
   useEffect(() => {
-    if (!token || enabled === null) return;
-    if (!enabled) {
-      setLoading(false);
-      setError('The agency workspace is not enabled.');
-      return;
-    }
-
+    if (!token) return;
     let cancelled = false;
     setLoading(true);
     api
@@ -83,7 +75,7 @@ const AgencyInviteAccept: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [token, enabled]);
+  }, [token]);
 
   const accept = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -123,7 +115,7 @@ const AgencyInviteAccept: React.FC = () => {
     }
   };
 
-  if (enabled === null || loading) {
+  if (loading) {
     return (
       <div className="grid min-h-screen place-items-center bg-agency-canvas">
         <div className="flex items-center gap-2 text-sm text-agency-muted">

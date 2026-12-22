@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/UserContext";
-import { AgencyAuthProvider } from "./context/AgencyAuthContext";
+import { PartnerRoute } from "./components/PartnerAccess";
 import { PlatformAuthProvider } from "./context/PlatformAuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { RouteMeta } from "./components/RouteMeta";
@@ -178,25 +178,25 @@ const App = () => (
                   <Route
                     path="/agency/login"
                     element={
-                      <AgencyAuthProvider>
+                      <PartnerRoute>
                         <AgencyLogin />
-                      </AgencyAuthProvider>
+                      </PartnerRoute>
                     }
                   />
                   <Route
                     path="/agency/invite/:token"
                     element={
-                      <AgencyAuthProvider>
+                      <PartnerRoute>
                         <AgencyInviteAccept />
-                      </AgencyAuthProvider>
+                      </PartnerRoute>
                     }
                   />
                   <Route
                     path="/agency"
                     element={
-                      <AgencyAuthProvider>
+                      <PartnerRoute>
                         <AgencyApp />
-                      </AgencyAuthProvider>
+                      </PartnerRoute>
                     }
                   >
                     <Route index element={<AgencyOverview />} />

@@ -1,3 +1,4 @@
+import { usePartnerAccess } from "@/hooks/usePartnerAccess";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -293,6 +294,7 @@ const EventSkeleton = () => (
 );
 
 const Landing = () => {
+  const partner = usePartnerAccess();
   const discovery = useLandingDiscovery();
   const { isAuthenticated } = useAuth();
   const directoryEnabled = useAgencyDirectoryEnabled();
@@ -473,7 +475,7 @@ const Landing = () => {
                   <Link to="/agencies">Meet travel agencies <ArrowRight className="ml-2 h-4 w-4" /></Link>
                 </Button>
                 <div className="mt-5">
-                  <TextLink to="/agencies/apply" light>For agencies: apply to join</TextLink>
+                  {partner.status !== "disabled" && partner.status !== "loading" && <TextLink to="/agencies/apply" light>{partner.entryLabel}</TextLink>}
                 </div>
               </div>
             </div>
@@ -655,8 +657,8 @@ const Landing = () => {
             <div>
               <h3 className="mb-4 text-overline font-bold text-foreground">For agencies</h3>
               {[
-                { label: "Agency sign in", to: "/agency/login" },
-                { label: "Apply to join", to: "/agencies/apply" },
+                ...(partner.workspace ? [{ label: "Agency sign in", to: "/agency/login" }] : []),
+                ...(partner.status === "open" || partner.status === "unavailable" ? [{ label: partner.entryLabel, to: "/agencies/apply" }] : []),
                 { label: "Directory profiles", to: "/agencies" },
               ].map((link) => (
                 <Link key={link.to + link.label} to={link.to} className="mb-3 block text-xs text-muted-foreground transition-colors hover:text-foreground">{link.label}</Link>

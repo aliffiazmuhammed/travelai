@@ -13,10 +13,10 @@ import { api, ApiError } from "@/services/api";
 import { applyPageMeta } from "@/lib/meta";
 import { DEFAULT_PHONE_COUNTRY, toE164, validatePhone } from "@/lib/phone";
 import { tripCoverSrcSet, tripCoverUrl } from "@/lib/tripCover";
-import { usePlatformEnabled } from "@/hooks/usePlatformEnabled";
+import { usePartnerAccess } from "@/hooks/usePartnerAccess";
+import { PartnerNotice } from "@/components/PartnerAccess";
 import {
   ArrowRight,
-  Building2,
   CheckCircle2,
   Compass,
   Loader2,
@@ -61,7 +61,7 @@ const BENEFITS = [
 ];
 
 const AgencyApply = () => {
-  const platformEnabled = usePlatformEnabled();
+  const access = usePartnerAccess();
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -74,13 +74,12 @@ const AgencyApply = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [closed, setClosed] = useState(false);
 
   useEffect(() => {
     return applyPageMeta({
       title: "Join as a travel agency · waytowalk",
       description:
-        "Bring your trips to waytowalk: a public profile, one inbox for enquiries, and proposals that travel well. Apply to join and we'll get back to you.",
+        "Check agency access and find out how to join waytowalk.",
       ogType: "website",
     });
   }, []);
@@ -91,7 +90,7 @@ const AgencyApply = () => {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || access.status !== "open") return;
 
     setFormError(null);
     if (!form.name.trim() || !form.phone.trim() || !form.email.trim()) {
@@ -121,7 +120,8 @@ const AgencyApply = () => {
       setSubmitted(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
-        setClosed(true);
+        setFormError("Your application could not be sent. Please try again later.");
+        access.retry();
         return;
       }
       setFormError(
@@ -134,7 +134,14 @@ const AgencyApply = () => {
     }
   };
 
-  const applicationsClosed = closed || platformEnabled === false;
+  if (!submitted && access.status !== "open") return (
+    <div className="min-h-screen bg-gradient-hero">
+      <Navbar />
+      <main id="main-content" className="grid min-h-screen place-items-center px-5 pb-10 pt-24">
+        <PartnerNotice access={access} />
+      </main>
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-hero">
@@ -155,8 +162,7 @@ const AgencyApply = () => {
               You plan the trips. We'll bring the travellers.
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Join the waytowalk directory and get discovered by travellers who
-              are looking for real experiences, not just itineraries.
+              Apply for a directory profile so travellers can find your agency and ask about trips.
             </p>
           </div>
 
@@ -185,8 +191,7 @@ const AgencyApply = () => {
                   className="mt-0.5 h-4 w-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />
-                Every application is read by a person, usually within two working
-                days.
+                Our team reviews each application before setting up a workspace.
               </p>
               <p className="pl-6 text-xs leading-relaxed text-muted-foreground">
                 If it looks like a fit, we set up your agency workspace and send
@@ -250,27 +255,6 @@ const AgencyApply = () => {
                   </Button>
                 </div>
               </div>
-            ) : applicationsClosed ? (
-              <div className="space-y-3">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-muted text-muted-foreground">
-                  <Building2 className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-                  New agencies join by invitation right now
-                </h2>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  Applications are paused while we finish onboarding the agencies
-                  already in line. If you already have a workspace, sign in and
-                  pick up where you left off.
-                </p>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-11 w-full rounded-xl text-xs font-bold"
-                >
-                  <Link to="/agency/login">Agency sign in</Link>
-                </Button>
-              </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div className="space-y-1">
@@ -278,7 +262,7 @@ const AgencyApply = () => {
                     Apply to join
                   </h2>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Tell us about your agency. It only takes a few minutes.
+                    Enter your agency name, contact number and work email, then agree to the community guidelines. The note is optional.
                   </p>
                 </div>
 
