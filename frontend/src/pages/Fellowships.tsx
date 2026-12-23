@@ -94,11 +94,24 @@ export default function Fellowships() {
           <p role="status" className="text-center">Looking for open groups…</p>
         : !showSearch ? <p role="status" className="text-center">Fellowship discovery is paused.</p>
         : results && <>
-          {!results.items.length && <p role="status" className="text-center">
-            {page > 1 ? "No more groups on this page." : q ? "No open groups match “" + q + "”. Try another destination or activity." : filtered ? "No groups match these filters." : "No open groups yet. Check back soon."}
-            {page === 1 && filtered && config.data?.enabled && <Link className="mt-3 block font-medium text-primary underline"
-              to={"/fellowships/new?" + new URLSearchParams(filters)}>Start a fellowship with these preferences</Link>}
-          </p>}
+          {!results.items.length && <div role="status" className="mx-auto max-w-xl space-y-3 rounded-2xl border border-dashed bg-card p-6 text-center">
+            <p className="font-medium">
+              {page > 1 ? "No more groups on this page." : q ? "No open groups match “" + q + "”." : filtered ? "No groups match these filters yet." : "No open groups yet. Check back soon."}
+            </p>
+            {page === 1 && !!results.alternatives?.length && (
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                {results.alternatives.map((tip) => <li key={tip}>{tip}</li>)}
+              </ul>
+            )}
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              {filtered && <Button asChild variant="outline" size="sm"><Link to="/fellowships">Reset filters</Link></Button>}
+              {page === 1 && filtered && config.data?.enabled && (
+                <Button asChild size="sm">
+                  <Link to={"/fellowships/new?" + new URLSearchParams(filters)}>Start a fellowship with these preferences</Link>
+                </Button>
+              )}
+            </div>
+          </div>}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {results.items.map(group => <Link key={group.id} to={"/fellowships/" + group.id}
               className="group flex min-w-0 flex-col gap-4 break-words rounded-2xl border bg-card p-6 shadow-sm transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">
@@ -108,7 +121,11 @@ export default function Fellowships() {
               </div>
               <h2 className="font-display text-2xl font-semibold">{group.title}</h2>
               <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{group.introduction}</p>
-              {!!group.reasons?.length && <p className="text-sm font-medium text-primary">{group.reasons.slice(0, 2).join(" / ")}</p>}
+              {!!group.reasons?.length && (
+                <p className="text-sm font-medium text-primary">
+                  {group.reasons.slice(0, 2).join(" · ")}
+                </p>
+              )}
               <div className="mt-auto space-y-2 border-t pt-4 text-sm">
                 <p className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0">{group.destination}</span></p>
                 <p className="flex items-center gap-2"><CalendarDays aria-hidden="true" className="size-4" />{group.month ? monthLabel.format(new Date(group.month + "-01T00:00:00Z")) : "Flexible dates"}</p>

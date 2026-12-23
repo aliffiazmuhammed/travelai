@@ -65,13 +65,38 @@ function Messages({ trips, userId }: { trips: Trip[]; userId: string }) {
   </>;
 }
 
+function primaryJourneyAction(trip: Trip): string {
+  if (trip.cancelledAt) return "View cancelled trip";
+  if (trip.role === "owner" && trip.pendingJoinRequests) {
+    return `Review requests (${trip.pendingJoinRequests})`;
+  }
+  if (trip.status === "completed") return "Record memories";
+  if (trip.status === "ongoing") return "Today's plan";
+  if (trip.fellowship && trip.isIdeaDraft) return "Open group chat";
+  if (trip.fellowship && !trip.tripDetails?.day_by_day_itinerary?.length) return "Add a plan";
+  return "Open journey";
+}
+
+function emptyTabHint(tab: keyof typeof tabs): { text: string; to: string; cta: string } | null {
+  switch (tab) {
+    case "hosting":
+      return { text: "You aren't hosting an open fellowship yet.", to: "/fellowships/new", cta: "Start a fellowship" };
+    case "joined":
+      return { text: "You haven't joined another group yet.", to: "/fellowships", cta: "Find a fellowship" };
+    case "plans":
+      return { text: "No private plans here yet.", to: "/plan", cta: "Plan a trip" };
+    default:
+      return null;
+  }
+}
+
 export function Journeys({ trips, userId, open, children }: {
   trips: Trip[]; userId?: string; open: (trip: Trip, queue: boolean) => void; children: React.ReactNode;
 }) {
   const [params] = useSearchParams();
   if (!userId) return <>{children}</>;
   const requested = params.get("journey") ?? "";
-  const tab = Object.prototype.hasOwnProperty.call(tabs, requested) ? requested : "all";
+  const tab = (Object.prototype.hasOwnProperty.call(tabs, requested) ? requested : "all") as keyof typeof tabs;
   const personal = trips.filter(t => t.workspace !== "agency");
   const today = new Date().toISOString().slice(0, 10);
   const visible = personal.filter(t => {
@@ -81,6 +106,7 @@ export function Journeys({ trips, userId, open, children }: {
     const hosting = ((t.isIdeaDraft || !!t.fellowship) && !!t.recruitment) || (t.members?.length ?? 0) > 1 || !!t.pendingJoinRequests;
     return tab === (hosting ? "hosting" : "plans");
   });
+  const emptyHint = emptyTabHint(tab);
   return <div className="mx-auto max-w-6xl space-y-5">
     <h1 className="font-display text-3xl font-semibold">My journeys</h1>
     <nav aria-label="My journeys" className="flex flex-wrap gap-2">
@@ -91,9 +117,14 @@ export function Journeys({ trips, userId, open, children }: {
     {tab === "all" ? children : tab === "sent" ? <Sent trips={personal} userId={userId} />
       : tab === "messages" ? <Messages trips={personal} userId={userId} />
       : visible.length ? visible.map(t => <button key={t._id} type="button" onClick={() => open(t, !!t.pendingJoinRequests)}
-        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-5 text-left hover:border-primary">
+        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="min-w-0 break-words font-semibold">{t.title || t.tripDetails?.trip_title || "Untitled trip"}</span>
-        <span className="text-sm text-primary">{t.pendingJoinRequests ? "Review requests (" + t.pendingJoinRequests + ")" : "Open journey"}</span>
-      </button>) : <p role="status">No trips in this section yet.</p>}
+        <span className="text-sm font-medium text-primary">{primaryJourneyAction(t)}</span>
+      </button>) : (
+        <div role="status" className="space-y-2 rounded-xl border border-dashed bg-card p-6 text-center">
+          <p className="text-sm text-muted-foreground">{emptyHint?.text ?? "No trips in this section yet."}</p>
+          {emptyHint && <Button asChild variant="outline" size="sm"><Link to={emptyHint.to}>{emptyHint.cta}</Link></Button>}
+        </div>
+      )}
   </div>;
 }
