@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { journeysUntil, watchJourneys } from "@/lib/journeyLink";
 import { Link } from "react-router-dom";
 import {
   ArrowDown,
@@ -35,6 +36,7 @@ const steps = [
 ];
 
 export default function Landing() {
+  const showJourneys = useSyncExternalStore(watchJourneys, () => journeysUntil() > Date.now());
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -75,8 +77,8 @@ export default function Landing() {
           <a href="#how-it-works">How it works</a>
           <Link to="/guidelines">Community guidelines</Link>
         </nav>
-        <Link className="trail-login" to="/auth">
-          Sign in <ArrowUpRight size={17} />
+        <Link className="trail-login" to={showJourneys ? "/dashboard" : "/auth"}>
+          {showJourneys ? "My journeys" : "Sign in"} <ArrowUpRight size={17} />
         </Link>
       </header>
       <main id="main-content">

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { API_BASE_URL } from '../config';
 import { queryClient } from '../lib/queryClient';
+import { rememberJourneys } from '../lib/journeyLink';
 import { keyBackup } from '../lib/chatKeyBackup';
 import { api } from '../services/api';
 
@@ -52,10 +53,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (response.ok) {
         const data = await response.json();
         setUser(data.user);
+        rememberJourneys(!!data.user);
         // Password-assisted chat backup is personal-realm only. Beginning here
         // restores an already-unlocked device key from this browser's storage;
         // it never prompts for a password on its own.
         void keyBackup.begin(data.user._id).catch(() => undefined);
+      } else if (response.status === 401) {
+        rememberJourneys(false);
       }
     } catch (err) {
       console.warn("Session check inactive:", err);
@@ -77,6 +81,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (response.ok) {
         const data = await response.json();
         setUser(data.user);
+        rememberJourneys(!!data.user);
+      } else if (response.status === 401) {
+        rememberJourneys(false);
       }
     } catch (err) {
       console.warn("Profile refresh inactive:", err);
@@ -148,6 +155,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Identity change → drop any cached trips of the previous session (F21).
       queryClient.clear();
       setUser(data.user);
+      rememberJourneys(true, true);
       // A new account starts with backup disabled; passing the password lets a
       // returning enrollment unlock immediately after sign-in.
       void keyBackup.begin(data.user._id, password).catch(() => undefined);
@@ -185,6 +193,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Identity change → drop any cached trips of the previous session (F21).
       queryClient.clear();
       setUser(data.user);
+      rememberJourneys(true, true);
       // Signing in with the exact password unlocks an enrolled backup for this
       // session without asking for it twice. A locked/absent backup stays usable.
       void keyBackup.begin(data.user._id, password).catch(() => undefined);
@@ -210,6 +219,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       void keyBackup.end().catch(() => undefined);
       queryClient.clear();
       setUser(null);
+      rememberJourneys(false);
     } catch (err: any) {
       setError(err.message || 'Logout failed.');
     } finally {

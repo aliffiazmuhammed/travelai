@@ -185,7 +185,8 @@ body:has(.trail-home) {
   }
   .trail-login {
     margin-left: auto;
-    padding: 0 1rem;
+    padding: 0 clamp(.55rem, 3vw, 1rem);
+    white-space: nowrap;
   }
   .trail-home nav {
     display: none;
@@ -202,6 +203,11 @@ body:has(.trail-home) {
     box-shadow: 0 10px 40px #15382b26;
     gap: 0.4rem;
   }
+}
+@media (max-width: 400px) {
+  .trail-home header img { width: 30vw; }
+  .trail-home header { gap: .25rem; }
+  .trail-login { font-size: .8rem; gap: .25rem; }
 }
 @media (max-width: 760px) {
   .trail-home main {
