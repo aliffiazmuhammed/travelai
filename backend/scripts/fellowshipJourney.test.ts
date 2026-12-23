@@ -740,6 +740,33 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   await Trip.collection.deleteOne({ _id: repeatDoc._id });
   await Trip.collection.deleteOne({ _id: doneTrip._id });
 
+  // Phase 28: inspect recorded funnel events — deduplicated and zero sensitive fields.
+  const { default: FellowshipMetricEvent } = await import('../src/models/FellowshipMetricEvent.js');
+  const { recordIntroductionSubmitted, evaluateTripReciprocalConversations } = await import('../src/services/fellowshipMetrics.js');
+  const mTrip = await Trip.create({
+    userId: host, title: 'Metrics Fixture', isIdeaDraft: true,
+    fellowship: { destination: 'Varkala', capacity: 4, introduction: 'Private secret note 9876543210' },
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }],
+  });
+  const mReq = await TripJoinRequest.create({
+    tripId: mTrip._id, requesterId: applicant, message: 'Please let me join host@example.com',
+    source: 'fellowship', status: 'approved', decidedAt: new Date(Date.now() - 60_000),
+  });
+  await recordIntroductionSubmitted({ tripId: String(mTrip._id), requestId: String(mReq._id) });
+  await recordIntroductionSubmitted({ tripId: String(mTrip._id), requestId: String(mReq._id) });
+  await call('host', '/' + mTrip._id + '/comments?ideas=1', 201, { body: 'Welcome secret text!' });
+  await call('applicant', '/' + mTrip._id + '/comments?ideas=1', 201, { body: 'Thanks secret reply!' });
+  await evaluateTripReciprocalConversations(String(mTrip._id));
+  await evaluateTripReciprocalConversations(String(mTrip._id));
+  const introEvents = await FellowshipMetricEvent.find({ tripId: mTrip._id, event: 'introduction_submitted' }).lean();
+  const recipEvents = await FellowshipMetricEvent.find({ tripId: mTrip._id, event: 'reciprocal_conversation' }).lean();
+  assert.equal(introEvents.length, 1);
+  assert.equal(recipEvents.length, 1);
+  const serialized = JSON.stringify([...introEvents, ...recipEvents]);
+  assert.doesNotMatch(serialized, /secret|9876543210|host@example\.com|Welcome|Thanks|message|body|note/);
+  await FellowshipMetricEvent.deleteMany({ tripId: mTrip._id });
+  await Trip.collection.deleteOne({ _id: mTrip._id });
+
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

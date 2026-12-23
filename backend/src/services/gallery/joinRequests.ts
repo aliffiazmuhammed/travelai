@@ -1,5 +1,6 @@
 import { visibleStyle, type VisibleStyle } from '../../schemas/travelStyle.js';
 import { expired, closeIntroductions } from '../invitationWindow.js';
+import { recordHostResponse, recordIntroductionSubmitted } from '../fellowshipMetrics.js';
 import { seatAvailable } from '../collab/capacity.js';
 import mongoose, { Types } from 'mongoose';
 import TripJoinRequest, {
@@ -253,6 +254,7 @@ async function submitEligibleRequest(
         );
         throw new AppError('This invitation is no longer available.', 409);
       }
+      void recordIntroductionSubmitted({ tripId, requestId: String(request._id) }).catch(() => undefined);
     }
     return projectRequest(request);
   } catch (error: any) {
@@ -518,6 +520,14 @@ export async function approveJoinRequest(
       { $set: { status: 'approved' }, $unset: { approvalRev: '' } }
     );
     claimed.status = 'approved';
+    if (claimed.source === 'fellowship') {
+      void recordHostResponse({
+        tripId: String(trip._id),
+        requestId: String(claimed._id),
+        decision: 'approved',
+        submittedAt: claimed.createdAt,
+      }).catch(() => undefined);
+    }
   }
 
   // `Trip.updateOne` skips Mongoose post hooks, so the live-tier refresh is
@@ -545,6 +555,14 @@ export async function declineJoinRequest(
   );
   if (!declined) {
     throw new AppError('That join request was not found.', 404);
+  }
+  if (declined.source === 'fellowship') {
+    void recordHostResponse({
+      tripId: String(declined.tripId),
+      requestId: String(declined._id),
+      decision: 'declined',
+      submittedAt: declined.createdAt,
+    }).catch(() => undefined);
   }
   return projectRequest(declined);
 }

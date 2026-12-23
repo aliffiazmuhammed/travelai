@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import TripComment from '../../models/TripComment.js';
 import User from '../../models/User.js';
 import { emitCommentEvent } from './presence.js';
+import { evaluateTripReciprocalConversations } from '../fellowshipMetrics.js';
 import type { TripRole } from './access.js';
 
 /**
@@ -340,6 +341,9 @@ export async function createTripComment(
   );
 
   emitCommentEvent(tripId, { type: 'comment:new', comment });
+  if (!input.bot) {
+    void evaluateTripReciprocalConversations(tripId).catch(() => undefined);
+  }
   return comment;
 }
 

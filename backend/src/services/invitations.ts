@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { recordDiscoverySearch } from './fellowshipMetrics.js';
 import { visibleStyle } from '../schemas/travelStyle.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { Types, type PipelineStage } from 'mongoose';
@@ -96,6 +98,11 @@ export async function listInvitations(q: string, page: number, limit: number, vi
     return [{ id: String(row._id), title, destination, month, capacity, introduction,
       handle: row.handle, occupancy: row.occupancy, budget, reasons }];
   });
+  void recordDiscoverySearch({
+    searchId: randomUUID(),
+    resultCount: items.length,
+    failed: false,
+  }).catch(() => undefined);
   return { items, hasMore: rows.length > limit };
 }
 

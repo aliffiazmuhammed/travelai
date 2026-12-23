@@ -495,14 +495,18 @@ Roadmap §§2, 4, 8–9 · Run a controlled pilot and decide whether to expand.
 
 ### PR 28 — Measure the discovery and conversation funnel
 
+[Issue #15](https://github.com/aliffiazmuhammed/travelai/issues/15) · Implemented locally on `codex/28-funnel-metrics`, awaiting PR/merge
+
 **M** · Depends on 18, 09 · Verify **BW**  
 **Code** — gallery/joinRequests.ts, collab/discussion.ts, Explore.tsx, proposed event adapter
 
-- [ ] Define deduplicated discovery, introduction, response and reciprocal-message events with coarse cohorts.
-- [ ] Exclude failed searches from supply metrics and distinguish real replies from system messages. Document metrics and retention.
-- [ ] **Acceptance** — A fixture journey produces one introduction and one reciprocal conversation within the 72-hour window. Inspect payloads for sensitive fields.
+- [x] Define deduplicated discovery, introduction, response and reciprocal-message events with coarse cohorts.
+- [x] Exclude failed searches from supply metrics and distinguish real replies from system messages. Document metrics and retention.
+- [x] **Acceptance** — A fixture journey produces one introduction and one reciprocal conversation within the 72-hour window. Inspect payloads for sensitive fields.
 
 **Watch for** — No message text, notes, exact locations or keys. Review data handling before collection.
+
+**Verification and rollback.** All backend tests (including `fellowshipMetrics.test.ts`), the isolated MongoDB fellowship journey (Phase 28 deduplication and payload inspection), backend build, frontend typecheck, and production build passed. Manual browser walkthrough was not run in this session. `FellowshipMetricEvent` uses unique `dedupeKey` values, `YYYY-MM` cohorts, and a 90-day TTL retention index; documentation lives in `docs/fellowship-metrics.md`. `sanitizeMetricPayload` drops all sensitive fields, failed searches are excluded, and bot/cancellation notices do not trigger reciprocal conversations. To roll back, revert the non-blocking hooks and model; no core workflow depends on metric writes.
 
 ### PR 29 — Run the pilot and decide on expansion
 
