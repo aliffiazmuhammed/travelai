@@ -465,14 +465,18 @@ Roadmap §§2, 4, 8–9 · Run a controlled pilot and decide whether to expand.
 
 ### PR 26 — Handle departure, cancellation and balances
 
+[Issue #13](https://github.com/aliffiazmuhammed/travelai/issues/13) · Implemented locally on `codex/26-departure-cancellation`, awaiting PR/merge
+
 **M** · Depends on 20, 24 · Verify **BWM**  
 **Code** — Trip.ts, services/finance, ExpenseTracker.tsx, mobile my-trip/
 
-- [ ] Close recruitment at departure and surface today's itinerary, map and expenses. Handle host cancellation with member notices.
-- [ ] Keep historic debts intact and require explicit expense participation.
-- [ ] **Acceptance** — A new member owes nothing automatically. Cancelled groups reject requests. Unsettled balances survive completion.
+- [x] Close recruitment at departure and surface today's itinerary, map and expenses. Handle host cancellation with member notices.
+- [x] Keep historic debts intact and require explicit expense participation.
+- [x] **Acceptance** — A new member owes nothing automatically. Cancelled groups reject requests. Unsettled balances survive completion.
 
 **Watch for** — Test ongoing trips, missing dates and timezone boundaries.
+
+**Verification and rollback.** All 1,175 backend tests (including `tripLifecycle.test.ts`), the isolated MongoDB fellowship journey (re-run verified), 9 frontend fellowship tests, backend build, frontend typecheck, production build, bundle budgets (`dashboard JS: 953.4 KiB / 960.0 KiB`), `typecheck:mobile`, and 6 mobile fellowship tests passed. Manual browser and Expo walkthroughs were not run in this session. `POST /api/itinerary/:id/cancel` records `cancelledAt`/`cancellationReason`, closes recruitment and pending introductions (`recruitmentClosed: true`), posts a plaintext `TripComment` notice, and keeps members, chat and expense records intact. Transitioning `status` to `ongoing`/`completed` closes recruitment automatically. `activeTripDayIndex` / `activeMobileTripDay` use UTC calendar dates to handle ongoing trips, missing dates and timezone boundaries. New members never enter `participants` or existing `expense.shares` automatically. To roll back, revert the cancel route, status-close hook, and UI banners; stored `cancelledAt` fields are optional and safe to leave in place.
 
 ### PR 27 — Record a journey and invite again
 

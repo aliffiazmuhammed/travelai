@@ -15,7 +15,7 @@ const missing = () => new AppError('Invitation unavailable.', 404);
 const changed = () => new AppError('This idea changed. Reopen it from My trips.', 409);
 
 export const eligibleInvitation = {
-  workspace: 'personal', agencyId: null, isDeleted: false, fellowship: { $exists: true },
+  workspace: 'personal', agencyId: null, isDeleted: false, cancelledAt: null, fellowship: { $exists: true },
   status: { $in: ['draft', 'planned'] }, visibility: 'private', isPublic: false, shareId: null,
   'moderation.hiddenAt': null,
 };
@@ -133,10 +133,13 @@ export async function setRecruitment(id: string, owner: string, baseRev: number,
   // Allow a host to withdraw even during moderation or a global shutdown.
   const owned = { _id: id, workspace: 'personal', fellowship: { $exists: true }, isDeleted: false,
     members: { $elemMatch: { userId: owner, role: 'owner' } } };
-  const trip = await Trip.findOne(owned).select('title fellowship rev recruitment startDate createdAt invitationExpiresAt').lean();
+  const trip = await Trip.findOne(owned).select('title fellowship rev recruitment status cancelledAt startDate createdAt invitationExpiresAt').lean();
   if (!trip) throw missing();
   if (trip.rev !== baseRev) throw changed();
   if (open) {
+    if (trip.cancelledAt || trip.status === 'ongoing' || trip.status === 'completed') {
+      throw new AppError('Recruitment is closed after departure or cancellation.', 409);
+    }
     if (!await hostHandle(owner)) throw new AppError('Choose a traveller handle in your profile first.', 400);
     if (!ideaFields.safeParse({ ...trip.fellowship, title: trip.title }).success)
       throw new AppError('Complete your invitation before publishing.', 400);
@@ -185,6 +188,7 @@ export function assertPlanCanRecruit(
     shareId?: string | null;
     status?: string;
     fellowship?: unknown;
+    cancelledAt?: Date | null;
     members?: Array<unknown>;
     moderation?: { hiddenAt?: Date | null } | null;
   },
@@ -192,6 +196,9 @@ export function assertPlanCanRecruit(
 ) {
   if (trip.workspace === 'agency' || trip.agencyId) {
     throw new AppError('Agency trips cannot recruit peer travellers.', 404);
+  }
+  if (trip.cancelledAt) {
+    throw new AppError('Cancelled trips cannot open recruitment.', 409);
   }
   if (trip.fellowship) {
     throw new AppError('This trip already has fellowship recruitment configured.', 409);

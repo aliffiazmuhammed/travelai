@@ -22,6 +22,8 @@ export interface TripMemberSummary {
 export interface MyTripSummary {
   isIdeaDraft?: boolean;
   recruitment?: 'open' | 'paused' | 'closed';
+  cancelledAt?: string | null;
+  cancellationReason?: string;
   invitationExpiresAt?: string | null;
   renewalReminderAt?: string | null;
   confirmedDatePolls?: string[];

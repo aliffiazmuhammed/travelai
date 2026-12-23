@@ -9,6 +9,7 @@ import {
 import {
   buildFellowshipWebUrl,
   formatAgreedDateLabel,
+  activeMobileTripDay,
 } from '../src/lib/webHandoff.js';
 
 test('buildFellowshipQuery keeps currency paired with budget bounds and validates months', () => {
@@ -97,4 +98,12 @@ test('formatAgreedDateLabel distinguishes confirmed dates from undecided dates',
     }),
     'Agreed dates: 2027-04-02 to 2027-04-04'
   );
+});
+
+test('activeMobileTripDay handles UTC boundaries and missing dates', () => {
+  assert.equal(activeMobileTripDay(undefined, undefined, 3, new Date('2027-04-02T00:00:00Z')), null);
+  assert.equal(activeMobileTripDay('2027-04-02', '2027-04-04', 3, new Date('2027-04-01T23:59:59Z')), null);
+  assert.equal(activeMobileTripDay('2027-04-02', '2027-04-04', 3, new Date('2027-04-02T00:00:00Z')), 1);
+  assert.equal(activeMobileTripDay('2027-04-02', '2027-04-04', 3, new Date('2027-04-04T12:00:00Z')), 3);
+  assert.equal(activeMobileTripDay('2027-04-02', '2027-04-04', 3, new Date('2027-04-05T00:00:00Z')), null);
 });

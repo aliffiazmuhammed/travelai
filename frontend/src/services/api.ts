@@ -2552,6 +2552,19 @@ class ApiClient {
     });
   }
 
+  /** Phase 26: cancel a trip, closing recruitment while keeping members and balances intact. */
+  async cancelTrip(
+    id: string,
+    baseRev: number,
+    reason?: string,
+    idea = false
+  ): Promise<Trip> {
+    return this.request(`/api/itinerary/${encodeURIComponent(id)}/cancel${idea ? '?ideas=1' : ''}`, {
+      method: 'POST',
+      body: JSON.stringify({ baseRev, ...(reason?.trim() ? { reason: reason.trim() } : {}) }),
+    });
+  }
+
   /**
    * Phase 22: opt an existing private personal plan into fellowship recruitment
    * without publishing the itinerary or changing existing membership.

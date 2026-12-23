@@ -2,6 +2,7 @@ import { confirmDates, dateDecisionSchema } from '../services/collab/dateDecisio
 import { applyManualPlan, manualPlanSchema } from '../services/itinerary/manualPlan.js';
 import { aiProposalSchema, generateAiProposal } from '../services/itinerary/aiProposal.js';
 import { enablePlanRecruitment, enablePlanRecruitmentSchema } from '../services/invitations.js';
+import { cancelTrip, cancelTripSchema } from '../services/itinerary/tripLifecycle.js';
 import { isAbortError } from '../services/ai/generationGuard.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
@@ -340,6 +341,17 @@ router.post(
   protectSession,
   requireTripRole('owner', { allowIdea: true }),
   postBlockJoinRequester
+);
+
+router.post(
+  '/:id/cancel',
+  protectSession,
+  requireTripRole('owner', { allowIdea: true, revMode: 'required' }),
+  validate(cancelTripSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.status(200).json(await cancelTrip(trip, String(req.userId), req.body));
+  })
 );
 
 router.post(

@@ -19,7 +19,14 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
   const closed = trip.recruitment === "closed";
   const open = trip.recruitment === "open";
   const idea = trip.fellowship;
+  const ended = Boolean(trip.cancelledAt) || trip.status === "ongoing" || trip.status === "completed";
   if (!idea || (!enabled && !open && !paused)) return null;
+  if (ended) {
+    return <div className="space-y-1 border-y py-4 text-sm">
+      <h2 className="font-semibold">{trip.cancelledAt ? "Trip cancelled · recruitment closed" : "Recruitment closed at departure"}</h2>
+      <p className="text-muted-foreground">Members, chat history, and expense records remain available.</p>
+    </div>;
+  }
   const full = (trip.members?.length ?? 1) >= idea.capacity;
   const due = trip.renewalReminderAt && Date.parse(trip.renewalReminderAt) <= Date.now();
   async function change(action: Parameters<typeof api.setRecruitment>[2]) {

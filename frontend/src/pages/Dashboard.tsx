@@ -588,8 +588,32 @@ const Dashboard: React.FC = () => {
                           <Link to={`/fellowships/${selectedTrip._id}/plan`}>Plan details</Link>
                         </Button>
                       )}
+                      {access.isOwner && !selectedTrip.cancelledAt && selectedTrip.rev && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={async () => {
+                            const reason = window.prompt("Optional note for members about cancelling this trip:") ?? "";
+                            if (!window.confirm("Cancel this trip and close recruitment? Members and expense records stay intact.")) return;
+                            try {
+                              handleTripUpdated(await api.cancelTrip(selectedTrip._id, selectedTrip.rev!, reason || undefined, Boolean(selectedTrip.isIdeaDraft)));
+                              toast.success("Trip cancelled. Members keep access to chat and balances.");
+                            } catch (err: any) {
+                              toast.error(err.message || "Could not cancel this trip.");
+                            }
+                          }}
+                        >
+                          Cancel trip
+                        </Button>
+                      )}
                     </div>
                   </div>
+                  {selectedTrip.cancelledAt && (
+                    <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                      Trip cancelled{selectedTrip.cancellationReason ? `: ${selectedTrip.cancellationReason}` : "."} Recruitment is closed. Existing members and unsettled balances remain accessible.
+                    </div>
+                  )}
                   {selectedTrip.role === "owner" && (
                     <>
                       <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}

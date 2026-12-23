@@ -15,6 +15,7 @@ import { DayCard } from '@/components/trip/DayPlan';
 import { GoodToKnowRow } from '@/components/trip/GoodToKnow';
 import { baseAmountOf, formatMoney } from '@/lib/expenses';
 import { formatDuration } from '@/lib/galleryFormat';
+import { activeMobileTripDay } from '@/lib/webHandoff';
 import {
   TRIP_STATUS_LABEL,
   formatTripDates,
@@ -85,10 +86,16 @@ export default function MyTripScreen() {
   const itinerary: TripItinerary = trip?.tripDetails ?? {};
   const days = useMemo(() => toGalleryDays(trip?.tripDetails?.day_by_day_itinerary), [trip]);
   const routes = useMemo(() => toGalleryRoutes(trip?.customRoutes), [trip]);
+  const todayDay = activeMobileTripDay(trip?.startDate, trip?.endDate, days.length || trip?.tripDetails?.duration_days);
 
   // Dedicated active day viewer: selecting a day shows ONLY that day's complete plan
   // without any collapsed accordion clutter.
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  useEffect(() => {
+    if (todayDay && todayDay >= 1 && todayDay <= days.length) {
+      setSelectedDayIndex(todayDay - 1);
+    }
+  }, [todayDay, days.length]);
   const safeDayIndex = Math.min(Math.max(0, selectedDayIndex), Math.max(0, days.length - 1));
   const currentDay = days[safeDayIndex] ?? days[0];
 
@@ -296,6 +303,24 @@ export default function MyTripScreen() {
         </View>
 
         <View style={[styles.page, styles.pagePadded]}>
+          {trip.cancelledAt ? (
+            <Card style={styles.errorCard}>
+              <AppText variant="heading" tone="danger">Trip cancelled</AppText>
+              <AppText variant="caption" tone="muted">
+                {trip.cancellationReason
+                  ? `${trip.cancellationReason} Recruitment is closed.`
+                  : 'Recruitment is closed.'}{' '}
+                Members, chat history, and unsettled balances remain accessible.
+              </AppText>
+            </Card>
+          ) : null}
+          {todayDay && !trip.cancelledAt ? (
+            <Card style={styles.errorCard}>
+              <AppText variant="caption" tone="primary">
+                Today · Day {todayDay} of {days.length || trip.tripDetails?.duration_days || todayDay}
+              </AppText>
+            </Card>
+          ) : null}
           {trip.fellowship ? <FellowshipGroupCard trip={trip} compact /> : null}
 
           {highlights.length > 0 ? (

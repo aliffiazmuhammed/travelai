@@ -31,3 +31,21 @@ export function formatAgreedDateLabel(trip: {
   }
   return 'Travel dates still to decide';
 }
+
+export function activeMobileTripDay(
+  startDate?: string,
+  endDate?: string,
+  totalDays?: number,
+  now: Date = new Date()
+): number | null {
+  if (!startDate) return null;
+  const startKey = String(startDate).slice(0, 10);
+  const todayKey = now.toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startKey) || todayKey < startKey) return null;
+  const day = Math.round((Date.parse(todayKey) - Date.parse(startKey)) / 86_400_000) + 1;
+  if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(endDate).slice(0, 10)) && todayKey > String(endDate).slice(0, 10)) {
+    return null;
+  }
+  if (typeof totalDays === 'number' && totalDays > 0 && day > totalDays) return null;
+  return day;
+}

@@ -426,6 +426,8 @@ export interface TripClonedFrom {
 
 export interface Trip {
   recruitment?: "open" | "paused" | "closed";
+  cancelledAt?: string | null;
+  cancellationReason?: string;
   invitationExpiresAt?: string | null;
   renewalReminderAt?: string | null;
   isIdeaDraft?: boolean;

@@ -636,6 +636,55 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   await Trip.collection.deleteOne({ _id: new mongoose.Types.ObjectId(dupTrip._id) });
   await Trip.collection.deleteOne({ _id: privatePlan._id });
 
+  // Phase 26: host cancellation closes recruitment and pending introductions,
+  // rejects new requests/reopening, posts a notice, and preserves members/expenses.
+  const cancelTripDoc = await Trip.create({
+    userId: host, title: 'Monsoon Cancel Group', status: 'planned',
+    visibility: 'private', isPublic: false, recruitment: 'open', recruitmentRound: 1,
+    fellowship: { destination: 'Agumbe', capacity: 4, introduction: 'Rainforest trip', month: '2091-07' },
+    startDate: new Date('2091-07-10'), endDate: new Date('2091-07-12'),
+    tripDetails: { trip_title: 'Monsoon Cancel Group', duration_days: 3, day_by_day_itinerary: [] },
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }],
+    participants: [{ name: 'Host', isMe: true }, { name: 'Alice' }],
+    expenses: [{ label: 'Deposit', category: 'accommodation', amount: 1500, currency: 'INR', amountInBase: 1500, exchangeRate: 1, splitMode: 'none', shares: [] }],
+  });
+  const ctId = String(cancelTripDoc._id);
+  const cancelReq = await TripJoinRequest.create({
+    tripId: cancelTripDoc._id, requesterId: outsider, message: 'Interested!',
+    source: 'fellowship', status: 'pending', recruitmentRound: 1,
+  });
+  const cancelCall = (who: keyof typeof identities, body: object) => {
+    const token = signRealmToken({ userId: String(identities[who]), realm: 'personal', tokenVersion: 0 });
+    return fetch(base + '/' + ctId + '/cancel', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  };
+  assert.equal((await cancelCall('outsider', { baseRev: cancelTripDoc.rev })).status, 404);
+  assert.equal((await cancelCall('applicant', { baseRev: cancelTripDoc.rev })).status, 403);
+  const cancelledRes = await cancelCall('host', { baseRev: cancelTripDoc.rev, reason: 'Trail closed for repairs.' });
+  assert.equal(cancelledRes.status, 200);
+  const cancelled = await cancelledRes.json() as any;
+  assert.ok(cancelled.cancelledAt);
+  assert.equal(cancelled.cancellationReason, 'Trail closed for repairs.');
+  assert.equal(cancelled.recruitment, 'closed');
+  assert.equal(cancelled.members.length, 2);
+  assert.equal(cancelled.expenses.length, 1);
+  // Pending request received terminal closure receipt.
+  const closedReceipt = await TripJoinRequest.findById(cancelReq._id).orFail();
+  assert.equal(closedReceipt.recruitmentClosed, true);
+  // Reopening recruitment is rejected.
+  const reopenBlocked = await fetch(endpoint + '/' + ctId + '/recruitment', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + ownerToken, 'content-type': 'application/json' },
+    body: JSON.stringify({ baseRev: cancelled.rev, action: 'open' }),
+  });
+  assert.equal(reopenBlocked.status, 409);
+  // Public invitation is gone immediately.
+  assert.equal((await fetch(endpoint + '/' + ctId)).status, 404);
+  await Trip.collection.deleteOne({ _id: cancelTripDoc._id });
+
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

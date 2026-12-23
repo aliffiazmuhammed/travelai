@@ -58,6 +58,7 @@ import {
 } from '../services/tripMedia/media.js';
 import { setTripPublication } from '../services/gallery/publish.js';
 import { cloneGalleryTrip as clonePublishedTrip } from '../services/gallery/clone.js';
+import { closeIntroductions } from '../services/invitationWindow.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { AppError } from '../utils/AppError.js';
 import { env } from '../config/env.js';
@@ -598,7 +599,7 @@ export const getUserTrips = catchAsync(
     const trips = await Trip.find(query)
       .sort({ createdAt: -1 })
       .select(
-        'title status isIdeaDraft confirmedDatePolls recruitment invitationExpiresAt renewalReminderAt fellowship version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
+        'title status isIdeaDraft confirmedDatePolls recruitment cancelledAt cancellationReason invitationExpiresAt renewalReminderAt fellowship version hasEdited rev startDate endDate createdAt updatedAt members workspace agencyId tripDetails.trip_title tripDetails.duration_days tripDetails.budget_per_person tripDetails.group_type tripDetails.season'
       );
 
     // Annotate each row with the caller's role and project owner-only fields
@@ -677,13 +678,23 @@ export const updateTrip = catchAsync(
     }
 
     if (title !== undefined) trip.title = title;
+    const leavingRecruitable =
+      (status === 'ongoing' || status === 'completed') &&
+      (trip.status !== status) &&
+      (trip.recruitment === 'open' || trip.recruitment === 'paused');
     if (status !== undefined) trip.status = status;
+    if (leavingRecruitable) {
+      trip.recruitment = 'closed';
+    }
     if (tripDetails !== undefined) {
       trip.tripDetails = tripDetails;
       trip.markModified('tripDetails');
     }
 
     await trip.save();
+    if (leavingRecruitable) {
+      await closeIntroductions(String(trip._id), Number(trip.recruitmentRound ?? trip.rev));
+    }
 
     res.status(200).json({ ...sanitizeTripFor(trip, role), role });
   }

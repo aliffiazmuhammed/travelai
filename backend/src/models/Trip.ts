@@ -158,6 +158,8 @@ export interface ITrip extends Document {
   recruitmentRound?: number;
   confirmedDatePolls?: string[];
   recruitment?: 'open' | 'paused' | 'closed';
+  cancelledAt?: Date;
+  cancellationReason?: string;
   invitationExpiresAt?: Date;
   renewalReminderAt?: Date;
   isIdeaDraft?: boolean;
@@ -384,6 +386,8 @@ const tripSchema = new Schema<ITrip>(
     recruitmentRound: Number,
     confirmedDatePolls: { type: [String], default: undefined },
     recruitment: { type: String, enum: ['open', 'paused', 'closed'] },
+    cancelledAt: { type: Date, default: undefined },
+    cancellationReason: { type: String, trim: true, maxlength: 300 },
     invitationExpiresAt: Date,
     renewalReminderAt: Date,
     isIdeaDraft: Boolean,
