@@ -1,6 +1,7 @@
 import { confirmDates, dateDecisionSchema } from '../services/collab/dateDecision.js';
 import { applyManualPlan, manualPlanSchema } from '../services/itinerary/manualPlan.js';
 import { aiProposalSchema, generateAiProposal } from '../services/itinerary/aiProposal.js';
+import { enablePlanRecruitment, enablePlanRecruitmentSchema } from '../services/invitations.js';
 import { isAbortError } from '../services/ai/generationGuard.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
@@ -339,6 +340,17 @@ router.post(
   protectSession,
   requireTripRole('owner', { allowIdea: true }),
   postBlockJoinRequester
+);
+
+router.post(
+  '/:id/fellowship/enable',
+  protectSession,
+  requireTripRole('owner', { revMode: 'required' }),
+  validate(enablePlanRecruitmentSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.status(200).json(await enablePlanRecruitment(trip, String(req.userId), req.body));
+  })
 );
 
 router.post('/:id/share', protectSession, requireTripRole('owner'), shareTrip);

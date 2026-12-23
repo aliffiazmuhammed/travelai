@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useState, useEffect } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { Copy } from "lucide-react";
@@ -21,6 +21,12 @@ import { isRevConflict, toastConflict } from "@/lib/conflicts";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
 
+const PrivatePlanRecruitmentDialog = lazy(() =>
+  import("@/components/fellowship/PrivatePlanRecruitmentDialog").then((module) => ({
+    default: module.PrivatePlanRecruitmentDialog,
+  }))
+);
+
 const Dashboard: React.FC = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -39,6 +45,7 @@ const Dashboard: React.FC = () => {
   }, [location.key, location.state, navigationType]);
 
   const [openJoinQueue, setOpenJoinQueue] = useState(false);
+  const [recruitDialogOpen, setRecruitDialogOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -641,6 +648,32 @@ const Dashboard: React.FC = () => {
                 onBackToList={() => setSelectedTrip(null)}
                 onNewPlan={() => navigate(selectedTrip.fellowship ? `/fellowships/${selectedTrip._id}/plan` : "/plan")}
               />
+              {!selectedTrip.fellowship &&
+                selectedTrip.workspace !== "agency" &&
+                access.isOwner &&
+                creation.data?.recruitment &&
+                (selectedTrip.status === "draft" || selectedTrip.status === "planned") && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card p-4 text-sm">
+                    <p className="text-muted-foreground">
+                      Want to find a few fellow travellers for this private plan without publishing the itinerary?
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => setRecruitDialogOpen(true)}>
+                      Invite fellow travellers
+                    </Button>
+                  </div>
+                )}
+              {recruitDialogOpen && !selectedTrip.fellowship && access.isOwner && (
+                <Suspense fallback={null}>
+                  <PrivatePlanRecruitmentDialog
+                    open={recruitDialogOpen}
+                    onOpenChange={setRecruitDialogOpen}
+                    trip={selectedTrip}
+                    capacityLimit={creation.data?.capacityLimit ?? 8}
+                    recruitmentEnabled={Boolean(creation.data?.recruitment)}
+                    onEnabled={handleTripUpdated}
+                  />
+                </Suspense>
+              )}
             </div>
             )}
           </div>

@@ -393,14 +393,18 @@ Roadmap §§2, 4–6 · Decisions and planning preserve one group, one chat and 
 
 ### PR 22 — Recruit for an existing private plan
 
+[Issue #9](https://github.com/aliffiazmuhammed/travelai/issues/9) · Implemented locally on `codex/22-recruit-private-plan`, awaiting PR/merge
+
 **M** · Depends on 20, 11 · Verify **BW**  
 **Code** — gallery/publish.ts, gallery/clone.ts, Dashboard.tsx, TripMembers.tsx
 
-- [ ] Offer an owner-only opt-in preview of current access, occupancy and invitation details.
-- [ ] Reject already-published gallery trips and verify copy and revoke behaviour.
-- [ ] **Acceptance** — No automatic conversion. An eligible private plan can recruit while its itinerary remains private. Copies inherit no recruitment state.
+- [x] Offer an owner-only opt-in preview of current access, occupancy and invitation details.
+- [x] Reject already-published gallery trips and verify copy and revoke behaviour.
+- [x] **Acceptance** — No automatic conversion. An eligible private plan can recruit while its itinerary remains private. Copies inherit no recruitment state.
 
 **Watch for** — Defer if legacy share semantics cannot be explained clearly.
+
+**Verification and rollback.** All 1,171 backend tests (including `invitations.recruitment.test.ts`), the isolated MongoDB fellowship journey, 9 frontend fellowship tests, backend build, frontend typecheck, production build and bundle budgets passed. Manual browser walkthrough was not run in this session (no browser/preview requested); verify the owner-only **Invite fellow travellers** dialog in `/dashboard` before merging. `POST /api/itinerary/:id/fellowship/enable` defaults `open: false`, requires owner role and `baseRev`, blocks gallery-published trips, active share links, agency trips, non-draft/planned statuses and undersized capacities, and leaves `visibility: 'private'`, `isPublic: false`, `tripDetails`, members and chat untouched. `shareTrip` refuses legacy share links on fellowship trips, and `duplicateTrip` / `cloneGalleryTrip` inherit no fellowship or recruitment state. To roll back, revert the endpoint, status eligibility filter and dialog; no migration is needed.
 
 <a id="m5"></a>
 

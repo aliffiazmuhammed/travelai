@@ -558,6 +558,84 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await Trip.findById(planId).orFail()).chatGeneration, 1);
   await Trip.collection.deleteOne({ _id: planGroup._id });
 
+  // Phase 22: opt-in recruitment on an existing private planned trip keeps the
+  // itinerary private, rejects gallery/shared trips, and copies inherit no recruitment.
+  const privatePlan = await Trip.create({
+    userId: host, title: 'Private Gokarna Plan', status: 'planned',
+    visibility: 'private', isPublic: false,
+    startDate: new Date('2091-06-05'), endDate: new Date('2091-06-07'),
+    tripDetails: { trip_title: 'Private Gokarna Plan', duration_days: 3, day_by_day_itinerary: [{ day: 1, title: 'Beach walk', activities: ['Om Beach'] }] },
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }],
+  });
+  const ppId = String(privatePlan._id);
+  const enableRecruit = (who: keyof typeof identities, body: object) => {
+    const token = signRealmToken({ userId: String(identities[who]), realm: 'personal', tokenVersion: 0 });
+    return fetch(base + '/' + ppId + '/fellowship/enable', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  };
+  const recruitBody = {
+    baseRev: privatePlan.rev,
+    open: true,
+    idea: {
+      title: 'Private Gokarna Plan',
+      destination: 'Gokarna',
+      introduction: 'Two open places for a relaxed beach weekend.',
+      month: '2091-06',
+      capacity: 4,
+    },
+  };
+  assert.equal((await enableRecruit('outsider', recruitBody)).status, 404);
+  assert.equal((await enableRecruit('applicant', recruitBody)).status, 403);
+  assert.equal((await enableRecruit('host', { ...recruitBody, idea: { ...recruitBody.idea, capacity: 1 } })).status, 400);
+
+  // Share link blocks recruitment until revoked.
+  await Trip.collection.updateOne({ _id: privatePlan._id }, { $set: { visibility: 'unlisted', isPublic: true, shareId: 'legacy-share-check' } });
+  assert.equal((await enableRecruit('host', recruitBody)).status, 409);
+  await Trip.collection.updateOne({ _id: privatePlan._id }, { $set: { visibility: 'private', isPublic: false }, $unset: { shareId: '' } });
+
+  // Published gallery trip blocks recruitment.
+  await Trip.collection.updateOne({ _id: privatePlan._id }, { $set: { visibility: 'public', publishedAt: new Date() } });
+  assert.equal((await enableRecruit('host', recruitBody)).status, 409);
+  await Trip.collection.updateOne({ _id: privatePlan._id }, { $set: { visibility: 'private' }, $unset: { publishedAt: '' } });
+
+  const enabledRes = await enableRecruit('host', recruitBody);
+  assert.equal(enabledRes.status, 200);
+  const enabledTrip = await enabledRes.json() as any;
+  assert.equal(enabledTrip.visibility, 'private');
+  assert.equal(enabledTrip.isPublic, false);
+  assert.equal(enabledTrip.recruitment, 'open');
+  assert.equal(enabledTrip.status, 'planned');
+
+  // Public fellowship view exposes only allowlisted pitch — never the itinerary.
+  const ppPublic = await fetch(endpoint + '/' + ppId);
+  assert.equal(ppPublic.status, 200);
+  const ppPublicJson = await ppPublic.json() as any;
+  assert.equal(ppPublicJson.destination, 'Gokarna');
+  assert.doesNotMatch(JSON.stringify(ppPublicJson), /Om Beach|Beach walk|tripDetails|day_by_day_itinerary/);
+
+  // Legacy share link creation is refused on a fellowship trip.
+  const shareBlocked = await fetch(base + '/' + ppId + '/share', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + ownerToken },
+  });
+  assert.equal(shareBlocked.status, 409);
+
+  // Duplicating a recruiting private plan produces a clean private draft with no recruitment or members.
+  const dupRes = await fetch(base + '/' + ppId + '/duplicate', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + ownerToken },
+  });
+  assert.equal(dupRes.status, 201);
+  const dupTrip = await dupRes.json() as any;
+  assert.equal(dupTrip.fellowship, undefined);
+  assert.equal(dupTrip.recruitment, undefined);
+  assert.equal(dupTrip.members.length, 1);
+  await Trip.collection.deleteOne({ _id: new mongoose.Types.ObjectId(dupTrip._id) });
+  await Trip.collection.deleteOne({ _id: privatePlan._id });
+
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

@@ -1,20 +1,22 @@
+import { z } from 'zod';
 import { visibleStyle } from '../schemas/travelStyle.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { Types, type PipelineStage } from 'mongoose';
-import Trip from '../models/Trip.js';
+import Trip, { type ITrip } from '../models/Trip.js';
 import { closeIntroductions, expired, publicationDates, withinWindow } from './invitationWindow.js';
 import UserBlock from '../models/UserBlock.js';
 import User from '../models/User.js';
 import { ideaFields, type DiscoveryFilters } from '../schemas/fellowship.schema.js';
 import { AppError } from '../utils/AppError.js';
 import { env } from '../config/env.js';
+import { sanitizeTripFor } from '../utils/sanitizeTrip.js';
 
 const missing = () => new AppError('Invitation unavailable.', 404);
 const changed = () => new AppError('This idea changed. Reopen it from My trips.', 409);
 
 export const eligibleInvitation = {
   workspace: 'personal', agencyId: null, isDeleted: false, fellowship: { $exists: true },
-  status: 'draft', visibility: 'private', isPublic: false, shareId: null,
+  status: { $in: ['draft', 'planned'] }, visibility: 'private', isPublic: false, shareId: null,
   'moderation.hiddenAt': null,
 };
 
@@ -158,4 +160,119 @@ export async function setRecruitment(id: string, owner: string, baseRev: number,
   if (action === 'open' || action === 'close') await closeIntroductions(id, baseRev);
   return { recruitment, rev: updated.rev, invitationExpiresAt: updated.invitationExpiresAt,
     renewalReminderAt: updated.renewalReminderAt };
+}
+
+export const enablePlanRecruitmentSchema = z.object({
+  baseRev: z.number().int().positive(),
+  idea: ideaFields,
+  open: z.boolean().default(false),
+}).strict();
+
+export type EnablePlanRecruitmentInput = z.infer<typeof enablePlanRecruitmentSchema>;
+
+/**
+ * Pure eligibility check for Phase 22 opt-in recruitment on an existing private
+ * plan. Rejects gallery-published trips, active share links, agency trips,
+ * non-draft/planned trips, and capacities below current occupancy.
+ */
+export function assertPlanCanRecruit(
+  trip: {
+    workspace?: string;
+    agencyId?: unknown;
+    visibility?: string;
+    publishedAt?: Date | null;
+    isPublic?: boolean;
+    shareId?: string | null;
+    status?: string;
+    fellowship?: unknown;
+    members?: Array<unknown>;
+    moderation?: { hiddenAt?: Date | null } | null;
+  },
+  capacity: number
+) {
+  if (trip.workspace === 'agency' || trip.agencyId) {
+    throw new AppError('Agency trips cannot recruit peer travellers.', 404);
+  }
+  if (trip.fellowship) {
+    throw new AppError('This trip already has fellowship recruitment configured.', 409);
+  }
+  if (trip.visibility === 'public' || trip.publishedAt) {
+    throw new AppError('Unpublish this trip from the gallery before recruiting as a fellowship.', 409);
+  }
+  if (trip.isPublic || trip.shareId || trip.visibility === 'unlisted') {
+    throw new AppError('Revoke the share link before opening this private plan to a fellowship.', 409);
+  }
+  if (trip.status !== 'draft' && trip.status !== 'planned') {
+    throw new AppError('Only draft or planned trips can open recruitment.', 409);
+  }
+  if (trip.moderation?.hiddenAt) {
+    throw new AppError('This trip cannot open recruitment while moderated.', 409);
+  }
+  const occupancy = Array.isArray(trip.members) ? trip.members.length : 1;
+  if (capacity < occupancy) {
+    throw new AppError(`Group size must be at least ${occupancy} to include current members.`, 409);
+  }
+}
+
+/**
+ * Opts an existing private personal plan into fellowship recruitment without
+ * altering its itinerary, visibility, members, or chat history.
+ */
+export async function enablePlanRecruitment(
+  trip: ITrip,
+  ownerId: string,
+  input: EnablePlanRecruitmentInput
+) {
+  if (input.open && !env.ENABLE_FELLOWSHIP_RECRUITMENT) {
+    throw missing();
+  }
+  assertPlanCanRecruit(trip, input.idea.capacity);
+  if (trip.rev !== input.baseRev) {
+    throw changed();
+  }
+  if (input.open && !(await hostHandle(ownerId))) {
+    throw new AppError('Choose a traveller handle in your profile first.', 400);
+  }
+  const { title: _title, ...fellowship } = input.idea;
+  const now = new Date();
+  const dates = publicationDates({ startDate: trip.startDate, createdAt: trip.createdAt, fellowship }, now);
+  if (input.open && dates.invitationExpiresAt <= now) {
+    throw new AppError('Update the travel dates before publishing.', 400);
+  }
+
+  const recruitment = input.open ? 'open' : 'paused';
+  const updated = await Trip.findOneAndUpdate(
+    {
+      _id: trip._id,
+      rev: input.baseRev,
+      workspace: 'personal',
+      agencyId: null,
+      isDeleted: false,
+      visibility: 'private',
+      isPublic: { $ne: true },
+      shareId: null,
+      publishedAt: null,
+      fellowship: { $exists: false },
+      status: { $in: ['draft', 'planned'] },
+      'moderation.hiddenAt': null,
+      members: { $elemMatch: { userId: ownerId, role: 'owner' } },
+      $expr: { $lte: [{ $size: '$members' }, input.idea.capacity] },
+    },
+    {
+      $set: {
+        fellowship,
+        recruitment,
+        ...(input.open && {
+          ...dates,
+          recruitmentRound: input.baseRev + 1,
+        }),
+      },
+    },
+    { new: true, runValidators: true }
+  );
+
+  if (!updated) {
+    throw changed();
+  }
+  return { ...sanitizeTripFor(updated, 'owner'), role: 'owner' as const };
 }

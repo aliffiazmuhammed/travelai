@@ -199,6 +199,7 @@ test('guards declare the expected minimum roles (spot checks)', () => {
   assert.equal(minimumFor('POST', '/:id/restore'), 'owner');
   assert.equal(minimumFor('DELETE', '/:id/purge'), 'owner');
   assert.equal(minimumFor('POST', '/:id/share'), 'owner');
+  assert.equal(minimumFor('POST', '/:id/fellowship/enable'), 'owner');
   assert.equal(minimumFor('PUT', '/:id/expenses/:expenseId'), 'editor');
   assert.equal(minimumFor('PUT', '/:id/participants'), 'editor');
   // Sprint E2 — members & invites.
@@ -327,6 +328,7 @@ test('content-mutation routes require baseRev (E4 concurrency spot checks)', () 
     ['PUT', '/:id/participants'],
     ['POST', '/:id/versions/:version/restore'],
     ['POST', '/:id/transfer'],
+    ['POST', '/:id/fellowship/enable'],
   ] as const) {
     assert.equal(
       revModeFor(method, path),

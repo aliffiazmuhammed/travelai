@@ -1147,6 +1147,13 @@ export const shareTrip = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
     const { trip } = tripContext(req);
 
+    if (trip.isIdeaDraft || trip.fellowship || trip.recruitment === 'open') {
+      throw new AppError(
+        'A fellowship trip keeps its itinerary private. Duplicate the trip if you want a separate shareable copy.',
+        409
+      );
+    }
+
     if (!trip.shareId) {
       const mintNewShareId = () => crypto.randomBytes(16).toString('hex'); // 128 bits
       let minted = mintNewShareId();

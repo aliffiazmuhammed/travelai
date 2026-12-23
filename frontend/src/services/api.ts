@@ -2553,6 +2553,24 @@ class ApiClient {
   }
 
   /**
+   * Phase 22: opt an existing private personal plan into fellowship recruitment
+   * without publishing the itinerary or changing existing membership.
+   */
+  async enablePlanRecruitment(
+    id: string,
+    input: {
+      baseRev: number;
+      idea: import('../lib/fellowshipDraft').Idea;
+      open: boolean;
+    }
+  ): Promise<Trip> {
+    return this.request(`/api/itinerary/${encodeURIComponent(id)}/fellowship/enable`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
    * Phase 21: generate an optional AI itinerary proposal from explicitly
    * selected inputs. Never mutates the trip or reads private chat/notes.
    */
