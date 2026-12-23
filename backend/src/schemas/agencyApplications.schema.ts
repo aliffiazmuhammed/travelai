@@ -121,6 +121,15 @@ export const applicationStatusTokenParamSchema = z
   })
   .strict();
 
+export const emailVerificationTokenParamSchema = z
+  .object({
+    token: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{32,128}$/, 'Invalid verification link.'),
+  })
+  .strict();
+
 export const correctAgencyApplicationSchema = z
   .object({
     name: z
@@ -130,6 +139,16 @@ export const correctAgencyApplicationSchema = z
       .max(
         AGENCY_APPLICATION_LIMITS.name,
         `Keep the agency name under ${AGENCY_APPLICATION_LIMITS.name} characters.`
+      )
+      .optional(),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Enter an email address we can reply to.')
+      .max(
+        AGENCY_APPLICATION_LIMITS.email,
+        `Keep the email under ${AGENCY_APPLICATION_LIMITS.email} characters.`
       )
       .optional(),
     phone: z
@@ -152,6 +171,7 @@ export const correctAgencyApplicationSchema = z
   .refine(
     (value) =>
       value.name !== undefined ||
+      value.email !== undefined ||
       value.phone !== undefined ||
       value.note !== undefined,
     { message: 'Provide at least one field to update.' }

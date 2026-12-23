@@ -1,10 +1,11 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import { env } from '../config/env.js';
 import {
+  confirmAgencyEmailVerificationHandler,
   getAgencyApplicationStatusHandler,
+  resendAgencyEmailVerificationHandler,
   submitAgencyApplicationHandler,
   updateAgencyApplicationHandler,
-  verifyAgencyApplicationEmailHandler,
 } from '../controllers/agencyApplications.controller.js';
 import {
   agencyApplicationEmailLimiter,
@@ -60,10 +61,17 @@ router.get(
 );
 
 router.post(
-  '/status/:token/verify-email',
+  '/status/:token/resend-verification',
   applicationsOpen,
   agencyApplicationStatusLimiter,
-  verifyAgencyApplicationEmailHandler
+  resendAgencyEmailVerificationHandler
+);
+
+router.post(
+  '/verify-email/:token',
+  applicationsOpen,
+  agencyApplicationStatusLimiter,
+  confirmAgencyEmailVerificationHandler
 );
 
 router.patch(

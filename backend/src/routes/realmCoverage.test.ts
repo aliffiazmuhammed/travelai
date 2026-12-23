@@ -203,17 +203,18 @@ test('public agency directory pages are anonymous; the enquiry write is personal
   );
 });
 
-test('public agency applications expose only anonymous submit and private token status routes, never a queue', () => {
+test('public agency applications expose only anonymous submit, private tracking, and separate mailbox proof routes', () => {
   const layers = routeLayers(agencyApplicationsRouter);
   assert.deepEqual(
     layers.map((layer) => `${pathOf(layer)} ${Object.keys(layer.route?.methods ?? {})}`),
     [
       '/ post',
       '/status/:token get',
-      '/status/:token/verify-email post',
+      '/status/:token/resend-verification post',
+      '/verify-email/:token post',
       '/status/:token patch',
     ],
-    'Applying is an anonymous POST and status tracking uses the private capability token; the review queue lives in the platform realm'
+    'Tracking alone cannot verify email; mailbox verification uses a separate proof token sent only to the email address'
   );
   assert.deepEqual(
     layers.filter((layer) => guarded(layer)).map(pathOf),

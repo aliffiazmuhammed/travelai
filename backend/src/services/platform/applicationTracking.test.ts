@@ -3,14 +3,21 @@ import assert from 'node:assert/strict';
 import {
   applicationStatusTokenParamSchema,
   correctAgencyApplicationSchema,
+  emailVerificationTokenParamSchema,
   requestApplicationCorrectionSchema,
 } from '../../schemas/agencyApplications.schema.js';
 import {
   APPLICATION_STATUS_TOKEN_BYTES,
+  AGENCY_EMAIL_VERIFICATION_TTL_HOURS,
   canApplicationHoldWorkspace,
+  canApproveApplication,
   generateApplicationStatusToken,
   hashApplicationStatusToken,
+  hashEmailVerificationToken,
+  isEmailVerificationTokenUsable,
+  mintEmailVerificationToken,
   normalizeApplicationStatusToken,
+  normalizeEmailVerificationToken,
   projectApplicantStatus,
 } from './applicationTracking.js';
 
@@ -114,14 +121,18 @@ test('declined and approved applications hide correction notices and internal de
   assert.equal('decisionNote' in rejected, false);
 });
 
-test('correction patch rejects unknown fields, email changes, and empty payloads', () => {
+test('correction patch accepts valid email changes and rejects unknown fields or empty payloads', () => {
   assert.deepEqual(
     correctAgencyApplicationSchema.parse({ name: '  Blue Horizon  ' }),
     { name: 'Blue Horizon' }
   );
+  assert.deepEqual(
+    correctAgencyApplicationSchema.parse({ email: '  New@Agency.IN ' }),
+    { email: 'new@agency.in' }
+  );
   assert.throws(() => correctAgencyApplicationSchema.parse({}));
   assert.throws(() =>
-    correctAgencyApplicationSchema.parse({ email: 'other@agency.in' })
+    correctAgencyApplicationSchema.parse({ email: 'not-an-email' })
   );
   assert.throws(() =>
     correctAgencyApplicationSchema.parse({ status: 'approved' })
@@ -131,6 +142,62 @@ test('correction patch rejects unknown fields, email changes, and empty payloads
   );
   assert.throws(() =>
     correctAgencyApplicationSchema.parse({ phone: '9876543210' })
+  );
+});
+
+test('mailbox verification proof tokens are separate from tracking tokens and strictly scoped', () => {
+  const tracking = generateApplicationStatusToken();
+  const proof = mintEmailVerificationToken();
+  assert.ok(proof.length >= 43);
+  assert.notEqual(proof, tracking);
+  assert.equal(hashEmailVerificationToken(proof).length, 64);
+  assert.notEqual(hashEmailVerificationToken(proof), proof);
+  assert.equal(emailVerificationTokenParamSchema.parse({ token: proof }).token, proof);
+  assert.equal(normalizeEmailVerificationToken(proof), proof);
+
+  const now = new Date('2026-04-10T10:00:00.000Z');
+  const future = new Date(now.getTime() + AGENCY_EMAIL_VERIFICATION_TTL_HOURS * 3600 * 1000);
+  const past = new Date(now.getTime() - 1000);
+
+  assert.equal(
+    isEmailVerificationTokenUsable({ email: 'ops@agency.in', expiresAt: future }, 'ops@agency.in', now),
+    true
+  );
+  // Expired, replayed, revoked, or email-changed proofs must all fail.
+  assert.equal(
+    isEmailVerificationTokenUsable({ email: 'ops@agency.in', expiresAt: past }, 'ops@agency.in', now),
+    false
+  );
+  assert.equal(
+    isEmailVerificationTokenUsable({ email: 'ops@agency.in', expiresAt: future, usedAt: now }, 'ops@agency.in', now),
+    false
+  );
+  assert.equal(
+    isEmailVerificationTokenUsable({ email: 'ops@agency.in', expiresAt: future, revokedAt: now }, 'ops@agency.in', now),
+    false
+  );
+  assert.equal(
+    isEmailVerificationTokenUsable({ email: 'old@agency.in', expiresAt: future }, 'new@agency.in', now),
+    false
+  );
+  // Short/invalid tokens fail validation.
+  assert.throws(() => normalizeEmailVerificationToken('short'), /invalid or has expired/);
+});
+
+test('only verified pending applications can be approved (and therefore activated)', () => {
+  assert.equal(canApproveApplication({ status: 'pending', emailVerifiedAt: null }), false);
+  assert.equal(canApproveApplication({ status: 'pending', emailVerifiedAt: undefined }), false);
+  assert.equal(
+    canApproveApplication({ status: 'rejected', emailVerifiedAt: new Date() }),
+    false
+  );
+  assert.equal(
+    canApproveApplication({ status: 'approved', emailVerifiedAt: new Date() }),
+    false
+  );
+  assert.equal(
+    canApproveApplication({ status: 'pending', emailVerifiedAt: new Date() }),
+    true
   );
 });
 

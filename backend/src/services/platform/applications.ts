@@ -15,8 +15,11 @@ import type {
 } from '../../schemas/agencyApplications.schema.js';
 import { recordPlatformAudit } from './audit.js';
 import {
+  canApproveApplication,
   generateApplicationStatusToken,
   hashApplicationStatusToken,
+  issueApplicationEmailVerification,
+  revokeApplicationEmailVerifications,
 } from './applicationTracking.js';
 import {
   provisionAgency,
@@ -186,6 +189,11 @@ export async function submitAgencyApplication(
   }
 
   void notifyAgencyApplicationReceived({ application });
+  void issueApplicationEmailVerification({
+    applicationId: application._id as mongoose.Types.ObjectId,
+    agencyName: String(application.name),
+    email: String(application.email),
+  });
   return { submitted: true, statusToken };
 }
 
@@ -322,6 +330,12 @@ export async function approveAgencyApplication(
   if (application.status !== 'pending') {
     throw new AppError('This application has already been decided.', 409);
   }
+  if (!canApproveApplication(application)) {
+    throw new AppError(
+      'Verify the applicant’s email address before approving this application.',
+      409
+    );
+  }
 
   const provision = await provisionAgency({
     actorId,
@@ -419,6 +433,8 @@ export async function rejectAgencyApplication(
     }
     throw new AppError('This application has already been decided.', 409);
   }
+
+  await revokeApplicationEmailVerifications(applicationId);
 
   await recordPlatformAudit({
     actorId,

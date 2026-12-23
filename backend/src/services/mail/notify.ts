@@ -495,6 +495,48 @@ export function notifyAgencyInvite(input: { invite: any; link: string }): Promis
   });
 }
 
+export function notifyAgencyEmailVerification(input: {
+  applicationId: string;
+  tokenId: string;
+  agencyName: string;
+  email: string;
+  verifyUrl: string;
+  expiresHours: number;
+}): Promise<boolean> {
+  return (async () => {
+    try {
+      if (!mailIsConfigured()) return false;
+      const recipient = recipientForAddress(input.email);
+      if (!recipient) return false;
+      const safeName = String(input.agencyName || 'your agency')
+        .replace(/[<>&"]/g, '');
+      const subject = `Confirm your email for ${safeName}`;
+      const text = [
+        `Hi,`,
+        ``,
+        `Please confirm that you control ${recipient.email} for the agency application "${safeName}" on waytowalk.`,
+        ``,
+        `Confirm email: ${input.verifyUrl}`,
+        ``,
+        `This single-use link expires in ${input.expiresHours} hours. If you did not apply, you can ignore this email.`,
+      ].join('\n');
+      const html = `<p>Hi,</p><p>Please confirm that you control <strong>${recipient.email}</strong> for the agency application <strong>${safeName}</strong> on waytowalk.</p><p><a href="${input.verifyUrl}">Confirm email address</a></p><p>This single-use link expires in ${input.expiresHours} hours. If you did not apply, you can ignore this email.</p>`;
+      await enqueueEmail({
+        kind: 'agency.application_verify_email',
+        to: recipient.email,
+        subject,
+        text,
+        html,
+        dedupeKey: `agency-application:${input.applicationId}:verify:${input.tokenId}`,
+      });
+      return true;
+    } catch (error) {
+      console.warn('Could not queue the agency-email-verification email:', error);
+      return false;
+    }
+  })();
+}
+
 export function notifyAgencyApplicationReceived(input: {
   application: any;
 }): Promise<void> {

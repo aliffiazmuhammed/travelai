@@ -56,6 +56,7 @@ const AgencyApplicationStatus = () => {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 
@@ -69,6 +70,7 @@ const AgencyApplicationStatus = () => {
 
   const syncForm = (row: ApplicantStatus) => {
     setName(row.name);
+    setEmail(row.email);
     setPhone(row.phone);
     setNote(row.note);
   };
@@ -106,14 +108,16 @@ const AgencyApplicationStatus = () => {
     setActionError(null);
     setActionNotice(null);
     try {
-      const response = await api.verifyAgencyApplicationEmail(token);
-      setApplication(response.application);
-      setActionNotice("Email address confirmed.");
+      const response = await api.resendAgencyEmailVerification(token);
+      setActionNotice(
+        response.message ||
+          `Check ${response.email} for a single-use verification link.`
+      );
     } catch (err) {
       setActionError(
         err instanceof ApiError && err.message
           ? err.message
-          : "Could not verify your email right now."
+          : "Could not send a verification email right now."
       );
     } finally {
       setVerifying(false);
@@ -127,14 +131,20 @@ const AgencyApplicationStatus = () => {
     setActionError(null);
     setActionNotice(null);
     try {
+      const nextEmail = email.trim().toLowerCase();
       const response = await api.updateAgencyApplication(token, {
         name: name.trim(),
+        ...(nextEmail && nextEmail !== application.email.toLowerCase()
+          ? { email: nextEmail }
+          : {}),
         phone: phone.trim(),
         note: note.trim(),
       });
       setApplication(response.application);
       syncForm(response.application);
-      setActionNotice("Updates saved for our review team.");
+      setActionNotice(
+        response.message || "Updates saved for our review team."
+      );
     } catch (err) {
       setActionError(
         err instanceof ApiError && err.message
@@ -233,7 +243,7 @@ const AgencyApplicationStatus = () => {
                   <div className="space-y-0.5">
                     <p className="text-xs font-semibold text-foreground">Confirm your email</p>
                     <p className="text-xs text-muted-foreground">
-                      Verify that {application.email} is reachable for review updates.
+                      We send a single-use link to {application.email}. This status page cannot verify the address on its own.
                     </p>
                   </div>
                   <Button
@@ -249,7 +259,7 @@ const AgencyApplicationStatus = () => {
                     ) : (
                       <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    Verify email
+                    Send verification email
                   </Button>
                 </div>
               ) : (
@@ -337,6 +347,24 @@ const AgencyApplicationStatus = () => {
                       disabled={saving}
                       className="h-11 rounded-xl text-sm"
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="status-email" className="text-xs font-bold">
+                      Work email
+                    </Label>
+                    <Input
+                      id="status-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      maxLength={160}
+                      disabled={saving}
+                      className="h-11 rounded-xl text-sm"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Changing your email resets verification and sends a fresh single-use link to the new address.
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">

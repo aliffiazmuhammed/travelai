@@ -2824,9 +2824,25 @@ class ApiClient {
     );
   }
 
-  /** Phase 30: confirm email ownership via the private application link. */
-  async verifyAgencyApplicationEmail(
-    token: string
+  /** Phase 34: request a fresh single-use mailbox verification email (tracking alone cannot verify email). */
+  async resendAgencyEmailVerification(
+    statusToken: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    sent: boolean;
+    email: string;
+    expiresAt: string;
+  }> {
+    return this.request(
+      `/api/agency-applications/status/${encodeURIComponent(statusToken.trim())}/resend-verification`,
+      { method: 'POST' }
+    );
+  }
+
+  /** Phase 34: consume the separate single-use mailbox proof token sent via email. */
+  async confirmAgencyEmailVerification(
+    proofToken: string
   ): Promise<{
     success: boolean;
     message: string;
@@ -2846,15 +2862,15 @@ class ApiClient {
     };
   }> {
     return this.request(
-      `/api/agency-applications/status/${encodeURIComponent(token.trim())}/verify-email`,
+      `/api/agency-applications/verify-email/${encodeURIComponent(proofToken.trim())}`,
       { method: 'POST' }
     );
   }
 
-  /** Phase 30: update pending application details (including responding to correction requests). */
+  /** Phase 30/34: update pending application details; changing email resets verification and sends a fresh proof. */
   async updateAgencyApplication(
     token: string,
-    payload: { name?: string; phone?: string; note?: string }
+    payload: { name?: string; email?: string; phone?: string; note?: string }
   ): Promise<{
     success: boolean;
     message: string;
@@ -2871,6 +2887,7 @@ class ApiClient {
       correctionRequestedAt?: string;
       submittedAt: string;
       decidedAt?: string;
+      verificationResent?: boolean;
     };
   }> {
     return this.request(
