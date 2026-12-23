@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import tripRouter from '../../routes/itinerary.routes.js';
 import { TRIP_GUARD_TAG } from '../../middleware/tripAccess.middleware.js';
-import { dayAlternativeLimiter } from '../../middleware/rateLimiter.middleware.js';
+import { dayAlternativeLimiter, generateLimiter } from '../../middleware/rateLimiter.middleware.js';
 
 /**
  * The anti-loophole guarantee (`docs/roadmap-milestone-6-collaboration.md`
@@ -185,6 +185,15 @@ test('guards declare the expected minimum roles (spot checks)', () => {
   assert.equal(minimumFor('PUT', '/:id'), 'owner');
   assert.equal(minimumFor('PUT', '/:id/itinerary'), 'editor');
   assert.equal(minimumFor('PUT', '/:id/plan'), 'editor');
+  assert.equal(minimumFor('POST', '/:id/plan/ai-preview'), 'editor');
+  const aiPreviewLayer = layers.find(
+    (candidate) =>
+      pathOf(candidate) === '/:id/plan/ai-preview' && methodsOf(candidate).includes('post')
+  );
+  assert.ok(
+    ((aiPreviewLayer?.route as any)?.stack ?? []).map((h: any) => h?.handle).includes(generateLimiter),
+    'POST /:id/plan/ai-preview must run generateLimiter'
+  );
   assert.equal(minimumFor('DELETE', '/:id'), 'owner');
   // M7.7: restoring or permanently deleting is an owner action on a deleted row.
   assert.equal(minimumFor('POST', '/:id/restore'), 'owner');

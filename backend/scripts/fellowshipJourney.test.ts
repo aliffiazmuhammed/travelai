@@ -533,6 +533,23 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     headers: { authorization: 'Bearer ' + ownerToken },
   });
   assert.equal(leaveRes.status, 409);
+
+  // Phase 21: AI preview route enforces editor RBAC, rejects private fields, and leaves the trip untouched.
+  const revBeforePreview = (await Trip.findById(planId).orFail()).rev;
+  const postPreview = (who: keyof typeof identities, body: object) => {
+    const token = signRealmToken({ userId: String(identities[who]), realm: 'personal', tokenVersion: 0 });
+    return fetch(base + '/' + planId + '/plan/ai-preview', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  };
+  assert.equal((await postPreview('outsider', { destination: 'Coorg', days: 2, interests: ['Nature'] })).status, 404);
+  assert.equal((await postPreview('applicant', { destination: 'Coorg', days: 2, interests: ['Nature'] })).status, 403);
+  assert.equal((await postPreview('host', { destination: 'Coorg', days: 2, interests: ['Nature'], messages: ['private chat'] })).status, 400);
+  assert.equal((await postPreview('host', { destination: 'Coorg', days: 2, interests: ['Nature'], introduction: 'application note' })).status, 400);
+  assert.equal((await Trip.findById(planId).orFail()).rev, revBeforePreview);
+
   const removeRes = await fetch(base + '/' + planId + '/members/' + applicant, {
     method: 'DELETE',
     headers: { authorization: 'Bearer ' + ownerToken },

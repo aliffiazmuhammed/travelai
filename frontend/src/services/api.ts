@@ -2552,6 +2552,25 @@ class ApiClient {
     });
   }
 
+  /**
+   * Phase 21: generate an optional AI itinerary proposal from explicitly
+   * selected inputs. Never mutates the trip or reads private chat/notes.
+   */
+  async previewAiPlan(
+    id: string,
+    input: import('../lib/manualPlan').AiProposalRequestInput,
+    options: { idea?: boolean; signal?: AbortSignal } = {}
+  ): Promise<{ success: boolean; proposal: import('../lib/manualPlan').AiProposal }> {
+    return this.request(
+      `/api/itinerary/${encodeURIComponent(id)}/plan/ai-preview${options.idea ? '?ideas=1' : ''}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options.signal,
+      }
+    );
+  }
+
   async deleteTrip(id: string): Promise<{ success: boolean; message: string }> {
     return this.request(`/api/itinerary/${id}`, {
       method: 'DELETE',

@@ -10,11 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/services/api";
 import { isRevConflict } from "@/lib/conflicts";
+import { AiPlanPreview } from "./AiPlanPreview";
 import {
   buildEmptyDays,
   prefillManualPlan,
   toManualPlanPayload,
   type ManualPlanFormValues,
+  type ManualPlanPayload,
 } from "@/lib/manualPlan";
 import type { TravelPace, Trip } from "@/types/trip";
 
@@ -36,6 +38,7 @@ export function ManualPlanForm({
   const client = useQueryClient();
   const initial = useMemo(() => prefillManualPlan(trip), [trip]);
   const [values, setValues] = useState<ManualPlanFormValues>(initial);
+  const [uiMode, setUiMode] = useState<"blank" | "draft" | "ai">(initial.mode);
   const [baseRev, setBaseRev] = useState<number>(trip.rev ?? 1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,29 +94,10 @@ export function ManualPlanForm({
     await onReload();
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (submitting) return;
+  const applyPayload = async (payload: ManualPlanPayload) => {
+    setSubmitting(true);
     setError(null);
     setConflict(false);
-
-    let payload;
-    try {
-      const signature = JSON.stringify({ values, baseRev });
-      if (!attemptRef.current || attemptRef.current.signature !== signature) {
-        attemptRef.current = { signature, id: createAttemptId() };
-      }
-      payload = toManualPlanPayload(values, baseRev, attemptRef.current.id);
-    } catch (validationError) {
-      setError(
-        validationError instanceof Error
-          ? validationError.message
-          : "Check the plan fields and try again."
-      );
-      return;
-    }
-
-    setSubmitting(true);
     try {
       const saved = await api.applyManualPlan(
         trip._id,
@@ -123,7 +107,7 @@ export function ManualPlanForm({
       attemptRef.current = null;
       setBaseRev(saved.rev ?? baseRev + 1);
       void client.invalidateQueries({ queryKey: ["chat-membership"] });
-      toast.success("Manual itinerary saved to your group.");
+      toast.success("Plan saved to your group.");
       navigate("/dashboard", {
         replace: true,
         state: { ideaId: saved._id, tripId: saved._id },
@@ -144,6 +128,31 @@ export function ManualPlanForm({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (submitting || uiMode === "ai") return;
+    setError(null);
+    setConflict(false);
+
+    let payload;
+    try {
+      const signature = JSON.stringify({ values, baseRev });
+      if (!attemptRef.current || attemptRef.current.signature !== signature) {
+        attemptRef.current = { signature, id: createAttemptId() };
+      }
+      payload = toManualPlanPayload(values, baseRev, attemptRef.current.id);
+    } catch (validationError) {
+      setError(
+        validationError instanceof Error
+          ? validationError.message
+          : "Check the plan fields and try again."
+      );
+      return;
+    }
+
+    await applyPayload(payload);
   };
 
   return (
@@ -275,14 +284,17 @@ export function ManualPlanForm({
                 <legend className="text-sm font-medium text-foreground">
                   How would you like to start?
                 </legend>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                     <input
                       type="radio"
                       name="manual-plan-mode"
                       value="blank"
-                      checked={values.mode === "blank"}
-                      onChange={() => updateField("mode", "blank")}
+                      checked={uiMode === "blank"}
+                      onChange={() => {
+                        setUiMode("blank");
+                        updateField("mode", "blank");
+                      }}
                       className="mt-1"
                     />
                     <span>
@@ -297,8 +309,11 @@ export function ManualPlanForm({
                       type="radio"
                       name="manual-plan-mode"
                       value="draft"
-                      checked={values.mode === "draft"}
-                      onChange={() => updateField("mode", "draft")}
+                      checked={uiMode === "draft"}
+                      onChange={() => {
+                        setUiMode("draft");
+                        updateField("mode", "draft");
+                      }}
                       className="mt-1"
                     />
                     <span>
@@ -308,10 +323,37 @@ export function ManualPlanForm({
                       </span>
                     </span>
                   </label>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                    <input
+                      type="radio"
+                      name="manual-plan-mode"
+                      value="ai"
+                      checked={uiMode === "ai"}
+                      onChange={() => setUiMode("ai")}
+                      className="mt-1"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">Preview AI suggestion</span>
+                      <span className="block text-xs text-muted-foreground">
+                        Optional draft from selected inputs only. Review before applying.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               </fieldset>
 
-              {values.mode === "draft" && (
+              {uiMode === "ai" && (
+                <AiPlanPreview
+                  trip={trip}
+                  values={values}
+                  baseRev={baseRev}
+                  conflict={conflict}
+                  disabled={submitting}
+                  onApply={applyPayload}
+                />
+              )}
+
+              {uiMode === "draft" && (
                 <div className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold">Days ({values.days.length})</h2>
@@ -390,11 +432,12 @@ export function ManualPlanForm({
                 </p>
               )}
 
+              {uiMode !== "ai" && (
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={submitting || conflict}>
                   {submitting
                     ? "Saving plan…"
-                    : values.mode === "blank"
+                    : uiMode === "blank"
                       ? "Save blank plan"
                       : "Save manual itinerary"}
                 </Button>
@@ -407,6 +450,7 @@ export function ManualPlanForm({
                   Cancel
                 </Button>
               </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 Revision {baseRev} · Starting a plan does not close recruitment or publish
                 the itinerary.

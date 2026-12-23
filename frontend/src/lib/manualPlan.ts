@@ -19,6 +19,15 @@ export interface ManualPlanFormValues {
   days: ManualPlanDayDraft[];
 }
 
+export interface ManualPlanActivity {
+  title: string;
+  time?: string;
+  description?: string;
+  location_name?: string;
+  approx_cost?: number;
+  coordinates?: [number, number];
+}
+
 export interface ManualPlanPayload {
   baseRev: number;
   attemptId?: string;
@@ -30,8 +39,36 @@ export interface ManualPlanPayload {
   pace?: TravelPace;
   days: Array<{
     title: string;
-    activities: string[];
+    activities: Array<string | ManualPlanActivity>;
   }>;
+}
+
+export interface AiProposalDay {
+  title: string;
+  activities: ManualPlanActivity[];
+}
+
+export interface AiProposal {
+  title: string;
+  durationDays: number;
+  budgetPerPerson: number | null;
+  season: string;
+  highlights: string[];
+  days: AiProposalDay[];
+  provider: string;
+  cached: boolean;
+}
+
+export interface AiProposalRequestInput {
+  destination: string;
+  days: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  budgetPerPerson?: number | null;
+  interests: string[];
+  pace?: TravelPace;
+  dietary?: string[];
+  attemptId?: string;
 }
 
 function mapFellowshipPace(pace?: string): TravelPace {
@@ -158,5 +195,28 @@ export function toManualPlanPayload(
     budgetPerPerson,
     pace: values.pace,
     days,
+  };
+}
+
+/** Reuses the Phase 20 manual apply payload when accepting an AI proposal. */
+export function proposalToManualPlanPayload(
+  proposal: AiProposal,
+  input: Pick<AiProposalRequestInput, "startDate" | "endDate" | "pace">,
+  baseRev: number,
+  attemptId?: string
+): ManualPlanPayload {
+  return {
+    baseRev,
+    ...(attemptId ? { attemptId } : {}),
+    mode: "draft",
+    title: proposal.title.trim().slice(0, 120),
+    startDate: input.startDate ?? null,
+    endDate: input.endDate ?? null,
+    budgetPerPerson: proposal.budgetPerPerson,
+    pace: input.pace,
+    days: proposal.days.map((day) => ({
+      title: day.title,
+      activities: day.activities,
+    })),
   };
 }

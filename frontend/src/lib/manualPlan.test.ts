@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { prefillManualPlan, toManualPlanPayload } from "./manualPlan.js";
+import { prefillManualPlan, proposalToManualPlanPayload, toManualPlanPayload } from "./manualPlan.js";
 import type { Trip } from "@/types/trip";
 
 const baseTrip: Trip = {
@@ -70,4 +70,39 @@ test("toManualPlanPayload validates draft days and rejects invalid ranges", () =
   assert.throws(() => toManualPlanPayload({ ...values, endDate: "" }, 5));
   assert.throws(() => toManualPlanPayload({ ...values, endDate: "2027-04-01" }, 5));
   assert.throws(() => toManualPlanPayload({ ...values, budgetPerPerson: "-1" }, 5));
+});
+
+test("proposalToManualPlanPayload reuses the manual apply contract with rich activities", () => {
+  const payload = proposalToManualPlanPayload(
+    {
+      title: "Coorg AI Weekend",
+      durationDays: 2,
+      budgetPerPerson: 5500,
+      season: "Winter",
+      highlights: ["Coffee"],
+      provider: "gemini",
+      cached: false,
+      days: [
+        {
+          title: "Arrival",
+          activities: [
+            { title: "Homestay check-in", time: "14:00", location_name: "Madikeri" },
+          ],
+        },
+      ],
+    },
+    { startDate: "2027-04-02", endDate: "2027-04-03", pace: "relaxed" },
+    4,
+    "apply-1"
+  );
+  assert.equal(payload.mode, "draft");
+  assert.equal(payload.baseRev, 4);
+  assert.equal(payload.attemptId, "apply-1");
+  assert.equal(payload.startDate, "2027-04-02");
+  assert.equal(payload.budgetPerPerson, 5500);
+  assert.deepEqual(payload.days[0].activities[0], {
+    title: "Homestay check-in",
+    time: "14:00",
+    location_name: "Madikeri",
+  });
 });

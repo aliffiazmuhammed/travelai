@@ -378,14 +378,18 @@ Roadmap §§2, 4–6 · Decisions and planning preserve one group, one chat and 
 
 ### PR 21 — Preview an optional AI itinerary
 
+[Issue #8](https://github.com/aliffiazmuhammed/travelai/issues/8) · Implemented locally on `codex/21-ai-itinerary-preview`, awaiting PR/merge
+
 **M** · Depends on 20 · Verify **BW**  
 **Code** — TripPlanner.tsx, components/wizard, backend/src/services/ai, services/itinerary
 
-- [ ] Generate a proposal from explicitly selected planning inputs. Preview before applying.
-- [ ] Reuse the manual apply path and handle failures, cancellation and duplicate responses.
-- [ ] **Acceptance** — Rejecting or failing generation leaves group data unchanged. Accepting once creates one revision on the same trip.
+- [x] Generate a proposal from explicitly selected planning inputs. Preview before applying.
+- [x] Reuse the manual apply path and handle failures, cancellation and duplicate responses.
+- [x] **Acceptance** — Rejecting or failing generation leaves group data unchanged. Accepting once creates one revision on the same trip.
 
 **Watch for** — Exclude private chat, contact information and application notes from prompts.
+
+**Verification and rollback.** All 1,167 backend tests (including `aiProposal.test.ts`), the isolated MongoDB fellowship journey, 9 frontend fellowship tests, backend build, frontend typecheck, production build and bundle budgets passed. Manual browser walkthrough was not run in this session (no browser/preview requested); verify `/fellowships/:id/plan` → **Preview AI suggestion** before merging. `POST /api/itinerary/:id/plan/ai-preview` uses a `.strict()` input allowlist, redacts email/phone patterns, disables personal history personalization, deduplicates concurrent requests by `attemptId`, supports `AbortSignal` cancellation, and never writes to MongoDB. Accepting a preview reuses `PUT /api/itinerary/:id/plan` with `baseRev` and an idempotent `attemptId`. To roll back, revert the API route/service and the `AiPlanPreview` option from `ManualPlanForm`; no migration or stored data change is involved.
 
 ### PR 22 — Recruit for an existing private plan
 

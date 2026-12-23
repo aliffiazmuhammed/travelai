@@ -1,5 +1,7 @@
 import { confirmDates, dateDecisionSchema } from '../services/collab/dateDecision.js';
 import { applyManualPlan, manualPlanSchema } from '../services/itinerary/manualPlan.js';
+import { aiProposalSchema, generateAiProposal } from '../services/itinerary/aiProposal.js';
+import { isAbortError } from '../services/ai/generationGuard.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
 import { Router } from 'express';
@@ -240,6 +242,41 @@ router.put(
 // Phase 20: apply the first manual itinerary (blank or drafted) to an existing
 // fellowship or draft trip without changing trip ID, members, visibility, chat
 // history or decisions. Accepts `?ideas=1` while the trip is still an idea draft.
+// Phase 21: generate an optional AI itinerary proposal from explicitly chosen
+// planning inputs without reading private chat, notes, or mutating the trip.
+// Accepting the preview reuses `PUT /:id/plan` above.
+router.post(
+  '/:id/plan/ai-preview',
+  protectSession,
+  generateLimiter,
+  requireTripRole('editor', { allowIdea: true }),
+  validate(aiProposalSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.once('close', onClose);
+    try {
+      const proposal = await generateAiProposal(trip, String(req.userId), req.body, {
+        signal: controller.signal,
+      });
+      if (!res.writableEnded && !controller.signal.aborted) {
+        res.status(200).json({ success: true, proposal });
+      }
+    } catch (error) {
+      if (isAbortError(error) || controller.signal.aborted || res.writableEnded) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
+      throw error;
+    } finally {
+      res.removeListener('close', onClose);
+    }
+  })
+);
+
 router.put(
   '/:id/plan',
   protectSession,
