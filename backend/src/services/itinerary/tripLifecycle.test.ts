@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeTripDayIndex, hasDepartedOrEnded } from './tripLifecycle.js';
+import {
+  activeTripDayIndex,
+  assertTripCanCancel,
+  assertTripMutableForDates,
+  assertTripStatusTransition,
+  hasDepartedOrEnded,
+  reconcileDateSpanWithItinerary,
+} from './tripLifecycle.js';
 import { assertPlanCanRecruit } from '../invitations.js';
 import { computeBalances, minimizeTransfers } from '../finance/settlement.js';
 
@@ -67,4 +74,48 @@ test('a new member owes nothing automatically and historic debts survive complet
   assert.equal(host?.net, 1000);
   const transfers = minimizeTransfers(balances);
   assert.deepEqual(transfers, [{ from: 'alice', to: 'host', amount: 1000 }]);
+});
+
+test('status transitions enforce forward lifecycle and lock cancelled or completed groups', () => {
+  assert.doesNotThrow(() => assertTripStatusTransition('draft', 'planned'));
+  assert.doesNotThrow(() => assertTripStatusTransition('planned', 'ongoing'));
+  assert.doesNotThrow(() => assertTripStatusTransition('ongoing', 'completed'));
+  assert.doesNotThrow(() => assertTripStatusTransition('completed', 'completed'));
+
+  assert.throws(() => assertTripStatusTransition('ongoing', 'draft'), /Cannot move/);
+  assert.throws(() => assertTripStatusTransition('ongoing', 'planned'), /Cannot move/);
+  assert.throws(() => assertTripStatusTransition('completed', 'planned'), /Cannot move/);
+  assert.throws(() => assertTripStatusTransition('completed', 'ongoing'), /Cannot move/);
+  assert.throws(
+    () => assertTripStatusTransition('planned', 'ongoing', new Date()),
+    /cancelled/
+  );
+});
+
+test('cancelled and completed groups reject date mutations and invalid cancellations', () => {
+  assert.doesNotThrow(() => assertTripMutableForDates({ status: 'draft' }));
+  assert.doesNotThrow(() => assertTripMutableForDates({ status: 'planned' }));
+  assert.throws(() => assertTripMutableForDates({ status: 'completed' }), /completed/);
+  assert.throws(() => assertTripMutableForDates({ status: 'planned', cancelledAt: new Date() }), /cancelled/);
+
+  assert.doesNotThrow(() => assertTripCanCancel({ status: 'planned' }));
+  assert.throws(() => assertTripCanCancel({ status: 'completed' }), /Completed/);
+  assert.throws(() => assertTripCanCancel({ status: 'planned', cancelledAt: new Date() }), /already cancelled/);
+});
+
+test('reconcileDateSpanWithItinerary detects matches, mismatches, and missing inputs', () => {
+  assert.deepEqual(
+    reconcileDateSpanWithItinerary('2027-04-02', '2027-04-04', 3),
+    { dateSpanDays: 3, itineraryDays: 3, deltaDays: 0, status: 'matched' }
+  );
+  assert.deepEqual(
+    reconcileDateSpanWithItinerary('2027-04-02', '2027-04-03', 4),
+    { dateSpanDays: 2, itineraryDays: 4, deltaDays: -2, status: 'shorter_dates' }
+  );
+  assert.deepEqual(
+    reconcileDateSpanWithItinerary('2027-04-02', '2027-04-06', 3),
+    { dateSpanDays: 5, itineraryDays: 3, deltaDays: 2, status: 'longer_dates' }
+  );
+  assert.equal(reconcileDateSpanWithItinerary(undefined, undefined, 3).status, 'missing_dates');
+  assert.equal(reconcileDateSpanWithItinerary('2027-04-02', '2027-04-04', 0).status, 'missing_itinerary');
 });

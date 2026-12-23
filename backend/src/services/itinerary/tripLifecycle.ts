@@ -75,6 +75,144 @@ export function hasDepartedOrEnded(
   return utcDateKey(start) <= utcDateKey(now);
 }
 
+export type TripLifecycleStatus = 'draft' | 'planned' | 'ongoing' | 'completed';
+
+/**
+ * Permitted forward lifecycle transitions for personal and fellowship trips.
+ * Completed is terminal (use `repeat-idea` to start a fresh journey); ongoing
+ * trips may only finish, never silently roll back to draft/planned.
+ */
+export const PERMITTED_TRIP_STATUS_TRANSITIONS: Record<
+  TripLifecycleStatus,
+  readonly TripLifecycleStatus[]
+> = {
+  draft: ['draft', 'planned', 'ongoing', 'completed'],
+  planned: ['draft', 'planned', 'ongoing', 'completed'],
+  ongoing: ['ongoing', 'completed'],
+  completed: ['completed'],
+};
+
+export function assertTripStatusTransition(
+  current: string | undefined,
+  next: string | undefined,
+  cancelledAt?: Date | string | null
+): void {
+  if (!next || next === current) return;
+  if (cancelledAt) {
+    throw new AppError(
+      'This trip is cancelled and its status can no longer be changed.',
+      409
+    );
+  }
+  const from = (current || 'draft') as TripLifecycleStatus;
+  const allowed = PERMITTED_TRIP_STATUS_TRANSITIONS[from];
+  if (!allowed || !allowed.includes(next as TripLifecycleStatus)) {
+    throw new AppError(
+      `Cannot move a trip from ${from} to ${next}.`,
+      409
+    );
+  }
+}
+
+export function assertTripMutableForDates(trip: {
+  status?: string;
+  cancelledAt?: Date | string | null;
+}): void {
+  if (trip.cancelledAt) {
+    throw new AppError(
+      'Cannot change dates on a cancelled group.',
+      409
+    );
+  }
+  if (trip.status === 'completed') {
+    throw new AppError(
+      'Cannot change dates on a completed group.',
+      409
+    );
+  }
+}
+
+export function assertTripCanCancel(trip: {
+  status?: string;
+  cancelledAt?: Date | string | null;
+}): void {
+  if (trip.cancelledAt) {
+    throw new AppError('This trip is already cancelled.', 409);
+  }
+  if (trip.status === 'completed') {
+    throw new AppError('Completed trips cannot be cancelled.', 409);
+  }
+}
+
+export interface DateDurationReconciliation {
+  dateSpanDays: number | null;
+  itineraryDays: number;
+  deltaDays: number | null;
+  status:
+    | 'matched'
+    | 'missing_dates'
+    | 'missing_itinerary'
+    | 'shorter_dates'
+    | 'longer_dates';
+}
+
+/**
+ * Compares the inclusive UTC calendar span of a group's dates against its
+ * itinerary day count so date confirmations and edits surface mismatches clearly.
+ */
+export function reconcileDateSpanWithItinerary(
+  startDate?: Date | string | null,
+  endDate?: Date | string | null,
+  itineraryDayCount = 0
+): DateDurationReconciliation {
+  const itineraryDays = Math.max(0, Math.floor(itineraryDayCount));
+  if (!startDate || !endDate) {
+    return {
+      dateSpanDays: null,
+      itineraryDays,
+      deltaDays: null,
+      status: 'missing_dates',
+    };
+  }
+  const start = typeof startDate === 'string' ? new Date(startDate) : startDate;
+  const end = typeof endDate === 'string' ? new Date(endDate) : endDate;
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return {
+      dateSpanDays: null,
+      itineraryDays,
+      deltaDays: null,
+      status: 'missing_dates',
+    };
+  }
+
+  const startKey = utcDateKey(start);
+  const endKey = utcDateKey(end);
+  const dateSpanDays =
+    Math.round((Date.parse(endKey) - Date.parse(startKey)) / 86_400_000) + 1;
+
+  if (itineraryDays === 0) {
+    return {
+      dateSpanDays,
+      itineraryDays: 0,
+      deltaDays: null,
+      status: 'missing_itinerary',
+    };
+  }
+
+  const deltaDays = dateSpanDays - itineraryDays;
+  return {
+    dateSpanDays,
+    itineraryDays,
+    deltaDays,
+    status:
+      deltaDays === 0
+        ? 'matched'
+        : deltaDays < 0
+          ? 'shorter_dates'
+          : 'longer_dates',
+  };
+}
+
 /**
  * Cancels a trip as its owner: closes recruitment and pending introductions,
  * posts a visible notice in the group thread, and preserves members, expenses,
@@ -85,9 +223,7 @@ export async function cancelTrip(
   ownerId: string,
   input: CancelTripInput
 ) {
-  if (trip.cancelledAt) {
-    throw new AppError('This trip is already cancelled.', 409);
-  }
+  assertTripCanCancel(trip);
   if (trip.rev !== input.baseRev) {
     throw new AppError('This trip changed. Reload the latest version before cancelling.', 409);
   }
@@ -98,7 +234,8 @@ export async function cancelTrip(
       _id: trip._id,
       rev: input.baseRev,
       isDeleted: { $ne: true },
-      cancelledAt: null,
+      status: { $ne: 'completed' },
+      $or: [{ cancelledAt: null }, { cancelledAt: { $exists: false } }],
       members: { $elemMatch: { userId: ownerId, role: 'owner' } },
     },
     {

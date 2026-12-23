@@ -59,6 +59,7 @@ import {
 import { setTripPublication } from '../services/gallery/publish.js';
 import { cloneGalleryTrip as clonePublishedTrip } from '../services/gallery/clone.js';
 import { closeIntroductions } from '../services/invitationWindow.js';
+import { assertTripStatusTransition } from '../services/itinerary/tripLifecycle.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import { AppError } from '../utils/AppError.js';
 import { env } from '../config/env.js';
@@ -677,6 +678,12 @@ export const updateTrip = catchAsync(
       trip.hasEdited = true;
     }
 
+    if (status !== undefined) {
+      assertTripStatusTransition(trip.status, status, trip.cancelledAt);
+    }
+    if (tripDetails !== undefined && trip.cancelledAt) {
+      throw new AppError('Cancelled trips cannot be edited.', 409);
+    }
     if (title !== undefined) trip.title = title;
     const leavingRecruitable =
       (status === 'ongoing' || status === 'completed') &&
