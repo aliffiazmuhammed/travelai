@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   fetchComments,
@@ -11,7 +11,9 @@ import {
 } from '@/api/discussion';
 import { fetchMyTrip } from '@/api/trips';
 import { useSession } from '@/auth/SessionProvider';
+import { WEB_URL } from '@/config';
 import { useDiscussionCrypto } from '@/hooks/useDiscussionCrypto';
+import { buildFellowshipWebUrl, formatAgreedDateLabel } from '@/lib/webHandoff';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { AppText, Button, Card, InlineError, Screen, Skeleton, TextField } from '@/ui';
@@ -124,6 +126,31 @@ export default function FellowshipChatScreen() {
             Group chat · {trip.members?.length ?? 1} travellers
           </AppText>
           <AppText variant="display">{trip.title || 'Fellowship'}</AppText>
+          <AppText variant="caption" tone={trip.confirmedDatePolls?.length ? 'primary' : 'muted'}>
+            {formatAgreedDateLabel(trip)}
+          </AppText>
+          <View style={styles.handoffRow}>
+            <Button
+              label="Date polls on web"
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                const url = buildFellowshipWebUrl(WEB_URL, tripId, 'chat');
+                if (url) void Linking.openURL(url).catch(() => {});
+              }}
+            />
+            {(trip.role === 'owner' || trip.role === 'editor') ? (
+              <Button
+                label="Plan on web"
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  const url = buildFellowshipWebUrl(WEB_URL, tripId, 'plan');
+                  if (url) void Linking.openURL(url).catch(() => {});
+                }}
+              />
+            ) : null}
+          </View>
         </View>
 
         {crypto.status === 'ready' ? (
@@ -216,6 +243,7 @@ const styles = StyleSheet.create({
   container: { gap: space.md, paddingBottom: space.xxl },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   header: { gap: space.xs },
+  handoffRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, paddingTop: space.xs },
   card: { gap: space.sm },
   messages: { gap: space.sm },
   bubble: {

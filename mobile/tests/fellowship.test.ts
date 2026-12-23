@@ -6,6 +6,10 @@ import {
   formatFellowshipOccupancy,
   resolveJoinReceipt,
 } from '../src/lib/fellowship.js';
+import {
+  buildFellowshipWebUrl,
+  formatAgreedDateLabel,
+} from '../src/lib/webHandoff.js';
 
 test('buildFellowshipQuery keeps currency paired with budget bounds and validates months', () => {
   assert.equal(buildFellowshipQuery({}), '');
@@ -61,4 +65,36 @@ test('resolveJoinReceipt distinguishes recruitment closure from host decline', (
     kind: 'withdrawn',
     label: 'Withdrawn',
   });
+});
+
+test('buildFellowshipWebUrl creates clean credential-free links and rejects invalid ids', () => {
+  const id = '64b000000000000000000201';
+  assert.equal(
+    buildFellowshipWebUrl('https://waytowalk.example/', id, 'plan'),
+    `https://waytowalk.example/fellowships/${id}/plan`
+  );
+  assert.equal(
+    buildFellowshipWebUrl('https://waytowalk.example', id, 'chat'),
+    `https://waytowalk.example/fellowships/${id}/chat`
+  );
+  // No query strings or tokens are ever embedded.
+  assert.doesNotMatch(buildFellowshipWebUrl('https://waytowalk.example', id, 'plan')!, /[?#]/);
+  assert.equal(buildFellowshipWebUrl('https://waytowalk.example', '../admin?token=x', 'plan'), null);
+  assert.equal(buildFellowshipWebUrl('javascript:alert(1)', id, 'plan'), null);
+});
+
+test('formatAgreedDateLabel distinguishes confirmed dates from undecided dates', () => {
+  assert.equal(formatAgreedDateLabel({}), 'Travel dates still to decide');
+  assert.equal(
+    formatAgreedDateLabel({ startDate: '2027-04-02T00:00:00Z', endDate: '2027-04-04T00:00:00Z' }),
+    'Planned dates: 2027-04-02 to 2027-04-04'
+  );
+  assert.equal(
+    formatAgreedDateLabel({
+      startDate: '2027-04-02T00:00:00Z',
+      endDate: '2027-04-04T00:00:00Z',
+      confirmedDatePolls: ['poll-1'],
+    }),
+    'Agreed dates: 2027-04-02 to 2027-04-04'
+  );
 });

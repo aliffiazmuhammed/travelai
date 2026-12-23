@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import {
@@ -19,19 +19,36 @@ import {
 } from '@/api/people';
 import type { MyTripDetail } from '@/api/trips';
 import { useSession } from '@/auth/SessionProvider';
+import { WEB_URL } from '@/config';
 import { formatFellowshipBudget, formatFellowshipOccupancy } from '@/lib/fellowship';
+import { buildFellowshipWebUrl, formatAgreedDateLabel } from '@/lib/webHandoff';
 import { goToFellowshipChat } from '@/navigation/tabs';
 import { space } from '@/theme/tokens';
 import { AppText, Button, Card, InlineError } from '@/ui';
 
-export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
+export function FellowshipGroupCard({ trip, compact = false }: { trip: MyTripDetail; compact?: boolean }) {
   const { user } = useSession();
   const router = useRouter();
   const client = useQueryClient();
   const isIdea = Boolean(trip.isIdeaDraft);
   const isOwner = trip.role === 'owner';
+  const canEdit = isOwner || trip.role === 'editor';
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(!compact);
+
+  const openWebSurface = async (surface: 'plan' | 'chat') => {
+    const url = buildFellowshipWebUrl(WEB_URL, trip._id, surface);
+    if (!url) {
+      setError('Could not build a valid web link for this group.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError('Could not open the browser on this device.');
+    }
+  };
 
   const configQuery = useQuery({
     queryKey: ['fellowship', 'config'],
@@ -139,7 +156,10 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
           Fellowship · {formatFellowshipOccupancy(occupancy, capacity)}
         </AppText>
         <AppText variant="title">{trip.title || 'Private fellowship'}</AppText>
-        {idea ? (
+        <AppText variant="caption" tone={trip.confirmedDatePolls?.length ? 'primary' : 'muted'}>
+          {formatAgreedDateLabel(trip)}
+        </AppText>
+        {idea && expanded ? (
           <View style={styles.meta}>
             <AppText variant="caption" tone="muted">
               {idea.destination} · {idea.month || 'Flexible dates'}
@@ -149,15 +169,40 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
               {formatFellowshipBudget(idea.budget)}
             </AppText>
           </View>
-        ) : (
+        ) : !idea ? (
           <AppText variant="caption" tone="muted">
             No itinerary yet. Dates, budget and route are still open.
           </AppText>
-        )}
+        ) : null}
 
-        <Button label="Open group chat" onPress={() => goToFellowshipChat(trip._id)} />
+        <View style={styles.actions}>
+          <Button label="Open group chat" size="sm" onPress={() => goToFellowshipChat(trip._id)} />
+          {canEdit ? (
+            <Button
+              label={isIdea ? 'Create plan on web' : 'Plan on web'}
+              variant="secondary"
+              size="sm"
+              onPress={() => void openWebSurface('plan')}
+            />
+          ) : (
+            <Button
+              label="Dates on web"
+              variant="secondary"
+              size="sm"
+              onPress={() => void openWebSurface('chat')}
+            />
+          )}
+          {compact ? (
+            <Button
+              label={expanded ? 'Hide group controls' : 'Manage group'}
+              variant="ghost"
+              size="sm"
+              onPress={() => setExpanded((prev) => !prev)}
+            />
+          ) : null}
+        </View>
 
-        {isOwner && idea && configQuery.data?.enabled && !open ? (
+        {expanded && isOwner && idea && configQuery.data?.enabled && !open ? (
           <Button
             label="Edit idea"
             variant="secondary"
@@ -173,7 +218,7 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
       ) : null}
       {error ? <InlineError message={error} /> : null}
 
-      {isOwner && idea ? (
+      {expanded && isOwner && idea ? (
         <Card style={styles.card}>
           <AppText variant="heading">
             {closed
@@ -234,7 +279,7 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
         </Card>
       ) : null}
 
-      {isOwner && idea ? (
+      {expanded && isOwner && idea ? (
         <Card style={styles.card}>
           <AppText variant="heading">Introductions ({queueQuery.data?.length ?? 0})</AppText>
           {queueQuery.isError ? (
@@ -279,6 +324,7 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
         </Card>
       ) : null}
 
+      {expanded ? (
       <Card style={styles.card}>
         <AppText variant="heading">Members ({occupancy})</AppText>
         {members.map((member) => {
@@ -339,6 +385,7 @@ export function FellowshipGroupCard({ trip }: { trip: MyTripDetail }) {
           </AppText>
         ) : null}
       </Card>
+      ) : null}
     </View>
   );
 }

@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { fetchReadState } from '@/api/discussion';
@@ -71,6 +71,15 @@ export default function MyTripScreen() {
       !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 1,
   });
   const trip = tripQuery.data;
+  const { refetch: refetchTrip } = tripQuery;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && tripId) {
+        void refetchTrip();
+      }
+    });
+    return () => sub.remove();
+  }, [tripId, refetchTrip]);
   const role = trip?.role;
   const isOwner = role === 'owner';
   const itinerary: TripItinerary = trip?.tripDetails ?? {};
@@ -287,6 +296,7 @@ export default function MyTripScreen() {
         </View>
 
         <View style={[styles.page, styles.pagePadded]}>
+          {trip.fellowship ? <FellowshipGroupCard trip={trip} compact /> : null}
 
           {highlights.length > 0 ? (
             <Card style={styles.highlights}>

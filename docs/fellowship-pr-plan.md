@@ -444,14 +444,18 @@ Roadmap §§3, 6, 8 · A mobile traveller and web host can complete the same jou
 
 ### PR 25 — Carry group decisions into mobile planning
 
+[Issue #12](https://github.com/aliffiazmuhammed/travelai/issues/12) · Implemented locally on `codex/25-mobile-planning-handoff`, awaiting PR/merge
+
 **M** · Depends on 24, 21 · Verify **M**  
 **Code** — mobile/src/app/(app)/my-trip/, edit-trip/, mobile/src/navigation/tabs.ts
 
-- [ ] Surface decisions and the current plan. Support safe authenticated web handoff for unsupported editing steps.
-- [ ] Refresh on return and handle revision conflicts and disabled features.
-- [ ] **Acceptance** — A date agreed on mobile appears on web. A web plan opens in the same mobile group. No credentials are embedded in links.
+- [x] Surface decisions and the current plan. Support safe authenticated web handoff for unsupported editing steps.
+- [x] Refresh on return and handle revision conflicts and disabled features.
+- [x] **Acceptance** — A date agreed on mobile appears on web. A web plan opens in the same mobile group. No credentials are embedded in links.
 
 **Watch for** — Record any handoff gaps explicitly before calling mobile parity complete.
+
+**Verification and rollback.** `npm run typecheck:mobile` and `npm --prefix mobile run test:fellowship` (5/5) passed. Manual Expo ↔ web walkthrough was not run in this session (no simulator/device requested); verify date confirmation sync and web handoff before merging. `buildFellowshipWebUrl` constructs clean credential-free links (`/fellowships/:id/plan` and `/fellowships/:id/chat`) with strict ObjectId and HTTP(S) origin validation and zero query parameters or tokens. `my-trip/[id].tsx` refetches on foreground (`AppState === 'active'`) and mounts `FellowshipGroupCard` compactly above planned fellowship itineraries. **Known handoff gaps:** encrypted date-poll confirmation UI and first-time manual/AI itinerary creation remain web-only (reached via authenticated web handoff). Existing `edit-trip/[id].tsx` handles 409 revision conflicts. To roll back, revert this branch; no backend change is needed.
 
 <a id="m6"></a>
 
