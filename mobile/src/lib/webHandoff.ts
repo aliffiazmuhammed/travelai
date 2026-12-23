@@ -11,9 +11,18 @@ export function buildFellowshipWebUrl(
   surface: 'plan' | 'chat'
 ): string | null {
   if (!OBJECT_ID.test(tripId)) return null;
-  const origin = baseWebUrl.replace(/\/+$/, '');
-  if (!/^https?:\/\//i.test(origin)) return null;
-  return `${origin}/fellowships/${tripId}/${surface}`;
+  const trimmed = baseWebUrl.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return null;
+    if (parsed.search || parsed.hash) return null;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    const basePath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.origin}${basePath}/fellowships/${tripId}/${surface}`;
+  } catch {
+    return null;
+  }
 }
 
 export function formatAgreedDateLabel(trip: {

@@ -78,10 +78,13 @@ test('buildFellowshipWebUrl creates clean credential-free links and rejects inva
     buildFellowshipWebUrl('https://waytowalk.example', id, 'chat'),
     `https://waytowalk.example/fellowships/${id}/chat`
   );
-  // No query strings or tokens are ever embedded.
+  // No query strings, fragments, embedded credentials, or tokens are ever embedded.
   assert.doesNotMatch(buildFellowshipWebUrl('https://waytowalk.example', id, 'plan')!, /[?#]/);
   assert.equal(buildFellowshipWebUrl('https://waytowalk.example', '../admin?token=x', 'plan'), null);
   assert.equal(buildFellowshipWebUrl('javascript:alert(1)', id, 'plan'), null);
+  assert.equal(buildFellowshipWebUrl('https://user:secret@waytowalk.example', id, 'plan'), null);
+  assert.equal(buildFellowshipWebUrl('https://waytowalk.example?token=leak', id, 'chat'), null);
+  assert.equal(buildFellowshipWebUrl('https://waytowalk.example#frag', id, 'chat'), null);
 });
 
 test('formatAgreedDateLabel distinguishes confirmed dates from undecided dates', () => {
