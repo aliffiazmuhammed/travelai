@@ -103,3 +103,54 @@ export function fetchSentIntroductions(page = 1): Promise<{
 }> {
   return apiRequest(`/fellowships/me/introductions?page=${page}`);
 }
+
+export interface FellowshipIdeaInput {
+  title: string;
+  destination: string;
+  introduction: string;
+  origin?: string;
+  month?: string;
+  budget?: FellowshipBudget;
+  pace?: FellowshipPace;
+  interests?: string;
+  languages?: string;
+  flexibleDetails?: string;
+  capacity: number;
+}
+
+export function createFellowshipIdea(
+  attempt: string,
+  idea: FellowshipIdeaInput
+): Promise<{ id: string; rev: number }> {
+  return apiRequest('/fellowships', {
+    method: 'POST',
+    body: { attempt, idea },
+  });
+}
+
+export function reviseFellowshipIdea(
+  id: string,
+  baseRev: number,
+  idea: FellowshipIdeaInput
+): Promise<{ id: string; rev: number }> {
+  return apiRequest(`/fellowships/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { baseRev, idea },
+  });
+}
+
+export function setFellowshipRecruitment(
+  id: string,
+  baseRev: number,
+  action: 'open' | 'pause' | 'renew' | 'close'
+): Promise<{
+  recruitment: 'open' | 'paused' | 'closed';
+  rev: number;
+  invitationExpiresAt?: string | null;
+  renewalReminderAt?: string | null;
+}> {
+  return apiRequest(`/fellowships/${encodeURIComponent(id)}/recruitment`, {
+    method: 'POST',
+    body: { baseRev, action },
+  });
+}

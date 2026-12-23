@@ -259,7 +259,7 @@ export default function FellowshipDetailScreen() {
           <AppText variant="heading">You’re part of this group</AppText>
           <Button
             label="Open group chat"
-            onPress={() => router.push({ pathname: '/my-trip/[id]/discussion', params: { id: fellowshipId } })}
+            onPress={() => router.push({ pathname: '/fellowships/chat/[id]', params: { id: fellowshipId } })}
           />
         </Card>
       ) : (

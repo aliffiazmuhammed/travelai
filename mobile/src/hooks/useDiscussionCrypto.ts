@@ -118,7 +118,7 @@ class TripCryptoSession {
   private restored = false;
   private restoreFlow: Promise<void> | null = null;
 
-  constructor(readonly tripId: string, readonly userId: string, private notify: () => void) {}
+  constructor(readonly tripId: string, readonly userId: string, private notify: () => void, readonly idea = false) {}
 
   isCurrent = () => this.active && keyBackup.getSnapshot().userId === this.userId;
 
@@ -267,7 +267,7 @@ class TripCryptoSession {
     if (epoch !== this.currentEpoch || key !== this.currentKey()) return;
     // A rotation after this check can only update the old epoch, never poison
     // the new one. Never derive the target epoch from a held historical key.
-    await addChatEnvelopes(this.tripId, epoch, envelopes, fence.sessionToken);
+    await addChatEnvelopes(this.tripId, epoch, envelopes, fence.sessionToken, this.idea);
     await fence.check();
   }
 
@@ -301,7 +301,7 @@ class TripCryptoSession {
       await fence.check();
       await publishChatKey(identity.pubKey, fence.sessionToken);
       await fence.check();
-      let state = await fetchChatKeys(this.tripId, fence.sessionToken);
+      let state = await fetchChatKeys(this.tripId, fence.sessionToken, this.idea);
       await fence.check();
       this.observeEpoch(state); // Compare on EVERY refresh, even while ready.
       if (!state.epoch) {
@@ -321,13 +321,13 @@ class TripCryptoSession {
           if (!envelopes[identity.pubKey]) throw new Error(SEND_LOCKED);
           await fence.check();
           try {
-            await putChatKeys(this.tripId, 1, envelopes, fence.sessionToken);
+            await putChatKeys(this.tripId, 1, envelopes, fence.sessionToken, this.idea);
           } catch {
             // Conflict AND ambiguous network outcomes must resolve canonically.
             // Never adopt/upload the locally generated candidate on either path.
           }
           await fence.check();
-          state = await fetchChatKeys(this.tripId, fence.sessionToken);
+          state = await fetchChatKeys(this.tripId, fence.sessionToken, this.idea);
           await fence.check();
           if (!state.epoch) throw new Error(SEND_LOCKED);
           this.observeEpoch(state);
@@ -468,7 +468,7 @@ class TripCryptoSession {
     await fence.check();
     // Restore/heal may have taken time. Confirm again after that work, immediately
     // before sealing; never use an epoch learned only from historical pagination.
-    const state = await fetchChatKeys(this.tripId, fence.sessionToken);
+    const state = await fetchChatKeys(this.tripId, fence.sessionToken, this.idea);
     await fence.check();
     this.observeEpoch(state);
     const key = this.currentKey();
@@ -573,10 +573,10 @@ class TripCryptoSession {
 const subscribeBackup = (listener: () => void) => keyBackup.subscribe(listener);
 const getBackupSnapshot = () => keyBackup.getSnapshot();
 
-export function useDiscussionCrypto(tripId: string | undefined, userId: string | undefined, enabled: boolean): DiscussionCrypto {
+export function useDiscussionCrypto(tripId: string | undefined, userId: string | undefined, enabled: boolean, idea = false): DiscussionCrypto {
   const [, bump] = useReducer((value: number) => value + 1, 0);
   const backup = useSyncExternalStore(subscribeBackup, getBackupSnapshot, getBackupSnapshot);
-  const session = useMemo(() => new TripCryptoSession(tripId ?? '', userId ?? '', bump), [tripId, userId]);
+  const session = useMemo(() => new TripCryptoSession(tripId ?? '', userId ?? '', bump, idea), [tripId, userId, idea]);
 
   useEffect(() => {
     if (!enabled || !tripId || !userId) return;

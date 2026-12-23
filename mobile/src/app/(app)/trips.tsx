@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { fetchFellowshipConfig } from '@/api/fellowships';
 import { fetchMyTrips, type MyTripSummary } from '@/api/trips';
 import { TripLibraryRow, TripLibraryRowSkeleton } from '@/components/TripLibraryRow';
 import {
@@ -17,7 +18,7 @@ import {
   tripSearchText,
   type TripTab,
 } from '@/lib/personalTrip';
-import { goToCreate, goToTab } from '@/navigation/tabs';
+import { goToCreate, goToNewFellowship, goToTab } from '@/navigation/tabs';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import {
@@ -78,6 +79,13 @@ export default function TripsScreen() {
   const tripsQuery = useQuery({
     queryKey: ['my-trips'],
     queryFn: fetchMyTrips,
+  });
+
+  const fellowshipConfigQuery = useQuery({
+    queryKey: ['fellowship', 'config'],
+    queryFn: fetchFellowshipConfig,
+    staleTime: 60 * 1000,
+    retry: false,
   });
 
   const groups = useMemo(() => {
@@ -187,6 +195,15 @@ export default function TripsScreen() {
             value={tab}
             onChange={changeTab}
           />
+
+          {fellowshipConfigQuery.data?.enabled ? (
+            <Button
+              label="Start a fellowship"
+              variant="secondary"
+              size="sm"
+              onPress={goToNewFellowship}
+            />
+          ) : null}
 
           <View style={styles.controls}>
             <SearchBar

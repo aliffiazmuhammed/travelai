@@ -73,8 +73,10 @@ function memberPath(tripId: string, userId?: string): string {
 
 /* Members ------------------------------------------------------------------ */
 
-export async function fetchTripMembers(tripId: string): Promise<TripMember[]> {
-  const response = await apiRequest<{ success: true; members: TripMember[] }>(memberPath(tripId));
+export async function fetchTripMembers(tripId: string, idea = false): Promise<TripMember[]> {
+  const response = await apiRequest<{ success: true; members: TripMember[] }>(
+    memberPath(tripId) + (idea ? '?ideas=1' : '')
+  );
   return response.members;
 }
 
@@ -90,25 +92,26 @@ export async function changeMemberRole(
   return response.members;
 }
 
-export async function removeMember(tripId: string, userId: string): Promise<TripMember[]> {
+export async function removeMember(tripId: string, userId: string, idea = false): Promise<TripMember[]> {
   const response = await apiRequest<{ success: true; members: TripMember[] }>(
-    memberPath(tripId, userId),
+    memberPath(tripId, userId) + (idea ? '?ideas=1' : ''),
     { method: 'DELETE' }
   );
   return response.members;
 }
 
-export async function leaveTrip(tripId: string): Promise<void> {
-  await apiRequest<{ success: true; message: string }>(memberPath(tripId, 'me'), {
-    method: 'DELETE',
-  });
+export async function leaveTrip(tripId: string, idea = false): Promise<void> {
+  await apiRequest<{ success: true; message: string }>(
+    memberPath(tripId, 'me') + (idea ? '?ideas=1' : ''),
+    { method: 'DELETE' }
+  );
 }
 
 /* Join requests (owner queue) ---------------------------------------------- */
 
-export async function fetchJoinQueue(tripId: string): Promise<QueuedJoinRequest[]> {
+export async function fetchJoinQueue(tripId: string, idea = false): Promise<QueuedJoinRequest[]> {
   const response = await apiRequest<{ success: true; requests: QueuedJoinRequest[] }>(
-    tripPath(tripId, '/join-requests')
+    tripPath(tripId, '/join-requests') + (idea ? '?ideas=1' : '')
   );
   return response.requests;
 }
@@ -116,27 +119,28 @@ export async function fetchJoinQueue(tripId: string): Promise<QueuedJoinRequest[
 function decideRequest(
   tripId: string,
   requestId: string,
-  decision: 'approve' | 'decline' | 'block'
+  decision: 'approve' | 'decline' | 'block',
+  idea = false
 ): Promise<QueuedJoinRequest> {
   return apiRequest<{ success: true; request: QueuedJoinRequest }>(
-    tripPath(tripId, `/join-requests/${encodeURIComponent(requestId)}/${decision}`),
+    tripPath(tripId, `/join-requests/${encodeURIComponent(requestId)}/${decision}`) + (idea ? '?ideas=1' : ''),
     { method: 'POST' }
   ).then((response) => response.request);
 }
 
 /** Welcomes the requester as a commenter. */
-export function approveJoinRequest(tripId: string, requestId: string): Promise<QueuedJoinRequest> {
-  return decideRequest(tripId, requestId, 'approve');
+export function approveJoinRequest(tripId: string, requestId: string, idea = false): Promise<QueuedJoinRequest> {
+  return decideRequest(tripId, requestId, 'approve', idea);
 }
 
 /** Silent to the requester — their row simply stops being pending. */
-export function declineJoinRequest(tripId: string, requestId: string): Promise<QueuedJoinRequest> {
-  return decideRequest(tripId, requestId, 'decline');
+export function declineJoinRequest(tripId: string, requestId: string, idea = false): Promise<QueuedJoinRequest> {
+  return decideRequest(tripId, requestId, 'decline', idea);
 }
 
 /** Also declines that person's pending requests across all your trips. */
-export function blockJoinRequester(tripId: string, requestId: string): Promise<QueuedJoinRequest> {
-  return decideRequest(tripId, requestId, 'block');
+export function blockJoinRequester(tripId: string, requestId: string, idea = false): Promise<QueuedJoinRequest> {
+  return decideRequest(tripId, requestId, 'block', idea);
 }
 
 /* Invites ------------------------------------------------------------------ */

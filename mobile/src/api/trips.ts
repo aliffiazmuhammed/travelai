@@ -21,6 +21,23 @@ export interface TripMemberSummary {
 /** Row shape of `GET /itinerary` — summaries only, never the whole document. */
 export interface MyTripSummary {
   isIdeaDraft?: boolean;
+  recruitment?: 'open' | 'paused' | 'closed';
+  invitationExpiresAt?: string | null;
+  renewalReminderAt?: string | null;
+  confirmedDatePolls?: string[];
+  pendingJoinRequests?: number;
+  fellowship?: {
+    destination: string;
+    introduction: string;
+    origin?: string;
+    month?: string;
+    budget?: { min: number; max: number; currency: 'INR' | 'USD' | 'EUR' | 'GBP' };
+    pace?: 'relaxed' | 'balanced' | 'active';
+    interests?: string;
+    languages?: string;
+    flexibleDetails?: string;
+    capacity: number;
+  };
   _id: string;
   title?: string;
   status?: TripStatus;

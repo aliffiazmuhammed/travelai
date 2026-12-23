@@ -112,9 +112,10 @@ function tripPath(tripId: string, suffix: string): string {
 
 export function fetchComments(
   tripId: string,
-  options: { before?: string | null; limit?: number } = {}
+  options: { before?: string | null; limit?: number; idea?: boolean } = {}
 ): Promise<CommentPage> {
   const query: string[] = [];
+  if (options.idea) query.push('ideas=1');
   if (options.limit) query.push(`limit=${options.limit}`);
   if (options.before) query.push(`before=${encodeURIComponent(options.before)}`);
   const suffix = `/comments${query.length ? `?${query.join('&')}` : ''}`;
@@ -124,10 +125,11 @@ export function fetchComments(
 export async function postComment(
   tripId: string,
   input: CommentInput,
-  sessionToken?: string
+  sessionToken?: string,
+  idea = false
 ): Promise<DiscussionComment> {
   const response = await apiRequest<{ success: true; comment: DiscussionComment }>(
-    tripPath(tripId, '/comments'),
+    tripPath(tripId, '/comments') + (idea ? '?ideas=1' : ''),
     { ...sessionOptions(sessionToken), method: 'POST', body: input }
   );
   return response.comment;
@@ -166,11 +168,14 @@ export function fetchReadState(tripId: string): Promise<DiscussionReadState> {
   );
 }
 
-export function markDiscussionRead(tripId: string, sessionToken?: string): Promise<DiscussionReadState> {
-  return apiRequest<{ success: true } & DiscussionReadState>(tripPath(tripId, '/comments/read'), {
-    ...sessionOptions(sessionToken),
-    method: 'POST',
-  });
+export function markDiscussionRead(tripId: string, sessionToken?: string, idea = false): Promise<DiscussionReadState> {
+  return apiRequest<{ success: true } & DiscussionReadState>(
+    tripPath(tripId, '/comments/read') + (idea ? '?ideas=1' : ''),
+    {
+      ...sessionOptions(sessionToken),
+      method: 'POST',
+    }
+  );
 }
 
 /* Decisions ---------------------------------------------------------------- */
@@ -256,9 +261,9 @@ export async function deletePoll(tripId: string, pollId: string, sessionToken?: 
 
 /* Chat keys (E2EE distribution) -------------------------------------------- */
 
-export function fetchChatKeys(tripId: string, sessionToken?: string): Promise<ChatKeysState> {
+export function fetchChatKeys(tripId: string, sessionToken?: string, idea = false): Promise<ChatKeysState> {
   return apiRequest<{ success: true } & ChatKeysState>(
-    tripPath(tripId, '/chat/keys'), sessionOptions(sessionToken)
+    tripPath(tripId, '/chat/keys') + (idea ? '?ideas=1' : ''), sessionOptions(sessionToken)
   );
 }
 
@@ -266,26 +271,34 @@ export function putChatKeys(
   tripId: string,
   epoch: number,
   envelopes: Record<string, string>,
-  sessionToken?: string
+  sessionToken?: string,
+  idea = false
 ): Promise<ChatKeysState> {
-  return apiRequest<{ success: true } & ChatKeysState>(tripPath(tripId, '/chat/keys'), {
-    ...sessionOptions(sessionToken),
-    method: 'PUT',
-    body: { epoch, envelopes },
-  });
+  return apiRequest<{ success: true } & ChatKeysState>(
+    tripPath(tripId, '/chat/keys') + (idea ? '?ideas=1' : ''),
+    {
+      ...sessionOptions(sessionToken),
+      method: 'PUT',
+      body: { epoch, envelopes },
+    }
+  );
 }
 
 export function addChatEnvelopes(
   tripId: string,
   expectedEpoch: number,
   envelopes: Record<string, string>,
-  sessionToken?: string
+  sessionToken?: string,
+  idea = false
 ): Promise<ChatKeysState> {
-  return apiRequest<{ success: true } & ChatKeysState>(tripPath(tripId, '/chat/envelopes'), {
-    ...sessionOptions(sessionToken),
-    method: 'POST',
-    body: { expectedEpoch, envelopes },
-  });
+  return apiRequest<{ success: true } & ChatKeysState>(
+    tripPath(tripId, '/chat/envelopes') + (idea ? '?ideas=1' : ''),
+    {
+      ...sessionOptions(sessionToken),
+      method: 'POST',
+      body: { expectedEpoch, envelopes },
+    }
+  );
 }
 
 /** Publishes this device's public half; the private half never leaves the device. */

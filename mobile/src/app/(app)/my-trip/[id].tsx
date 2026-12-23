@@ -10,6 +10,7 @@ import { ApiError } from '@/api/client';
 import { fetchReadState } from '@/api/discussion';
 import { fetchJoinQueue } from '@/api/people';
 import { fetchMyTrip, type TripItinerary } from '@/api/trips';
+import { FellowshipGroupCard } from '@/components/FellowshipGroupCard';
 import { DayCard } from '@/components/trip/DayPlan';
 import { GoodToKnowRow } from '@/components/trip/GoodToKnow';
 import { baseAmountOf, formatMoney } from '@/lib/expenses';
@@ -211,12 +212,7 @@ export default function MyTripScreen() {
       <Screen scroll edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         {topRow()}
         <View style={styles.page}>
-          <Card style={styles.errorCard}>
-            <AppText tone="muted">Private draft</AppText>
-            <AppText variant="title">{title}</AppText>
-            <AppText>No itinerary yet. Dates, budget and route are still open.</AppText>
-            <Button label="Back to your trips" onPress={() => router.navigate('/trips')} />
-          </Card>
+          <FellowshipGroupCard trip={trip} />
         </View>
       </Screen>
     );

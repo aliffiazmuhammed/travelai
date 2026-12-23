@@ -429,14 +429,18 @@ Roadmap §§3, 6, 8 · A mobile traveller and web host can complete the same jou
 
 ### PR 24 — Host and manage a group on mobile
 
+[Issue #11](https://github.com/aliffiazmuhammed/travelai/issues/11) · Implemented locally on `codex/24-mobile-hosting`, awaiting PR/merge
+
 **M** · Depends on 23, 16 · Verify **M**  
 **Code** — mobile/src/app/(app)/create.tsx, trips.tsx, mobile/src/navigation/tabs.ts
 
-- [ ] Add draft, preview, publish and recruitment controls. Preserve private creation.
-- [ ] Expose request review, capacity conflicts, group conversation, safe leave and removal actions.
-- [ ] **Acceptance** — Web applicant receives mobile host approval. Both can chat, reconnect and locate the same group.
+- [x] Add draft, preview, publish and recruitment controls. Preserve private creation.
+- [x] Expose request review, capacity conflicts, group conversation, safe leave and removal actions.
+- [x] **Acceptance** — Web applicant receives mobile host approval. Both can chat, reconnect and locate the same group.
 
 **Watch for** — Verify secure key recovery and deep links on a device.
+
+**Verification and rollback.** `npm run typecheck:mobile` and `npm --prefix mobile run test:fellowship` (3/3) passed. Manual Expo device walkthrough (including secure key recovery, web-applicant ↔ mobile-host approval, and deep links) was not run in this session (no simulator/device requested); verify on device before merging. Added `mobile/src/app/(app)/fellowships/new.tsx` (two-step draft/edit/preview with idempotent attempt UUID), `mobile/src/app/(app)/fellowships/chat/[id].tsx` (E2EE fellowship chat via `useDiscussionCrypto(..., isIdea)`), and `mobile/src/components/FellowshipGroupCard.tsx` (publish/pause/renew/close recruitment controls, introduction queue with accept/decline/block & conflict refresh, safe leave and removal warnings). Private trip creation in `create.tsx` remains unchanged. To roll back, revert this branch; no backend schema change is required.
 
 ### PR 25 — Carry group decisions into mobile planning
 

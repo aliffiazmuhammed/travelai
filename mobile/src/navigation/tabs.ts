@@ -16,3 +16,11 @@ export function goToTab(tab: NavTab): void {
 export function goToCreate(): void {
   router.navigate('/create');
 }
+
+export function goToNewFellowship(): void {
+  router.push('/fellowships/new');
+}
+
+export function goToFellowshipChat(id: string): void {
+  router.push({ pathname: '/fellowships/chat/[id]', params: { id } });
+}
