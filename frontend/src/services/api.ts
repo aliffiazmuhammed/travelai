@@ -2882,6 +2882,56 @@ class ApiClient {
     );
   }
 
+  /** Phase 31: read-only preflight for an approved partner activation link. */
+  async previewAgencyActivation(token: string): Promise<{
+    success: boolean;
+    activation: {
+      agencyName: string;
+      workspace: string;
+      email: string;
+      expiresAt: string;
+    };
+  }> {
+    return this.request(
+      `/api/agency/auth/activate/${encodeURIComponent(token.trim())}`
+    );
+  }
+
+  /** Phase 31: consume a single-use activation link and start an agency session. */
+  async activateAgencyAccount(
+    token: string,
+    payload: { password: string; name?: string }
+  ): Promise<{
+    success: boolean;
+    user: any;
+    agency: any;
+  }> {
+    return this.request(
+      `/api/agency/auth/activate/${encodeURIComponent(token.trim())}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  /** Phase 31: revoke prior unused links and issue a new activation link for an approved application. */
+  async resendAgencyApplicationActivation(applicationId: string): Promise<{
+    success: boolean;
+    message: string;
+    activation: {
+      activationPath: string;
+      expiresAt: string;
+      workspace: string;
+      email: string;
+    };
+  }> {
+    return this.request(
+      `/api/admin/applications/${encodeURIComponent(applicationId)}/resend-activation`,
+      { method: 'POST' }
+    );
+  }
+
   /** M9 D3: anonymous agency directory listing. */
   async getAgencies(
     filters: AgencyDirectoryFilters = {}

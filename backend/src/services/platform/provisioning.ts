@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import Agency, { type IAgency, type IAgencyBilling } from '../../models/Agency.js';
 import AgencyMember from '../../models/AgencyMember.js';
@@ -12,6 +13,7 @@ import {
 } from '../agency/slug.js';
 import { planLimitsFor } from '../agency/plan.js';
 import { recordAgencyAudit } from '../agency/audit.js';
+import { issueAgencyActivationToken } from '../agency/activation.js';
 import { generateTemporaryPassword } from './accounts.js';
 import { recordPlatformAudit } from './audit.js';
 import { notifyAgencyOwnerCredentials } from '../mail/notify.js';
@@ -163,6 +165,12 @@ export interface ProvisionAgencyInput {
   };
   ownerEmail: string;
   ownerName?: string;
+  /**
+   * Default `'temporary-password'` preserves manual admin provisioning (PA3).
+   * `'activation-link'` (Phase 31) sets an unusable random hash and returns a
+   * single-use time-limited activation link instead of a reusable password.
+   */
+  activationMode?: 'temporary-password' | 'activation-link';
   client?: { ip?: string; userAgent?: string };
 }
 
@@ -191,8 +199,13 @@ export interface ProvisionAgencyResult {
     mustChangePassword: boolean;
     workspace: string;
   };
-  /** Present only when this call created the account. Shown once. */
+  /** Present only when this call created the account with temporary-password mode. Shown once. */
   temporaryPassword?: string;
+  /** Present when provisioned with activation-link mode (Phase 31). */
+  activation?: {
+    activationPath: string;
+    expiresAt: string;
+  };
   warnings: string[];
 }
 
@@ -446,6 +459,7 @@ export async function provisionAgency(
     throw error;
   }
 
+  const useActivationLink = input.activationMode === 'activation-link';
   let owner: IUser | null = null;
   let accountCreated = false;
   let membershipId: string | null = null;
@@ -460,18 +474,33 @@ export async function provisionAgency(
     });
 
     if (!owner) {
-      temporaryPassword = generateTemporaryPassword();
-      owner = await User.create({
-        email: ownerEmail,
-        password: await bcrypt.hash(temporaryPassword, 12),
-        accountType: 'agency',
-        agencyId: agency._id,
-        status: 'active',
-        mustChangePassword: true,
-        passwordChangedAt: new Date(),
-        createdBy: input.actorId,
-        ...(ownerName ? { name: ownerName } : {}),
-      });
+      if (useActivationLink) {
+        const unusableSecret = crypto.randomBytes(32).toString('hex');
+        owner = await User.create({
+          email: ownerEmail,
+          password: await bcrypt.hash(unusableSecret, 12),
+          accountType: 'agency',
+          agencyId: agency._id,
+          status: 'active',
+          mustChangePassword: true,
+          passwordChangedAt: new Date(),
+          createdBy: input.actorId,
+          ...(ownerName ? { name: ownerName } : {}),
+        });
+      } else {
+        temporaryPassword = generateTemporaryPassword();
+        owner = await User.create({
+          email: ownerEmail,
+          password: await bcrypt.hash(temporaryPassword, 12),
+          accountType: 'agency',
+          agencyId: agency._id,
+          status: 'active',
+          mustChangePassword: true,
+          passwordChangedAt: new Date(),
+          createdBy: input.actorId,
+          ...(ownerName ? { name: ownerName } : {}),
+        });
+      }
       accountCreated = true;
     }
 
@@ -506,6 +535,19 @@ export async function provisionAgency(
     throw error;
   }
 
+  let activation: ProvisionAgencyResult['activation'];
+  if (useActivationLink) {
+    const issued = await issueAgencyActivationToken({
+      agencyId: String(agency._id),
+      userId: String(owner._id),
+      createdBy: input.actorId,
+    });
+    activation = {
+      activationPath: issued.activationPath,
+      expiresAt: issued.expiresAt.toISOString(),
+    };
+  }
+
   const result: ProvisionAgencyResult = {
     agency: projectProvisionedAgency(agency),
     owner: {
@@ -518,6 +560,7 @@ export async function provisionAgency(
     },
     warnings: preview.warnings,
     ...(temporaryPassword ? { temporaryPassword } : {}),
+    ...(activation ? { activation } : {}),
   };
 
   await writeProvisioningAudits({

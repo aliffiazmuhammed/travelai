@@ -118,6 +118,13 @@ const AdminApplications: React.FC = () => {
   const [approveBusy, setApproveBusy] = useState(false);
   const [approveError, setApproveError] = useState<string | null>(null);
   const [credential, setCredential] = useState<Credential | null>(null);
+  const [issuedActivation, setIssuedActivation] = useState<{
+    email: string;
+    workspace: string;
+    activationPath: string;
+    expiresAt: string;
+  } | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
 
   const [rejecting, setRejecting] = useState<PlatformAgencyApplicationRow | null>(null);
   const [rejectNote, setRejectNote] = useState('');
@@ -272,12 +279,29 @@ const AdminApplications: React.FC = () => {
               </Button>
             </>
           ) : row.status === 'approved' && row.agencyId ? (
-            <Button asChild size="sm" variant="outline" className="rounded-full">
-              <Link to={`/admin/agencies/${row.agencyId}`}>
-                <Building2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                {row.agencySlug ? `Open ${row.agencySlug}` : 'Open workspace'}
-              </Link>
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full"
+                disabled={resendingId === row._id}
+                onClick={() => void runResendActivation(row)}
+              >
+                {resendingId === row._id ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                )}
+                Resend link
+              </Button>
+              <Button asChild size="sm" variant="outline" className="rounded-full">
+                <Link to={`/admin/agencies/${row.agencyId}`}>
+                  <Building2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                  {row.agencySlug ? `Open ${row.agencySlug}` : 'Open workspace'}
+                </Link>
+              </Button>
+            </>
           ) : (
             <span className="text-xs text-muted-foreground">
               {row.status === 'approved' ? 'Workspace removed' : 'No further action'}
@@ -313,7 +337,14 @@ const AdminApplications: React.FC = () => {
       setApproving(null);
       toast.success(result.message);
 
-      if (result.provision?.temporaryPassword) {
+      if (result.provision?.activation) {
+        setIssuedActivation({
+          email: result.application.email,
+          workspace: result.provision.agency?.slug ?? '',
+          activationPath: result.provision.activation.activationPath,
+          expiresAt: result.provision.activation.expiresAt,
+        });
+      } else if (result.provision?.temporaryPassword) {
         setCredential({
           email: result.application.email,
           password: result.provision.temporaryPassword,
@@ -329,6 +360,26 @@ const AdminApplications: React.FC = () => {
       );
     } finally {
       setApproveBusy(false);
+    }
+  };
+
+  const runResendActivation = async (row: PlatformAgencyApplicationRow) => {
+    setResendingId(row._id);
+    try {
+      const result = await api.resendAgencyApplicationActivation(row._id);
+      setIssuedActivation({
+        email: result.activation.email,
+        workspace: result.activation.workspace,
+        activationPath: result.activation.activationPath,
+        expiresAt: result.activation.expiresAt,
+      });
+      toast.success('A fresh activation link was issued; previous links are revoked.');
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Could not resend the activation link.'
+      );
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -487,7 +538,7 @@ const AdminApplications: React.FC = () => {
         tone="warning"
         icon={ShieldCheck}
         title="Create this agency workspace?"
-        description="It gets a tenant, an owner account for that address and the default plan. A one-time password is shown to you once — there is no email in this stack, so you pass it on yourself."
+        description="It gets a tenant, an owner account for that address and the default plan. A single-use, time-limited activation link is shown once — no reusable password is generated or sent."
         detail={
           approving ? (
             <>
@@ -576,6 +627,63 @@ const AdminApplications: React.FC = () => {
         workspace={credential?.workspace}
         description="The owner account for this applicant was created with this one-time password. Pass it on securely; it is shown once and must be changed before the workspace opens."
       />
+
+      <Dialog
+        open={issuedActivation !== null}
+        onOpenChange={(next) => {
+          if (!next) setIssuedActivation(null);
+        }}
+      >
+        <DialogContent className="rounded-2xl border-border bg-card text-card-foreground sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Share the activation link</DialogTitle>
+            <DialogDescription className="leading-6">
+              This single-use link lets {issuedActivation?.email} set their own password for{' '}
+              <strong>{issuedActivation?.workspace}</strong>. No reusable password was generated.
+              Expires {issuedActivation ? new Date(issuedActivation.expiresAt).toLocaleString() : ''}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="issued-activation-url" className="text-xs font-bold">
+              Activation URL
+            </Label>
+            <Input
+              id="issued-activation-url"
+              readOnly
+              value={
+                issuedActivation
+                  ? `${window.location.origin}${issuedActivation.activationPath}`
+                  : ''
+              }
+              onFocus={(event) => event.currentTarget.select()}
+              className="font-mono text-xs"
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                if (!issuedActivation) return;
+                void navigator.clipboard?.writeText(
+                  `${window.location.origin}${issuedActivation.activationPath}`
+                );
+                toast.success('Activation link copied.');
+              }}
+            >
+              Copy link
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full"
+              onClick={() => setIssuedActivation(null)}
+            >
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

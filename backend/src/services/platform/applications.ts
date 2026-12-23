@@ -327,6 +327,7 @@ export async function approveAgencyApplication(
     actorId,
     name: String(application.name),
     ownerEmail: String(application.email),
+    activationMode: 'activation-link',
     client,
   });
 

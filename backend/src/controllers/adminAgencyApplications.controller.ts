@@ -8,6 +8,7 @@ import {
   requestApplicationCorrectionSchema,
 } from '../schemas/agencyApplications.schema.js';
 import * as applications from '../services/platform/applications.js';
+import { resendAgencyApplicationActivation } from '../services/agency/activation.js';
 import { requestApplicationCorrection } from '../services/platform/applicationTracking.js';
 
 /**
@@ -45,9 +46,11 @@ export const approveApplication = catchAsync(
     );
     res.status(200).json({
       success: true,
-      message: result.provision.temporaryPassword
-        ? 'Approved and provisioned. The owner temporary password is shown once; share it securely.'
-        : 'Approved. The existing workspace account was attached as owner.',
+      message: result.provision.activation
+        ? 'Approved and provisioned. Share the time-limited activation link securely; no reusable password was generated.'
+        : result.provision.temporaryPassword
+          ? 'Approved and provisioned. The owner temporary password is shown once; share it securely.'
+          : 'Approved. The existing workspace account was attached as owner.',
       ...result,
     });
   }
@@ -78,5 +81,21 @@ export const requestCorrection = catchAsync(
       clientContext(req)
     );
     res.status(200).json({ success: true, application });
+  }
+);
+
+/** POST /api/admin/applications/:id/resend-activation — revoke old links and issue a new one. */
+export const resendActivation = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const activation = await resendAgencyApplicationActivation(
+      req.params.id,
+      String(req.userId),
+      clientContext(req)
+    );
+    res.status(200).json({
+      success: true,
+      message: 'A new single-use activation link has been issued.',
+      activation,
+    });
   }
 );

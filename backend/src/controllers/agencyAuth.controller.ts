@@ -10,6 +10,10 @@ import {
   projectAgencySession,
   signinAgency,
 } from '../services/agency/auth.js';
+import {
+  activateAgencyAccount,
+  inspectAgencyActivationToken,
+} from '../services/agency/activation.js';
 import { getCsrfToken, issueCsrfCookie } from '../middleware/csrf.middleware.js';
 
 /**
@@ -33,6 +37,27 @@ export const signin = catchAsync(async (req: AuthenticatedRequest, res: Response
   setRealmCookie(res, 'agency', session.token);
   res.status(200).json({ success: true, ...projectAgencySession(session) });
 });
+
+/** GET /api/agency/auth/activate/:token — read-only preflight for approved partner setup. */
+export const previewActivation = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const activation = await inspectAgencyActivationToken(req.params.token);
+    res.status(200).json({ success: true, activation });
+  }
+);
+
+/** POST /api/agency/auth/activate/:token — consume link, set password, issue agency cookie. */
+export const activateAccount = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const session = await activateAgencyAccount({
+      rawToken: req.params.token,
+      password: req.body?.password,
+      name: req.body?.name,
+    });
+    setRealmCookie(res, 'agency', session.token);
+    res.status(200).json({ success: true, ...projectAgencySession(session) });
+  }
+);
 
 export const logout = catchAsync(async (_req: AuthenticatedRequest, res: Response) => {
   clearRealmCookie(res, 'agency');

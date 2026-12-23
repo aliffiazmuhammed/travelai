@@ -553,3 +553,10 @@ export const activateAgencyInviteSchema = z
     name: z.string().trim().max(40, 'Names must be 40 characters or fewer.').optional(),
   })
   .strict();
+
+export const activateAgencyAccountSchema = z
+  .object({
+    password: z.string().min(1, 'Choose a password for your workspace.'),
+    name: z.string().trim().max(40, 'Names must be 40 characters or fewer.').optional(),
+  })
+  .strict();

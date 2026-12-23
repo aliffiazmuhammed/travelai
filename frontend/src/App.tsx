@@ -57,6 +57,7 @@ const AgencyEvents = lazy(() => import("./pages/agency/AgencyEvents"));
 const AgencyTripPlanner = lazy(() => import("./pages/agency/AgencyTripPlanner"));
 const AgencyOperations = lazy(() => import("./pages/agency/AgencyOperations"));
 const AgencyInviteAccept = lazy(() => import("./pages/agency/AgencyInviteAccept"));
+const AgencyActivate = lazy(() => import("./pages/agency/AgencyActivate"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
@@ -191,6 +192,14 @@ const App = () => (
                     element={
                       <PartnerRoute>
                         <AgencyInviteAccept />
+                      </PartnerRoute>
+                    }
+                  />
+                  <Route
+                    path="/agency/activate/:token"
+                    element={
+                      <PartnerRoute>
+                        <AgencyActivate />
                       </PartnerRoute>
                     }
                   />

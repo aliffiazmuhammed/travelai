@@ -546,14 +546,18 @@ Roadmap §7 · Only schedule if the pilot shows groups want paid help.
 
 ### PR 31 — Activate an approved partner
 
+[Issue #18](https://github.com/aliffiazmuhammed/travelai/issues/18) · Implemented locally on `codex/31-partner-activation`, awaiting PR/merge (conditional on pilot demand)
+
 **M** · Depends on 30 · Verify **BW**  
 **Code** — pages/agency/, backend/src/services/auth, existing provisioning path to trace
 
-- [ ] Issue a time-limited activation link after approval. Support expiry and safe resend.
-- [ ] Guide the partner through profile preview and first service publication.
-- [ ] **Acceptance** — Expired and replayed links fail. Existing tenants still sign in. No reusable password is sent.
+- [x] Issue a time-limited activation link after approval. Support expiry and safe resend.
+- [x] Guide the partner through profile preview and first service publication.
+- [x] **Acceptance** — Expired and replayed links fail. Existing tenants still sign in. No reusable password is sent.
 
 **Watch for** — Review tenant isolation and activation security.
+
+**Verification and rollback.** All 1,191 backend tests (including `activation.test.ts` and updated `admin.routes.test.ts`), backend build, frontend typecheck, and production build passed. Manual browser walkthrough was not run in this session. `AgencyActivationToken` stores SHA-256 hashes of 256-bit single-use tokens with a 48-hour expiry (`TTL` index plus explicit `expiresAt`, `usedAt`, and `revokedAt` checks). `approveAgencyApplication` invokes `provisionAgency` with `activationMode: 'activation-link'`, storing an unusable random hash on the new owner account and issuing no reusable password; manual PA3 provisioning keeps its default `'temporary-password'` mode so existing tenants and admin workflows remain unchanged. `GET`/`POST /api/agency/auth/activate/:token` enforce strict tenant/account/membership matching, atomic claim, and password policy validation before consuming the token. `POST /api/admin/applications/:id/resend-activation` revokes prior unused links and issues a new link. `AgencyActivate.tsx` lands owners on `/agency?welcome=1` with a profile preview banner and setup checklist row. To roll back, revert the activation routes, service, and `activationMode` call; existing tenant logins are unaffected.
 
 ### PR 32 — Request help from a group
 

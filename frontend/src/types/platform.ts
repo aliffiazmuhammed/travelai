@@ -189,8 +189,13 @@ export interface PlatformProvisionResult {
   message: string;
   agency: PlatformProvisionedAgency;
   owner: PlatformProvisionedOwner;
-  /** Present only when this call created the owner account. Shown once. */
+  /** Present only when this call created the owner account in temporary-password mode. Shown once. */
   temporaryPassword?: string;
+  /** Present when provisioned with a single-use time-limited activation link (Phase 31). */
+  activation?: {
+    activationPath: string;
+    expiresAt: string;
+  };
   warnings: string[];
 }
 

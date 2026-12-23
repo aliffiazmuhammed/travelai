@@ -35,6 +35,7 @@ import {
   listApplications,
   rejectApplication,
   requestCorrection,
+  resendActivation,
 } from '../controllers/adminAgencyApplications.controller.js';
 import {
   dismissReportedContent,
@@ -109,6 +110,11 @@ router.post(
   '/applications/:id/request-correction',
   platformWriteLimiter,
   requestCorrection
+);
+router.post(
+  '/applications/:id/resend-activation',
+  platformWriteLimiter,
+  resendActivation
 );
 
 // PA3 agency provisioning plus PA4 lifecycle/access operations. Static agency

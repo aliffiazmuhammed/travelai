@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import {
+  activateAccount,
   changePassword,
   context,
   getCsrfToken,
   issueCsrfCookie,
   logout,
   me,
+  previewActivation,
   publishChatKey,
   signin,
   updateProfile,
@@ -13,12 +15,13 @@ import {
 import { protectAgency } from '../middleware/auth.middleware.js';
 import { requireAgencyWorkspace } from '../middleware/agencyWorkspace.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { agencySigninSchema } from '../schemas/agency.schema.js';
+import { activateAgencyAccountSchema, agencySigninSchema } from '../schemas/agency.schema.js';
 import { publishChatKeySchema } from '../schemas/chatKey.schema.js';
 import { agencyProfileSchema, changePasswordSchema } from '../schemas/profile.schema.js';
 import {
   agencyAuthLimiter,
   passwordChangeLimiter,
+  resetTokenLimiter,
 } from '../middleware/rateLimiter.middleware.js';
 
 /**
@@ -35,6 +38,13 @@ router.use(requireAgencyWorkspace);
 router.get('/context', context);
 router.get('/csrf', issueCsrfCookie, getCsrfToken);
 router.post('/signin', agencyAuthLimiter, validate(agencySigninSchema), signin);
+router.get('/activate/:token', resetTokenLimiter, previewActivation);
+router.post(
+  '/activate/:token',
+  agencyAuthLimiter,
+  validate(activateAgencyAccountSchema),
+  activateAccount
+);
 router.post('/logout', logout);
 
 router.get('/me', protectAgency, me);

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
+  ExternalLink,
   Inbox,
   Loader2,
   Map,
@@ -83,6 +84,8 @@ const AgencyOverview: React.FC = () => {
   const { loading, agencies, activeAgency, activeAgencyId, canManage, eventNeedsAttention } =
     useAgency();
   const { user } = useAgencyAuth();
+  const [searchParams] = useSearchParams();
+  const justActivated = searchParams.get('welcome') === '1';
 
   const [summary, setSummary] = useState<AgencyEnquirySummaryView | null>(null);
   const [tripStats, setTripStats] = useState<AgencyTripOverview | null>(null);
@@ -196,6 +199,32 @@ const AgencyOverview: React.FC = () => {
           </>
         }
       />
+
+      {justActivated ? (
+        <Card className="rounded-2xl border-agency-accent/40 bg-agency-accent-soft/60 shadow-none">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-agency-ink">
+                Your workspace is activated
+              </p>
+              <p className="text-xs text-agency-muted">
+                Preview your public directory profile, confirm your details in Settings, and publish your first trip or event below.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/agencies/${activeAgency.slug}`}>
+                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                  Preview profile
+                </Link>
+              </Button>
+              <Button asChild size="sm">
+                <Link to="/agency/settings">Edit profile</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <section aria-labelledby="needs-you" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -394,15 +423,33 @@ const AgencyOverview: React.FC = () => {
         </Card>
       </div>
 
-      {canManage && setupIncomplete ? (
+      {canManage && (setupIncomplete || justActivated) ? (
         <Card className="rounded-2xl border-dashed border-agency-line bg-agency-soft/40 shadow-none">
           <CardHeader>
             <CardTitle className="text-base">Finish setting up</CardTitle>
             <CardDescription>
-              Three small things make the workspace feel like a team, not a login.
+              Preview your public profile, publish your first service, and invite your team.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <SetupRow
+              done={false}
+              title="Preview your public profile"
+              detail="Check how travellers will see your agency name, contact details, and branding before you publish."
+              action={
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={`/agencies/${activeAgency.slug}`}>
+                      <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      Preview
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="ghost">
+                    <Link to="/agency/settings">Settings</Link>
+                  </Button>
+                </div>
+              }
+            />
             <SetupRow
               done={teamReady}
               title="Invite a teammate"
