@@ -94,5 +94,72 @@ export type RejectAgencyApplicationInput = z.infer<
   typeof rejectAgencyApplicationSchema
 >;
 
+export const requestApplicationCorrectionSchema = z
+  .object({
+    note: z
+      .string()
+      .trim()
+      .min(5, 'Describe what the applicant should update.')
+      .max(
+        AGENCY_APPLICATION_LIMITS.correctionNote,
+        `Keep the correction note under ${AGENCY_APPLICATION_LIMITS.correctionNote} characters.`
+      ),
+  })
+  .strict();
+
+export type RequestApplicationCorrectionInput = z.infer<
+  typeof requestApplicationCorrectionSchema
+>;
+
+export const applicationStatusTokenParamSchema = z
+  .object({
+    token: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-f0-9]{48,128}$/, 'Invalid application status link.'),
+  })
+  .strict();
+
+export const correctAgencyApplicationSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Tell us the agency name.')
+      .max(
+        AGENCY_APPLICATION_LIMITS.name,
+        `Keep the agency name under ${AGENCY_APPLICATION_LIMITS.name} characters.`
+      )
+      .optional(),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'Enter a phone number we can reach you on.')
+      .max(20)
+      .refine(isPhoneNumber, PHONE_FORMAT_MESSAGE)
+      .optional(),
+    note: z
+      .string()
+      .trim()
+      .max(
+        AGENCY_APPLICATION_LIMITS.note,
+        `Keep the note under ${AGENCY_APPLICATION_LIMITS.note} characters.`
+      )
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.phone !== undefined ||
+      value.note !== undefined,
+    { message: 'Provide at least one field to update.' }
+  );
+
+export type CorrectAgencyApplicationInput = z.infer<
+  typeof correctAgencyApplicationSchema
+>;
+
 /** Re-exported so the admin schema consumers share one status vocabulary. */
 export { AGENCY_APPLICATION_STATUSES };

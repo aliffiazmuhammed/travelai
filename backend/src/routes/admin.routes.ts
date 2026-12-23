@@ -34,6 +34,7 @@ import {
   approveApplication,
   listApplications,
   rejectApplication,
+  requestCorrection,
 } from '../controllers/adminAgencyApplications.controller.js';
 import {
   dismissReportedContent,
@@ -103,6 +104,11 @@ router.post(
   '/applications/:id/reject',
   platformWriteLimiter,
   rejectApplication
+);
+router.post(
+  '/applications/:id/request-correction',
+  platformWriteLimiter,
+  requestCorrection
 );
 
 // PA3 agency provisioning plus PA4 lifecycle/access operations. Static agency

@@ -760,6 +760,23 @@ export const agencyApplicationEmailLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+/**
+ * Private application status link checks, email confirmation and corrections
+ * (Phase 30). Keyed per IP in its own bucket so refreshing the status page
+ * never eats into the daily submission limit.
+ */
+export const agencyApplicationStatusLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: {
+    success: false,
+    error: 'Too many status requests. Please try again shortly.',
+    message: 'Too many status requests. Please try again shortly.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 /* -------------------------------------------------------------------------- */
 /*  Public event interest (M10 E2)                                            */
 /* -------------------------------------------------------------------------- */

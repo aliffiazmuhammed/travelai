@@ -203,17 +203,22 @@ test('public agency directory pages are anonymous; the enquiry write is personal
   );
 });
 
-test('public agency applications are one anonymous write, never a queue', () => {
+test('public agency applications expose only anonymous submit and private token status routes, never a queue', () => {
   const layers = routeLayers(agencyApplicationsRouter);
   assert.deepEqual(
     layers.map((layer) => `${pathOf(layer)} ${Object.keys(layer.route?.methods ?? {})}`),
-    ['/ post'],
-    'Applying is a single anonymous POST; the review queue lives in the platform realm'
+    [
+      '/ post',
+      '/status/:token get',
+      '/status/:token/verify-email post',
+      '/status/:token patch',
+    ],
+    'Applying is an anonymous POST and status tracking uses the private capability token; the review queue lives in the platform realm'
   );
   assert.deepEqual(
     layers.filter((layer) => guarded(layer)).map(pathOf),
     [],
-    'An applicant has no account yet, so the write must not require a session'
+    'An applicant has no account yet, so these routes must not require a session'
   );
 });
 

@@ -2781,7 +2781,12 @@ class ApiClient {
    */
   async submitAgencyApplication(
     payload: AgencyApplicationInput
-  ): Promise<{ success: boolean; message: string; submitted: boolean }> {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    submitted: boolean;
+    statusToken?: string;
+  }> {
     return this.request('/api/agency-applications', {
       method: 'POST',
       body: JSON.stringify({
@@ -2792,6 +2797,89 @@ class ApiClient {
         ...(payload.website ? { website: payload.website } : {}),
       }),
     });
+  }
+
+  /** Phase 30: private applicant-only status lookup using the issued capability token. */
+  async getAgencyApplicationStatus(
+    token: string
+  ): Promise<{
+    success: boolean;
+    application: {
+      name: string;
+      email: string;
+      phone: string;
+      note: string;
+      status: 'pending' | 'approved' | 'rejected';
+      emailVerified: boolean;
+      emailVerifiedAt?: string;
+      needsCorrection: boolean;
+      correctionNote?: string;
+      correctionRequestedAt?: string;
+      submittedAt: string;
+      decidedAt?: string;
+    };
+  }> {
+    return this.request(
+      `/api/agency-applications/status/${encodeURIComponent(token.trim())}`
+    );
+  }
+
+  /** Phase 30: confirm email ownership via the private application link. */
+  async verifyAgencyApplicationEmail(
+    token: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    application: {
+      name: string;
+      email: string;
+      phone: string;
+      note: string;
+      status: 'pending' | 'approved' | 'rejected';
+      emailVerified: boolean;
+      emailVerifiedAt?: string;
+      needsCorrection: boolean;
+      correctionNote?: string;
+      correctionRequestedAt?: string;
+      submittedAt: string;
+      decidedAt?: string;
+    };
+  }> {
+    return this.request(
+      `/api/agency-applications/status/${encodeURIComponent(token.trim())}/verify-email`,
+      { method: 'POST' }
+    );
+  }
+
+  /** Phase 30: update pending application details (including responding to correction requests). */
+  async updateAgencyApplication(
+    token: string,
+    payload: { name?: string; phone?: string; note?: string }
+  ): Promise<{
+    success: boolean;
+    message: string;
+    application: {
+      name: string;
+      email: string;
+      phone: string;
+      note: string;
+      status: 'pending' | 'approved' | 'rejected';
+      emailVerified: boolean;
+      emailVerifiedAt?: string;
+      needsCorrection: boolean;
+      correctionNote?: string;
+      correctionRequestedAt?: string;
+      submittedAt: string;
+      decidedAt?: string;
+    };
+  }> {
+    return this.request(
+      `/api/agency-applications/status/${encodeURIComponent(token.trim())}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
   }
 
   /** M9 D3: anonymous agency directory listing. */

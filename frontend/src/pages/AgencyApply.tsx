@@ -73,6 +73,7 @@ const AgencyApply = () => {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [statusToken, setStatusToken] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -110,13 +111,14 @@ const AgencyApply = () => {
 
     setSubmitting(true);
     try {
-      await api.submitAgencyApplication({
+      const receipt = await api.submitAgencyApplication({
         name: form.name,
         phone,
         email: form.email,
         note: form.note || undefined,
         website: form.website || undefined,
       });
+      setStatusToken(receipt.statusToken ?? null);
       setSubmitted(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
@@ -236,9 +238,27 @@ const AgencyApply = () => {
                   </p>
                 </div>
                 <div className="space-y-2">
+                  {statusToken && (
+                    <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs leading-5 text-foreground">
+                      <p className="font-semibold">Save your private status link</p>
+                      <p className="mt-1 text-muted-foreground">
+                        Use it to verify your email, check review progress, or update details while pending. Keep this link private.
+                      </p>
+                      <Button
+                        asChild
+                        variant="hero"
+                        className="mt-3 h-10 w-full gap-1.5 rounded-xl text-xs font-bold"
+                      >
+                        <Link to={`/agencies/apply/status/${statusToken}`}>
+                          Check status &amp; verify email
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
                   <Button
                     asChild
-                    variant="hero"
+                    variant={statusToken ? "outline" : "hero"}
                     className="h-11 w-full gap-1.5 rounded-xl text-xs font-bold"
                   >
                     <Link to="/explore">

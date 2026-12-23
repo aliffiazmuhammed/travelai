@@ -531,14 +531,18 @@ Roadmap §7 · Only schedule if the pilot shows groups want paid help.
 
 ### PR 30 — Track partner applications
 
+[Issue #17](https://github.com/aliffiazmuhammed/travelai/issues/17) · Implemented locally on `codex/30-partner-applications`, awaiting PR/merge (conditional on pilot demand)
+
 **M** · Depends on 17, 29 · Verify **BW**  
 **Code** — AgencyApply.tsx, pages/agency/, existing agency application services to locate
 
-- [ ] Reuse application records, verify email and expose a private review status.
-- [ ] Support corrections and declines without exposing the application publicly.
-- [ ] **Acceptance** — Applicants see only their status. A pending agency cannot publish or access a traveller group.
+- [x] Reuse application records, verify email and expose a private review status.
+- [x] Support corrections and declines without exposing the application publicly.
+- [x] **Acceptance** — Applicants see only their status. A pending agency cannot publish or access a traveller group.
 
 **Watch for** — Confirm demand and operational ownership first.
+
+**Verification and rollback.** All 1,187 backend tests (including `applicationTracking.test.ts` and updated `realmCoverage.test.ts` / `admin.routes.test.ts`), backend build, frontend typecheck, and production build passed. Manual browser walkthrough was not run in this session. `AgencyApplication` reuses the existing `pending | approved | rejected` status enum and adds `emailVerifiedAt`, `statusTokenHash` (`select: false`, unique partial index), `correctionRequestedNote`, and `correctionRequestedAt`. Applicants receive a 192-bit capability token for `/agencies/apply/status/:token` (`GET /api/agency-applications/status/:token`, `POST .../verify-email`, `PATCH ...`); `projectApplicantStatus` strictly omits `_id`, `decisionNote`, `decidedBy`, `agencyId`, `ownerUserId`, and `statusTokenHash`. Platform admins can request changes via `POST /api/admin/applications/:id/request-correction` (audited as `agency.application_correction_requested`). Pending and rejected applications never hold a workspace or access traveller groups. To roll back, revert the tracking routes, service, and status page; the added schema fields are optional and safe to leave in place.
 
 ### PR 31 — Activate an approved partner
 

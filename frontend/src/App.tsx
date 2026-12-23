@@ -35,6 +35,7 @@ const GalleryTrip = lazy(() => import("./pages/GalleryTrip"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const Agencies = lazy(() => import("./pages/Agencies"));
 const AgencyApply = lazy(() => import("./pages/AgencyApply"));
+const AgencyApplicationStatus = lazy(() => import("./pages/AgencyApplicationStatus"));
 const AgencyProfile = lazy(() => import("./pages/AgencyProfile"));
 const ProposalShare = lazy(() => import("./pages/ProposalShare"));
 const ConversationPage = lazy(() => import("./pages/ConversationPage"));
@@ -128,6 +129,7 @@ const App = () => (
                   {/* PA6: public "join as an agency" form. Reviewed by a platform
                       admin; approval provisions the tenant, not this page. */}
                   <Route path="/agencies/apply" element={<AgencyApply />} />
+                  <Route path="/agencies/apply/status/:token" element={<AgencyApplicationStatus />} />
                   <Route path="/agencies/:slug" element={<AgencyProfile />} />
                   <Route path="/proposal/:token" element={<ProposalShare />} />
                   {/* M9 D8: the guest's private thread. */}

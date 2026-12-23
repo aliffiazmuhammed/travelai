@@ -5,8 +5,10 @@ import { parseQuery } from '../utils/parseQuery.js';
 import {
   agencyApplicationListQuerySchema,
   rejectAgencyApplicationSchema,
+  requestApplicationCorrectionSchema,
 } from '../schemas/agencyApplications.schema.js';
 import * as applications from '../services/platform/applications.js';
+import { requestApplicationCorrection } from '../services/platform/applicationTracking.js';
 
 /**
  * Platform review of public agency applications (PA6), mounted at `/api/admin`.
@@ -56,6 +58,20 @@ export const rejectApplication = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
     const body = rejectAgencyApplicationSchema.parse(req.body ?? {});
     const application = await applications.rejectAgencyApplication(
+      req.params.id,
+      String(req.userId),
+      body,
+      clientContext(req)
+    );
+    res.status(200).json({ success: true, application });
+  }
+);
+
+/** POST /api/admin/applications/:id/request-correction — ask applicant for changes. */
+export const requestCorrection = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const body = requestApplicationCorrectionSchema.parse(req.body ?? {});
+    const application = await requestApplicationCorrection(
       req.params.id,
       String(req.userId),
       body,

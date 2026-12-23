@@ -27,6 +27,7 @@ export const AGENCY_APPLICATION_LIMITS = {
   email: 160,
   note: 600,
   decisionNote: 500,
+  correctionNote: 500,
 } as const;
 
 export interface IAgencyApplication extends Document {
@@ -36,6 +37,13 @@ export interface IAgencyApplication extends Document {
   /** What kind of trips they run; optional context for the reviewer. */
   note: string;
   status: AgencyApplicationStatus;
+  /** Set once the applicant confirms control of their email via the private link. */
+  emailVerifiedAt?: Date | null;
+  /** SHA-256 hash of the applicant's private status capability token. Never selected by default. */
+  statusTokenHash?: string | null;
+  /** Applicant-facing note when a reviewer asks for corrections while pending. */
+  correctionRequestedNote: string;
+  correctionRequestedAt?: Date | null;
   decidedBy?: Types.ObjectId | null;
   decidedAt?: Date | null;
   /** Internal reasoning for a rejection. Never shown to the applicant. */
@@ -81,6 +89,15 @@ const agencyApplicationSchema = new Schema<IAgencyApplication>(
       default: 'pending',
       required: true,
     },
+    emailVerifiedAt: { type: Date, default: null },
+    statusTokenHash: { type: String, default: null, select: false },
+    correctionRequestedNote: {
+      type: String,
+      trim: true,
+      maxlength: AGENCY_APPLICATION_LIMITS.correctionNote,
+      default: '',
+    },
+    correctionRequestedAt: { type: Date, default: null },
     decidedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     decidedAt: { type: Date, default: null },
     decisionNote: {
@@ -114,6 +131,16 @@ agencyApplicationSchema.index(
     unique: true,
     name: 'email_1_pending',
     partialFilterExpression: { status: 'pending' },
+  }
+);
+// Private applicant status link lookup (Phase 30). Partial index keeps legacy
+// rows without a token valid while guaranteeing uniqueness for issued links.
+agencyApplicationSchema.index(
+  { statusTokenHash: 1 },
+  {
+    unique: true,
+    name: 'statusTokenHash_1_unique',
+    partialFilterExpression: { statusTokenHash: { $type: 'string' } },
   }
 );
 

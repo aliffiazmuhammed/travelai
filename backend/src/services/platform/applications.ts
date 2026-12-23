@@ -15,6 +15,10 @@ import type {
 } from '../../schemas/agencyApplications.schema.js';
 import { recordPlatformAudit } from './audit.js';
 import {
+  generateApplicationStatusToken,
+  hashApplicationStatusToken,
+} from './applicationTracking.js';
+import {
   provisionAgency,
   type ProvisionAgencyInput,
   type ProvisionAgencyResult,
@@ -47,6 +51,8 @@ export const AGENCY_APPLICATION_LABEL: Record<AgencyApplicationStatus, string> =
 
 export interface AgencyApplicationReceipt {
   submitted: true;
+  /** Private capability token for checking status, verifying email, and submitting corrections. */
+  statusToken?: string;
 }
 
 export interface PlatformAgencyApplicationRow {
@@ -56,6 +62,9 @@ export interface PlatformAgencyApplicationRow {
   email: string;
   note?: string;
   status: AgencyApplicationStatus;
+  emailVerified?: boolean;
+  needsCorrection?: boolean;
+  correctionNote?: string;
   submittedAt: string;
   decidedAt?: string;
   decisionNote?: string;
@@ -85,6 +94,9 @@ interface ApplicationLean {
   email: string;
   note?: string;
   status: AgencyApplicationStatus;
+  emailVerifiedAt?: Date | null;
+  correctionRequestedNote?: string;
+  correctionRequestedAt?: Date | null;
   decidedAt?: Date | null;
   decisionNote?: string;
   agencyId?: mongoose.Types.ObjectId | null;
@@ -150,6 +162,9 @@ export async function submitAgencyApplication(
     );
   }
 
+  const statusToken = generateApplicationStatusToken();
+  const statusTokenHash = hashApplicationStatusToken(statusToken);
+
   let application: IAgencyApplication;
   try {
     application = await AgencyApplication.create({
@@ -158,6 +173,7 @@ export async function submitAgencyApplication(
       email,
       note,
       status: 'pending',
+      statusTokenHash,
     });
   } catch (error: any) {
     if (error?.code === 11000) {
@@ -170,7 +186,7 @@ export async function submitAgencyApplication(
   }
 
   void notifyAgencyApplicationReceived({ application });
-  return { submitted: true };
+  return { submitted: true, statusToken };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -222,6 +238,8 @@ function projectApplication(
   row: ApplicationLean,
   agencySlug?: string
 ): PlatformAgencyApplicationRow {
+  const needsCorrection =
+    row.status === 'pending' && Boolean(row.correctionRequestedAt);
   return {
     _id: String(row._id),
     name: String(row.name),
@@ -229,6 +247,11 @@ function projectApplication(
     email: String(row.email),
     ...(row.note ? { note: String(row.note) } : {}),
     status: row.status,
+    emailVerified: Boolean(row.emailVerifiedAt),
+    ...(needsCorrection ? { needsCorrection: true } : {}),
+    ...(needsCorrection && row.correctionRequestedNote
+      ? { correctionNote: String(row.correctionRequestedNote) }
+      : {}),
     submittedAt: (row.createdAt ?? new Date()).toISOString(),
     ...(row.decidedAt ? { decidedAt: row.decidedAt.toISOString() } : {}),
     ...(row.decisionNote ? { decisionNote: String(row.decisionNote) } : {}),
@@ -247,7 +270,7 @@ export async function listAgencyApplications(
       .sort({ createdAt: -1, _id: -1 })
       .skip((query.page - 1) * query.limit)
       .limit(query.limit)
-      .select('name phone email note status decidedAt decisionNote agencyId createdAt')
+      .select('name phone email note status emailVerifiedAt correctionRequestedNote correctionRequestedAt decidedAt decisionNote agencyId createdAt')
       .lean() as unknown as Promise<ApplicationLean[]>,
     AgencyApplication.countDocuments(filter),
     AgencyApplication.aggregate<{ _id: AgencyApplicationStatus; count: number }>([

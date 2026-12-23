@@ -68,6 +68,7 @@ test('the admin directory route table is the documented PA2 surface', () => {
     '/applications GET',
     '/applications/:id/approve POST',
     '/applications/:id/reject POST',
+    '/applications/:id/request-correction POST',
     '/agencies GET',
     '/agencies/plans GET',
     '/agencies/owner-preview GET',
