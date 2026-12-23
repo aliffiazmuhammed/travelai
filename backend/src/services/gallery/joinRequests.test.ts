@@ -235,8 +235,10 @@ test('a request is stored pending with a trimmed message', async () => {
   assert.equal(created[0].message, 'Can I come?');
 });
 
-test('an unpublished, expired or agency trip cannot be requested (404)', async () => {
+test('an unpublished, expired or agency trip cannot be requested (404)', async (t) => {
   reset();
+  // A gallery miss also checks for an open fellowship invitation.
+  t.mock.method(Trip, 'aggregate', async () => []);
   tripRow = null;
 
   await assert.rejects(() => requestToJoin(TRIP_ID, REQUESTER_ID), /Trip not found/);

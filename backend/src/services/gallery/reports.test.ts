@@ -119,8 +119,10 @@ function baseInput(overrides: Record<string, unknown> = {}) {
   };
 }
 
-test('only public, personal, non-owner content is reportable', async () => {
+test('only public, personal, non-owner content is reportable', async (t) => {
   reset();
+  // The missing gallery trip has no reportable fellowship invitation either.
+  t.mock.method(Trip, 'aggregate', async () => []);
   await createReport(baseInput());
 
   assert.equal(lastTripFilter.visibility, 'public');
