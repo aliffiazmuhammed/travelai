@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/UserContext";
 import { PartnerRoute } from "./components/PartnerAccess";
 import { PlatformAuthProvider } from "./context/PlatformAuthContext";
@@ -78,6 +78,12 @@ const PageLoader = () => (
   </div>
 );
 
+// The public homepage should never bootstrap a session or subscribe to user data.
+function RouteSession({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return pathname === "/" ? children : <AuthProvider>{children}</AuthProvider>;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ErrorBoundary>
@@ -86,7 +92,7 @@ const App = () => (
           <ThemeProvider>
             <Toaster />
             <RouteMeta />
-            <AuthProvider>
+            <RouteSession>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
                   <Route path="/" element={<Landing />} />
@@ -266,7 +272,7 @@ const App = () => (
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
-            </AuthProvider>
+            </RouteSession>
           </ThemeProvider>
         </BrowserRouter>
       </TooltipProvider>

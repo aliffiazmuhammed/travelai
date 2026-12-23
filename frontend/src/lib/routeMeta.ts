@@ -224,8 +224,8 @@ const RULES: RouteMetaRule[] = [
   {
     matches: exact("/"),
     meta: {
-      title: "waytowalk — Real journeys. Your way.",
-      description: siteDescription,
+      title: "waytowalk — Find your travel crew",
+      description: "Meet fellow travellers, start a fellowship and plan your next adventure together.",
     },
   },
 ];
