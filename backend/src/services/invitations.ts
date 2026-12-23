@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { recordDiscoverySearch } from './fellowshipMetrics.js';
+import {
+  buildEmptyResultAlternatives,
+  rankEligibleFellowships,
+} from './fellowshipRanking.js';
 import { visibleStyle } from '../schemas/travelStyle.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { Types, type PipelineStage } from 'mongoose';
@@ -47,7 +51,7 @@ function publicRows(match: Record<string, unknown>, membership = false, excluded
     { $match: { ...match, ...eligibleInvitation, recruitment: 'open', $expr: withinWindow() } },
     { $sort: { createdAt: -1, _id: -1 } },
     { $project: {
-      ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, occupancy: { $size: { $ifNull: ['$members', []] } },
+      ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, createdAt: 1, occupancy: { $size: { $ifNull: ['$members', []] } },
       owner: { $first: { $filter: { input: '$members', as: 'member', cond: { $eq: ['$$member.role', 'owner'] } } } },
     } },
     { $match: { 'owner.userId': { $nin: excluded } } },
@@ -59,7 +63,7 @@ function publicRows(match: Record<string, unknown>, membership = false, excluded
       ],
     } },
     { $unwind: '$host' },
-    { $project: { ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, occupancy: 1, handle: '$host.profile.handle', travelStyle: '$host.travelStyle' } },
+    { $project: { ...(membership && { members: 1, recruitmentRound: 1, rev: 1 }), title: 1, fellowship: 1, occupancy: 1, createdAt: 1, handle: '$host.profile.handle', travelStyle: '$host.travelStyle' } },
   ];
 }
 
@@ -79,31 +83,57 @@ export async function listInvitations(q: string, page: number, limit: number, vi
       { 'fellowship.month': { ...(from && { $gte: from }), ...(to && { $lte: to }) } },
     ] }),
   };
-  const rows = await Trip.aggregate<PublicRow>([
+  const rows = await Trip.aggregate<PublicRow & { createdAt?: Date }>([
     ...publicRows(search, false, await excludedHosts(viewer)),
     { $match: { $expr: { $lt: ['$occupancy', '$fellowship.capacity'] } } },
-    { $skip: (page - 1) * limit }, { $limit: limit + 1 },
+    { $limit: 200 },
   ]);
-  const items = rows.slice(0, limit).flatMap(row => {
+  const eligible = rows.flatMap(row => {
     const pitch = ideaFields.safeParse({ ...row.fellowship, title: row.title });
     if (!pitch.success) return [];
     const { title, destination, month, capacity, introduction, budget } = pitch.data;
-    const reasons = [
-      (from || to) && (month ? 'Within your dates' : 'Flexible dates'),
-      origin && 'From ' + pitch.data.origin,
-      pace && pace + ' pace',
-      currency && budget && 'Budget overlaps in ' + currency,
-      q && 'Destination or activity matches',
-    ].filter(Boolean);
-    return [{ id: String(row._id), title, destination, month, capacity, introduction,
-      handle: row.handle, occupancy: row.occupancy, budget, reasons }];
+    return [{
+      id: String(row._id),
+      title,
+      destination,
+      month,
+      capacity,
+      introduction,
+      handle: row.handle,
+      occupancy: row.occupancy,
+      budget,
+      origin: pitch.data.origin,
+      pace: pitch.data.pace,
+      interests: pitch.data.interests,
+      createdAt: row.createdAt ?? null,
+    }];
   });
+  const ranked = rankEligibleFellowships(
+    eligible,
+    { from, to, origin, pace, currency, min, max },
+    page,
+    limit
+  );
+  const items = ranked.items.map(({ compatibility, origin: _o, pace: _p, interests: _i, createdAt: _c, ...card }) => ({
+    ...card,
+    reasons: [
+      ...compatibility.reasons,
+      ...(q ? ['Destination or activity matches'] : []),
+    ],
+    matchScore: compatibility.score,
+  }));
   void recordDiscoverySearch({
     searchId: randomUUID(),
     resultCount: items.length,
     failed: false,
   }).catch(() => undefined);
-  return { items, hasMore: rows.length > limit };
+  return {
+    items,
+    hasMore: ranked.hasMore,
+    ...(items.length === 0
+      ? { alternatives: buildEmptyResultAlternatives({ q, from, to, origin, pace, currency }) }
+      : {}),
+  };
 }
 
 // Internal only. Membership is needed for authorization and never serialized publicly.

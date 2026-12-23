@@ -211,11 +211,15 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     return response.json() as Promise<{ items: { id: string }[]; hasMore: boolean }>;
   };
   const empty = { items: [], hasMore: false };
+  const emptyResult = await browse('?q=.*') as { items: unknown[]; hasMore: boolean; alternatives?: string[] };
+  assert.deepEqual(emptyResult.items, []);
+  assert.equal(emptyResult.hasMore, false);
+  assert.ok(Array.isArray(emptyResult.alternatives) && emptyResult.alternatives.length > 0);
   assert.deepEqual(await browse('?q=OoR'), { items: [{
     id, title: idea.title, destination: 'Coorg', month: (new Date().getUTCFullYear() + 1) + '-06', capacity: 4,
-    introduction: idea.introduction, handle: 'trail_host', occupancy: 1, budget: edit.idea.budget, reasons: ['Destination or activity matches'],
+    introduction: idea.introduction, handle: 'trail_host', occupancy: 1, budget: edit.idea.budget,
+    reasons: ['Destination or activity matches'], matchScore: 50,
   }], hasMore: false });
-  assert.deepEqual(await browse('?q=.*'), empty);
   assert.equal((await fetch(endpoint + '?page=0')).status, 400);
   assert.equal((await fetch(endpoint + '?limit=25')).status, 400);
   const matchPitch = { destination: 'Test valley', introduction: 'Walk together', capacity: 4,
@@ -232,7 +236,10 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.deepEqual([...firstMatchPage.items, ...nextPage.items].map(i => i.id).sort(),
     matches.slice(0, 2).map(t => String(t._id)).sort());
   for (const [value, mismatch] of [['INR', 'USD'], ['300', '301'], ['active', 'relaxed'], ['pune', 'Mumbai']]) {
-    assert.deepEqual(await browse(query.replace(value, mismatch)), empty);
+    const res = await browse(query.replace(value, mismatch)) as { items: unknown[]; hasMore: boolean; alternatives?: string[] };
+    assert.deepEqual(res.items, []);
+    assert.equal(res.hasMore, false);
+    assert.ok(Array.isArray(res.alternatives) && res.alternatives.length > 0);
   }
   for (const invalid of ['min=10', 'max=1&min=2&currency=USD', 'from=2090-13', 'from=2090-03&to=2090-01']) {
     assert.equal((await fetch(endpoint + '?' + invalid)).status, 400);
@@ -256,17 +263,23 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.deepEqual(firstPage.items.map(item => item.id), [String(fixtures.at(-1)!._id)]);
   assert.deepEqual((await browse('?q=Coorg&page=2&limit=1')).items.map(item => item.id), [id]);
   assert.deepEqual((await browse('?page=2&limit=1')).items.map(item => item.id), [id]);
-  assert.deepEqual(await browse('?page=3&limit=1'), empty);
+  const assertEmpty = async (q = '') => {
+    const res = await browse(q) as { items: unknown[]; hasMore: boolean; alternatives?: string[] };
+    assert.deepEqual(res.items, []);
+    assert.equal(res.hasMore, false);
+    assert.ok(Array.isArray(res.alternatives) && res.alternatives.length > 0);
+  };
+  await assertEmpty('?page=3&limit=1');
   await Trip.collection.deleteMany({ _id: { $in: fixtures.map(row => row._id) } });
   await User.collection.updateOne({ _id: host }, { $set: { status: 'disabled' } });
-  assert.deepEqual(await browse(), empty);
+  await assertEmpty();
   assert.equal((await fetch(publicUrl)).status, 404);
   await User.collection.updateOne({ _id: host }, { $set: { status: 'active' } });
   assert.equal((await save({ baseRev: rev + 1, idea }, ownerToken, id)).status, 409);
   assert.equal((await toggle(false, rev)).status, 409);
   await Trip.collection.updateOne(key, { $set: { 'moderation.hiddenAt': new Date() } });
   assert.equal((await fetch(publicUrl)).status, 404);
-  assert.deepEqual(await browse(), empty);
+  await assertEmpty();
   await Trip.collection.updateOne(key, { $unset: { moderation: 1 } });
   env.ENABLE_FELLOWSHIP_RECRUITMENT = false;
   assert.equal((await fetch(publicUrl)).status, 404);
@@ -274,7 +287,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await toggle(false, rev + 1)).status, 200);
   env.ENABLE_FELLOWSHIP_RECRUITMENT = true;
   assert.equal((await fetch(publicUrl)).status, 404);
-  assert.deepEqual(await browse(), empty);
+  await assertEmpty();
   const ownerView = await call('host', detail, 200);
   assert.equal(ownerView.fellowship.origin, 'Bengaluru');
   assert.deepEqual(ownerView.fellowship.budget, edit.idea.budget);
@@ -826,8 +839,8 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   const sender = await requester();
   assert.deepEqual(sender.travelStyle, { languages: 'English, Tamil' });
   assert.doesNotMatch(JSON.stringify([profile, publicInvite, sender]), /Mysuru|@example.test|phone|publicFields|introductionFields|Hiking/i);
-  assert.deepEqual(await browse('?q=Mysuru'), empty);
-  assert.deepEqual(await browse('?origin=Mysuru'), empty);
+  await assertEmpty('?q=Mysuru');
+  await assertEmpty('?origin=Mysuru');
   if (process.env.PREVIEW_STYLE === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);
@@ -951,7 +964,9 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   await call('host', path + 's/' + submittedId + '/approve?ideas=1', 404, {});
   const signed = (who: string) => ({ headers: { authorization: 'Bearer ' + personal(who) } });
   assert.equal((await fetch(publicUrl, signed(stranger))).status, 404);
-  assert.deepEqual(await (await fetch(endpoint, signed(stranger))).json(), empty);
+  const strangerEmpty = await (await fetch(endpoint, signed(stranger))).json() as { items: unknown[]; hasMore: boolean; alternatives?: string[] };
+  assert.deepEqual(strangerEmpty.items, []);
+  assert.equal(strangerEmpty.hasMore, false);
   assert.equal((await fetch(publicUrl)).status, 200);
   assert.equal((await safetyPost(second, publicUrl + '/block-host', { handle: 'trail_host' })).status, 200);
   assert.equal((await join(second)).status, 403);
@@ -967,7 +982,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     assert.equal(result.report.evidence, undefined);
   }
   assert.equal((await fetch(publicUrl)).status, 404);
-  assert.deepEqual(await browse(), empty);
+  await assertEmpty();
   assert.deepEqual((await loadTravelerProfile('trail_host')).trips, []);
   assert.equal((await join(String(applicant))).status, 404);
   await call('host', path + 's/' + waiting._id + '/approve?ideas=1', 409, {});
