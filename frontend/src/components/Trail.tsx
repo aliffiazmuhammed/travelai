@@ -7,7 +7,8 @@ export default function Trail({ compact = false }: { compact?: boolean }) {
   const [fallback, setFallback] = useState(false);
   useEffect(() => {
     const el = canvas.current;
-    const track = el?.closest("main") ?? el?.parentElement;
+    const track =
+      el?.closest<HTMLElement>("[data-trail-track], main") ?? el?.parentElement;
     if (!el || !track) return;
     let disposed = false;
     let cleanup: (() => void) | undefined;

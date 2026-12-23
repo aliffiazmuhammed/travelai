@@ -1,15 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,17 +18,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { EXPENSE_CATEGORIES, getCategoryMeta, plannedByCategory } from "@/lib/budget";
-import { DEFAULT_BASE_CURRENCY, SUPPORTED_CURRENCIES, formatMoney } from "@/lib/currency";
+import {
+  EXPENSE_CATEGORIES,
+  getCategoryMeta,
+  plannedByCategory,
+} from "@/lib/budget";
+import {
+  DEFAULT_BASE_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  formatMoney,
+} from "@/lib/currency";
 import { isPdfReceipt, receiptDisplayName, receiptUrl } from "@/lib/receipt";
 import { settleUp } from "@/lib/settlement";
 import { api } from "@/services/api";
 import { toast } from "sonner";
 import {
-  Wallet,
-  PiggyBank,
-  TrendingUp,
-  TrendingDown,
   Plus,
   Trash2,
   Pencil,
@@ -70,14 +71,8 @@ interface ExpenseTrackerProps {
   onUpdated?: (trip: Trip) => void;
 }
 
-const SHORT_LABEL: Record<string, string> = {
-  accommodation: "Stay",
-  food_and_drinks: "Food",
-  activities_and_entry: "Activities",
-  local_transport: "Transport",
-  miscellaneous_buffer: "Buffer",
-  other: "Other",
-};
+const viewStyle =
+  "h-11 min-w-0 flex-1 rounded-xl px-1 text-xs font-semibold sm:text-sm";
 
 /** Id of the most recently created expense on a freshly saved trip. */
 function newestExpenseId(trip: Trip): string | null {
@@ -85,9 +80,10 @@ function newestExpenseId(trip: Trip): string | null {
   if (list.length === 0) return null;
 
   return list.reduce((latest, expense) =>
-    new Date(expense.createdAt || 0).getTime() >= new Date(latest.createdAt || 0).getTime()
+    new Date(expense.createdAt || 0).getTime() >=
+    new Date(latest.createdAt || 0).getTime()
       ? expense
-      : latest
+      : latest,
   )._id;
 }
 
@@ -106,11 +102,15 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
   const [items, setItems] = useState<TripExpense[]>(expenses || []);
   const [people, setPeople] = useState<TripParticipant[]>(participants || []);
   const [base, setBase] = useState(baseCurrency || DEFAULT_BASE_CURRENCY);
-  const [rates, setRates] = useState<Record<string, number>>(exchangeRates || {});
+  const [rates, setRates] = useState<Record<string, number>>(
+    exchangeRates || {},
+  );
   const [ratesAt, setRatesAt] = useState<string | undefined>(ratesUpdatedAt);
   const [refreshing, setRefreshing] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
+  const [editingExpense, setEditingExpense] = useState<TripExpense | null>(
+    null,
+  );
   // M7.4: expense deletion is irreversible (there is no expense history), so
   // the row button opens a confirmation instead of deleting immediately.
   const [deleteTarget, setDeleteTarget] = useState<TripExpense | null>(null);
@@ -120,7 +120,10 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
 
   useEffect(() => setItems(expenses || []), [expenses]);
   useEffect(() => setPeople(participants || []), [participants]);
-  useEffect(() => setBase(baseCurrency || DEFAULT_BASE_CURRENCY), [baseCurrency]);
+  useEffect(
+    () => setBase(baseCurrency || DEFAULT_BASE_CURRENCY),
+    [baseCurrency],
+  );
   useEffect(() => setRates(exchangeRates || {}), [exchangeRates]);
   useEffect(() => setRatesAt(ratesUpdatedAt), [ratesUpdatedAt]);
 
@@ -146,41 +149,45 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       };
     });
 
-    const totalActual = byCategory.reduce((sum, category) => sum + category.actual, 0);
-    const totalPlanned = byCategory.reduce((sum, category) => sum + category.planned, 0);
+    const totalActual = byCategory.reduce(
+      (sum, category) => sum + category.actual,
+      0,
+    );
+    const totalPlanned = byCategory.reduce(
+      (sum, category) => sum + category.planned,
+      0,
+    );
 
-    const chartData = byCategory.map((category) => ({
-      name: SHORT_LABEL[category.id] || category.label,
-      Planned: Math.round(category.planned),
-      Actual: Math.round(category.actual),
-    }));
-
-    return { byCategory, totalActual, totalPlanned, chartData };
+    return { byCategory, totalActual, totalPlanned };
   }, [items, plannedBudget]);
 
   const remaining = summary.totalPlanned - summary.totalActual;
-  const variancePct =
+  const spentPercent =
     summary.totalPlanned > 0
-      ? Math.round(((summary.totalActual - summary.totalPlanned) / summary.totalPlanned) * 100)
+      ? Math.round((summary.totalActual / summary.totalPlanned) * 100)
       : null;
 
   const sortedItems = useMemo(
     () =>
       [...(items || [])].sort(
         (a, b) =>
-          new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()
+          new Date(b.date || b.createdAt).getTime() -
+          new Date(a.date || a.createdAt).getTime(),
       ),
-    [items]
+    [items],
   );
 
-  const settlement = useMemo(() => settleUp(items || [], people || []), [items, people]);
+  const settlement = useMemo(
+    () => settleUp(items || [], people || []),
+    [items, people],
+  );
 
   const personName = (id?: string) =>
     id ? people.find((p) => p._id === id)?.name || "Traveller" : null;
 
   const handleSaveExpense = async (
     payload: ExpenseInput,
-    receipt?: { file?: File | null; remove?: boolean }
+    receipt?: { file?: File | null; remove?: boolean },
   ) => {
     if (!tripId) return;
 
@@ -201,14 +208,18 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
 
     try {
       if (receipt.file) {
-        applyTrip(await api.uploadExpenseReceipt(tripId, expenseId, receipt.file));
+        applyTrip(
+          await api.uploadExpenseReceipt(tripId, expenseId, receipt.file),
+        );
         toast.success("Receipt attached");
       } else if (receipt.remove) {
         applyTrip(await api.deleteExpenseReceipt(tripId, expenseId));
         toast.success("Receipt removed");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The receipt could not be saved.");
+      toast.error(
+        err instanceof Error ? err.message : "The receipt could not be saved.",
+      );
     }
   };
 
@@ -220,7 +231,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       applyTrip(trip);
       toast.success("Expense removed");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not remove the expense.");
+      toast.error(
+        err instanceof Error ? err.message : "Could not remove the expense.",
+      );
     } finally {
       setBusyId(null);
     }
@@ -241,7 +254,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       applyTrip(trip);
       toast.success(`Budget currency changed to ${code}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not change the currency.");
+      toast.error(
+        err instanceof Error ? err.message : "Could not change the currency.",
+      );
     } finally {
       setRefreshing(false);
     }
@@ -255,7 +270,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       applyTrip(trip);
       toast.success("Exchange rates refreshed");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not refresh rates.");
+      toast.error(
+        err instanceof Error ? err.message : "Could not refresh rates.",
+      );
     } finally {
       setRefreshing(false);
     }
@@ -272,7 +289,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       applyTrip(trip);
       setNewParticipant("");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not add the traveller.");
+      toast.error(
+        err instanceof Error ? err.message : "Could not add the traveller.",
+      );
     } finally {
       setSavingPeople(false);
     }
@@ -286,11 +305,13 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
         tripId,
         people
           .filter((p) => p._id !== id)
-          .map((p) => ({ _id: p._id, name: p.name, isMe: p.isMe }))
+          .map((p) => ({ _id: p._id, name: p.name, isMe: p.isMe })),
       );
       applyTrip(trip);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not remove the traveller.");
+      toast.error(
+        err instanceof Error ? err.message : "Could not remove the traveller.",
+      );
     } finally {
       setSavingPeople(false);
     }
@@ -300,337 +321,72 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="rounded-2xl border-border/70 bg-card/60">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center gap-1.5 text-overline font-bold text-muted-foreground">
-              <Wallet className="w-3.5 h-3.5 text-primary" />
-              <span>Planned</span>
-            </div>
-            <p className="text-xl font-black text-foreground">{formatMoney(summary.totalPlanned, base)}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card/60">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center gap-1.5 text-overline font-bold text-muted-foreground">
-              <Receipt className="w-3.5 h-3.5 text-primary" />
-              <span>Spent</span>
-            </div>
-            <p className="text-xl font-black text-foreground">{formatMoney(summary.totalActual, base)}</p>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card/60">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center gap-1.5 text-overline font-bold text-muted-foreground">
-              <PiggyBank className="w-3.5 h-3.5 text-primary" />
-              <span>Remaining</span>
-            </div>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Total spent · {base}
+          </h2>
+          <p className="break-words font-display text-3xl font-semibold tabular-nums">
+            {formatMoney(summary.totalActual, base)}
+          </p>
+          {summary.totalPlanned > 0 && (
             <p
-              className={`text-xl font-black ${
-                remaining >= 0 ? "text-success-ink" : "text-destructive"
-              }`}
+              className={
+                remaining < 0
+                  ? "text-sm text-destructive"
+                  : "text-sm text-muted-foreground"
+              }
             >
-              {formatMoney(remaining, base)}
+              {formatMoney(Math.abs(remaining), base)}{" "}
+              {remaining < 0 ? "over budget" : "remaining"}
             </p>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card/60">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center gap-1.5 text-overline font-bold text-muted-foreground">
-              {variancePct != null && variancePct > 0 ? (
-                <TrendingUp className="w-3.5 h-3.5 text-destructive" />
-              ) : (
-                <TrendingDown className="w-3.5 h-3.5 text-success-ink" />
-              )}
-              <span>Variance</span>
-            </div>
-            <p
-              className={`text-xl font-black ${
-                variancePct != null && variancePct > 0
-                  ? "text-destructive"
-                  : "text-success-ink"
-              }`}
-            >
-              {variancePct == null ? "—" : `${variancePct > 0 ? "+" : ""}${variancePct}%`}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Planned vs Actual Chart */}
-      <Card className="rounded-3xl border-border/70 bg-card/60">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-black flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-primary" />
-            Planned vs Actual
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Compare what you planned to spend against what you have logged so far.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={summary.chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.35} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} />
-                <YAxis tick={{ fontSize: 11 }} width={54} />
-                <Tooltip
-                  formatter={(value: number) => formatMoney(Number(value), base)}
-                  contentStyle={{ borderRadius: 12, fontSize: 12 }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Planned" fill="#94a3b8" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Actual" fill="#3b82f6" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Currency Settings */}
-      {canEdit && (
-        <Card className="rounded-3xl border-border/70 bg-card/60">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <HandCoins className="w-4 h-4 text-primary" />
-              Currency &amp; Rates
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Pick the currency you settle up in. Logged expenses are converted automatically.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-muted-foreground">Base currency</span>
-              <Select value={base} onValueChange={handleBaseCurrencyChange}>
-                <SelectTrigger className="h-9 w-52 text-sm rounded-xl" aria-label="Base currency">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SUPPORTED_CURRENCIES.map((option) => (
-                    <SelectItem key={option.code} value={option.code}>
-                      {option.code} — {option.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2 sm:ml-auto">
-              <span className="text-xs text-muted-foreground">
-                {ratesCount > 0
-                  ? `${ratesCount} rates cached${
-                      ratesAt ? ` · ${formatDate(ratesAt)}` : ""
-                    }`
-                  : "No rates cached yet"}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleRefreshRates}
-                disabled={refreshing}
-                className="rounded-xl text-xs h-9 font-bold gap-1.5"
-              >
-                {refreshing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5" />
-                )}
-                <span>Refresh rates</span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Travellers */}
-      {canEdit && (
-        <Card className="rounded-3xl border-border/70 bg-card/60">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary" />
-              Travellers
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Add companions to track who paid and enable bill splitting.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {people.length === 0 && (
-                <span className="text-xs text-muted-foreground">No travellers added yet.</span>
-              )}
-              {people.map((person) => (
-                <Badge
-                  key={person._id}
-                  variant="outline"
-                  className="text-xs px-2.5 py-1 rounded-full gap-1.5 border-border/70"
-                >
-                  {person.name}
-                  {person.isMe && <span className="text-xs text-primary font-bold">you</span>}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveParticipant(person._id)}
-                    disabled={savingPeople}
-                    className="text-muted-foreground hover:text-destructive"
-                    aria-label={`Remove ${person.name}`}
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <Input
-                value={newParticipant}
-                onChange={(e) => setNewParticipant(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddParticipant();
-                  }
-                }}
-                placeholder="Add a traveller's name..."
-                aria-label="Traveller name"
-                className="h-9 text-sm rounded-xl max-w-xs"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleAddParticipant}
-                disabled={savingPeople || !newParticipant.trim()}
-                className="rounded-xl text-xs font-bold h-9 gap-1.5"
-              >
-                {savingPeople ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <UserPlus className="w-3.5 h-3.5" />
-                )}
-                <span>Add</span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Settlement */}
-      {canEdit && people.length > 0 && sortedItems.length > 0 && (
-        <Card className="rounded-3xl border-border/70 bg-card/60">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <HandCoins className="w-4 h-4 text-primary" />
-              Settle Up
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Who paid, who owes, and the fewest transfers to balance the books.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0 space-y-4">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {settlement.balances.map((balance) => (
-                <div
-                  key={balance.participantId}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-border/60 bg-background/60"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground truncate">
-                      {balance.name || personName(balance.participantId) || "Traveller"}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-semibold">
-                      paid {formatMoney(balance.paid, base)} · share{" "}
-                      {formatMoney(balance.share, base)}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-sm font-black shrink-0 ${
-                      balance.net > 0.004
-                        ? "text-success-ink"
-                        : balance.net < -0.004
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {balance.net > 0.004
-                      ? `gets ${formatMoney(balance.net, base)}`
-                      : balance.net < -0.004
-                      ? `owes ${formatMoney(-balance.net, base)}`
-                      : "settled"}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-foreground">Suggested transfers</p>
-              {settlement.transfers.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Everyone is settled up.</p>
-              ) : (
-                settlement.transfers.map((transfer, index) => (
-                  <div
-                    key={`${transfer.from}-${transfer.to}-${index}`}
-                    className="flex items-center gap-2 text-xs font-semibold p-2.5 rounded-xl bg-primary/5 border border-primary/15"
-                  >
-                    <span className="text-foreground truncate">
-                      {personName(transfer.from) || "Traveller"}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span className="text-foreground truncate">
-                      {personName(transfer.to) || "Traveller"}
-                    </span>
-                    <span className="ml-auto font-black text-primary shrink-0">
-                      {formatMoney(transfer.amount, base)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Expense Ledger */}
-      <Card className="rounded-3xl border-border/70 bg-card/60">
-        <CardHeader className="pb-2 flex flex-row items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base font-black flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-primary" />
-              Expense Ledger
-            </CardTitle>
-            <CardDescription className="text-xs">
-              {items.length} expense{items.length === 1 ? "" : "s"} logged
-            </CardDescription>
-          </div>
-          {canEdit && (
-            <Button
-              type="button"
-              size="sm"
-              variant="hero"
-              onClick={() => {
-                setEditingExpense(null);
-                setEditorOpen(true);
-              }}
-              className="rounded-xl text-xs font-bold h-9 gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Log Expense</span>
-            </Button>
           )}
-        </CardHeader>
-        <CardContent className="pt-2 space-y-2">
+        </div>
+        {canEdit && (
+          <Button
+            className="h-11 rounded-full"
+            onClick={() => {
+              setEditingExpense(null);
+              setEditorOpen(true);
+            }}
+          >
+            <Plus className="size-4" aria-hidden />
+            Add expense
+          </Button>
+        )}
+      </header>
+      <Tabs key={String(canEdit)} defaultValue="activity">
+        <TabsList
+          aria-label="Expense views"
+          className="flex h-auto w-full rounded-2xl p-1"
+        >
+          <TabsTrigger className={viewStyle} value="activity">
+            Activity
+          </TabsTrigger>
+          {canEdit && (
+            <TabsTrigger className={viewStyle} value="settle">
+              Settle up
+            </TabsTrigger>
+          )}
+          <TabsTrigger className={viewStyle} value="budget">
+            Budget
+          </TabsTrigger>
+          {canEdit && (
+            <TabsTrigger className={viewStyle} value="settings">
+              Settings
+            </TabsTrigger>
+          )}
+        </TabsList>
+        <TabsContent value="activity" className="mt-4 space-y-3">
           {sortedItems.length === 0 ? (
             <div className="text-center py-10 space-y-1">
               <Receipt className="w-8 h-8 mx-auto text-muted-foreground/40" />
-              <p className="text-sm font-semibold text-foreground">No expenses yet</p>
+              <p className="text-sm font-semibold text-foreground">
+                No expenses yet
+              </p>
               <p className="text-xs text-muted-foreground">
                 {canEdit
-                  ? "Log your first expense to start tracking your actual spend."
+                  ? "Add a cost here or set up travellers in Settings to split a bill."
                   : "Expenses logged during the trip will appear here."}
               </p>
             </div>
@@ -638,11 +394,12 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
             sortedItems.map((expense) => {
               const meta = getCategoryMeta(expense.category);
               const payer = personName(expense.paidBy);
-              const isForeign = (expense.currency || base).toUpperCase() !== base;
+              const isForeign =
+                (expense.currency || base).toUpperCase() !== base;
               return (
                 <div
                   key={expense._id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-border/60 bg-background/60"
+                  className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border border-border/60 bg-background/60"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <span
@@ -650,13 +407,21 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                       style={{ backgroundColor: meta.color }}
                     />
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-bold text-foreground truncate">{expense.label}</p>
+                      <p className="text-sm font-bold text-foreground truncate">
+                        {expense.label}
+                      </p>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge variant="outline" className="text-xs px-2 py-0 border-border/60">
+                        <Badge
+                          variant="outline"
+                          className="text-xs px-2 py-0 border-border/60"
+                        >
                           {meta.label}
                         </Badge>
                         {expense.day != null && (
-                          <Badge variant="secondary" className="text-xs px-2 py-0">
+                          <Badge
+                            variant="secondary"
+                            className="text-xs px-2 py-0"
+                          >
                             Day {expense.day}
                           </Badge>
                         )}
@@ -666,7 +431,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                           </span>
                         )}
                         {expense.splitMode === "equal" && (
-                          <span className="text-xs text-primary font-semibold">Split equally</span>
+                          <span className="text-xs text-primary font-semibold">
+                            Split equally
+                          </span>
                         )}
                         {expense.splitMode === "custom" && (
                           <span className="text-xs text-primary font-semibold">
@@ -698,8 +465,8 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-sm font-black text-foreground">
+                  <div className="ml-auto flex max-w-full flex-wrap items-center gap-1.5">
+                    <span className="break-words text-sm font-semibold text-foreground">
                       {formatMoney(expense.amountInBase, base)}
                     </span>
                     {canEdit && (
@@ -708,8 +475,9 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                           type="button"
                           size="icon"
                           variant="ghost"
+                          aria-label={"Edit " + expense.label}
                           title="Edit expense"
-                          className="h-7 w-7 text-muted-foreground hover:text-primary rounded-lg"
+                          className="h-11 w-11 text-muted-foreground hover:text-primary rounded-lg"
                           onClick={() => {
                             setEditingExpense(expense);
                             setEditorOpen(true);
@@ -721,9 +489,10 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                           type="button"
                           size="icon"
                           variant="ghost"
+                          aria-label={"Delete " + expense.label}
                           title="Delete expense"
                           disabled={busyId === expense._id}
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive rounded-lg"
+                          className="h-11 w-11 text-muted-foreground hover:text-destructive rounded-lg"
                           onClick={() => setDeleteTarget(expense)}
                         >
                           {busyId === expense._id ? (
@@ -739,8 +508,278 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
               );
             })
           )}
-        </CardContent>
-      </Card>
+        </TabsContent>
+        {canEdit && (
+          <TabsContent value="settle" className="mt-4">
+            {!people.length || !items.length ? (
+              <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                {!people.length
+                  ? "Add travellers in Settings to split expenses."
+                  : "Add a shared expense to see who owes what."}
+              </p>
+            ) : (
+              <Card className="rounded-3xl border-border/70 bg-card/60">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base font-black flex items-center gap-2">
+                    <HandCoins className="w-4 h-4 text-primary" />
+                    Settle Up
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    See each traveller’s share and suggested transfers.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-4">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {settlement.balances.map((balance) => (
+                      <div
+                        key={balance.participantId}
+                        className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border border-border/60 bg-background/60"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground truncate">
+                            {balance.name ||
+                              personName(balance.participantId) ||
+                              "Traveller"}
+                          </p>
+                          <p className="text-xs text-muted-foreground font-semibold">
+                            paid {formatMoney(balance.paid, base)} · share{" "}
+                            {formatMoney(balance.share, base)}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-sm font-black shrink-0 ${
+                            balance.net > 0.004
+                              ? "text-success-ink"
+                              : balance.net < -0.004
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                          }`}
+                        >
+                          {balance.net > 0.004
+                            ? `gets ${formatMoney(balance.net, base)}`
+                            : balance.net < -0.004
+                              ? `owes ${formatMoney(-balance.net, base)}`
+                              : "settled"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-foreground">
+                      Suggested transfers
+                    </p>
+                    {settlement.transfers.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Everyone is settled up.
+                      </p>
+                    ) : (
+                      settlement.transfers.map((transfer, index) => (
+                        <div
+                          key={`${transfer.from}-${transfer.to}-${index}`}
+                          className="flex items-center gap-2 text-xs font-semibold p-2.5 rounded-xl bg-primary/5 border border-primary/15"
+                        >
+                          <span className="text-foreground truncate">
+                            {personName(transfer.from) || "Traveller"}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <span className="text-foreground truncate">
+                            {personName(transfer.to) || "Traveller"}
+                          </span>
+                          <span className="ml-auto font-black text-primary shrink-0">
+                            {formatMoney(transfer.amount, base)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        )}
+        <TabsContent
+          value="budget"
+          className="mt-4 rounded-2xl border bg-card p-4"
+        >
+          {summary.totalPlanned > 0 ? (
+            <p className="mb-4 font-semibold">
+              Planned · {formatMoney(summary.totalPlanned, base)}{" "}
+              {spentPercent !== null && (
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({spentPercent}% spent)
+                </span>
+              )}
+            </p>
+          ) : (
+            <p className="mb-4 text-sm text-muted-foreground">
+              No category budgets set.
+            </p>
+          )}
+          <table className="w-full table-fixed break-words text-right text-xs tabular-nums sm:text-sm">
+            <caption className="sr-only">
+              Spending by category in {base}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" className="w-[44%] text-left">
+                  Category
+                </th>
+                <th scope="col">Planned</th>
+                <th scope="col">Spent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.byCategory.map((row) => (
+                <tr className="border-t" key={row.id}>
+                  <th scope="row" className="py-3 text-left font-medium">
+                    {row.label}
+                  </th>
+                  <td>{row.planned ? formatMoney(row.planned, base) : "—"}</td>
+                  <td>{formatMoney(row.actual, base)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TabsContent>
+        {canEdit && (
+          <TabsContent value="settings" className="mt-4 space-y-4">
+            {" "}
+            <Card className="rounded-3xl border-border/70 bg-card/60">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-black flex items-center gap-2">
+                  <Users className="w-4 h-4 text-primary" />
+                  Travellers
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Add companions to track who paid and enable bill splitting.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {people.length === 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      No travellers added yet.
+                    </span>
+                  )}
+                  {people.map((person) => (
+                    <Badge
+                      key={person._id}
+                      variant="outline"
+                      className="max-w-full break-all text-xs px-2.5 py-1 rounded-full gap-1.5 border-border/70"
+                    >
+                      {person.name}
+                      {person.isMe && (
+                        <span className="text-xs text-primary font-bold">
+                          you
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveParticipant(person._id)}
+                        disabled={savingPeople}
+                        className="text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${person.name}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={newParticipant}
+                    onChange={(e) => setNewParticipant(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddParticipant();
+                      }
+                    }}
+                    placeholder="Add a traveller's name..."
+                    aria-label="Traveller name"
+                    className="h-9 text-sm rounded-xl max-w-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddParticipant}
+                    disabled={savingPeople || !newParticipant.trim()}
+                    className="rounded-xl text-xs font-bold h-9 gap-1.5"
+                  >
+                    {savingPeople ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <UserPlus className="w-3.5 h-3.5" />
+                    )}
+                    <span>Add</span>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>{" "}
+            <Card className="rounded-3xl border-border/70 bg-card/60">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-black flex items-center gap-2">
+                  <HandCoins className="w-4 h-4 text-primary" />
+                  Currency &amp; Rates
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Pick the currency you settle up in. Logged expenses are
+                  converted automatically.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Base currency
+                  </span>
+                  <Select value={base} onValueChange={handleBaseCurrencyChange}>
+                    <SelectTrigger
+                      className="h-11 w-full min-w-0 text-sm rounded-xl sm:w-52"
+                      aria-label="Base currency"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SUPPORTED_CURRENCIES.map((option) => (
+                        <SelectItem key={option.code} value={option.code}>
+                          {option.code} — {option.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  <span className="text-xs text-muted-foreground">
+                    {ratesCount > 0
+                      ? `${ratesCount} rates cached${
+                          ratesAt ? ` · ${formatDate(ratesAt)}` : ""
+                        }`
+                      : "No rates cached yet"}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRefreshRates}
+                    disabled={refreshing}
+                    className="rounded-xl text-xs h-9 font-bold gap-1.5"
+                  >
+                    {refreshing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    <span>Refresh rates</span>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
 
       {/* Delete confirmation (M7.4) */}
       <ConfirmDestructive

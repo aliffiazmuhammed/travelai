@@ -73,7 +73,7 @@ export function toIdea(values: IdeaForm, limit: number): Idea {
 }
 
 const session = z.object({
-  values: form, attempt: z.string().uuid(), step: z.union([z.literal(1), z.literal(2)]),
+  values: form, attempt: z.string().uuid(), step: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   baseRev: z.number().int().positive().optional(),
 });
 export type IdeaSession = z.infer<typeof session>;

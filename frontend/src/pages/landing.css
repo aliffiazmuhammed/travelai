@@ -3,17 +3,18 @@ body:has(.trail-home) {
   overflow-x: clip;
 }
 .trail-home {
-  --ink: #112f2a;
-  --green: #17604f;
+  --ink: var(--walk-ink);
+  --green: var(--walk-green);
   background:
-    radial-gradient(ellipse at 77% 12%, #fff1d8, transparent 33%), #fbf9f1;
+    radial-gradient(ellipse at 77% 12%, #fff1d8, transparent 33%),
+    var(--walk-paper);
   color: var(--ink);
   min-height: 100vh;
   overflow: clip;
   font-family: var(--font-sans);
 }
 .trail-home :is(header, main, footer) {
-  width: min(87%, 1360px);
+  width: min(100% - 2 * var(--walk-gutter), var(--walk-width));
   margin: auto;
 }
 .trail-home :is(header, nav, footer, a, button),
@@ -57,12 +58,19 @@ body:has(.trail-home) {
   border: 1px solid #36564e;
   padding: 0 1.35rem;
 }
-.trail-home main {
+.trail-story {
   display: grid;
   grid-template-columns: 46% 54%;
 }
+.trail-story canvas {
+  clip-path: circle(calc(50% - var(--trail-close, 0) * 7%));
+}
+.trail-story .trail-art :is(svg, .trail-sun),
+.trail-story .trail-art::before {
+  opacity: calc(1 - var(--trail-close, 0));
+}
 .trail-home aside {
-  grid-area: 1 / 2 / 5 / 3;
+  grid-area: 1 / 2 / 4 / 3;
   align-self: start;
   position: sticky;
   top: 0;
@@ -71,15 +79,18 @@ body:has(.trail-home) {
   align-items: center;
   pointer-events: none;
 }
-.trail-home section {
+.trail-story section {
   position: relative;
   grid-column: 1;
   display: flex;
   flex-direction: column;
   align-items: start;
   justify-content: center;
-  min-height: 82svh;
+  min-height: 76svh;
   padding: 5rem 0;
+}
+.trail-story #how-it-works {
+  scroll-margin-top: 12svh;
 }
 .trail-home #intro {
   min-height: calc(100svh - 90px);
@@ -93,7 +104,7 @@ body:has(.trail-home) {
   font-weight: 800;
 }
 .trail-label {
-  color: #96401c;
+  color: var(--walk-rust);
 }
 .trail-home :is(h1, h2) {
   font-family: var(--font-sans);
@@ -105,7 +116,7 @@ body:has(.trail-home) {
   margin: 1.4rem 0 0;
 }
 .trail-home h1 em,
-.trail-home h2 {
+.trail-home h2 em {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 480;
@@ -117,7 +128,10 @@ body:has(.trail-home) {
   white-space: nowrap;
 }
 .trail-home h2 {
-  font-size: clamp(3.2rem, 6vw, 6.5rem);
+  font-size: var(--walk-title);
+  line-height: 1.1;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
 }
 .trail-home section p {
   font-size: clamp(1rem, 1.32vw, 1.23rem);
@@ -133,7 +147,7 @@ body:has(.trail-home) {
 .trail-actions a {
   border: 1px solid #81948b;
   border-radius: 40px;
-  min-height: 54px;
+  min-height: var(--walk-action);
   padding: 0 1.35rem;
   font-size: 0.92rem;
 }
@@ -185,7 +199,7 @@ body:has(.trail-home) {
   }
   .trail-login {
     margin-left: auto;
-    padding: 0 clamp(.55rem, 3vw, 1rem);
+    padding: 0 clamp(0.55rem, 3vw, 1rem);
     white-space: nowrap;
   }
   .trail-home nav {
@@ -205,28 +219,39 @@ body:has(.trail-home) {
   }
 }
 @media (max-width: 400px) {
-  .trail-home header img { width: 30vw; }
-  .trail-home header { gap: .25rem; }
-  .trail-login { font-size: .8rem; gap: .25rem; }
+  .trail-home header img {
+    width: 30vw;
+  }
+  .trail-home header {
+    gap: 0.25rem;
+  }
+  .trail-login {
+    font-size: 0.8rem;
+    gap: 0.25rem;
+  }
 }
 @media (max-width: 760px) {
-  .trail-home main {
+  .trail-story {
     display: block;
   }
   .trail-home aside {
     height: 39svh;
     top: 0;
     z-index: 1;
-    background: #fbf9f1;
+    background: var(--walk-paper);
   }
   .trail-home {
-    background: #fbf9f1;
+    background: var(--walk-paper);
   }
-  .trail-art {
+  .trail-home .trail-art {
     width: min(100%, 40svh);
     transform: none;
   }
-  .trail-home section,
+  .trail-story #why,
+  .trail-story #how-it-works {
+    scroll-margin-top: 39svh;
+  }
+  .trail-story section,
   .trail-home #intro {
     min-height: 61svh;
     text-align: center;
@@ -276,7 +301,141 @@ body:has(.trail-home) {
   .trail-home aside {
     position: relative;
   }
-  .trail-home section {
+  .trail-story #why,
+  .trail-story #how-it-works {
     scroll-margin-top: 0;
+  }
+}
+
+.trail-home h2 em {
+  display: block;
+}
+.trail-steps {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 27rem;
+  color: #455954;
+  line-height: 1.55;
+  text-align: left;
+  counter-reset: stage;
+}
+.trail-steps li {
+  position: relative;
+  padding-left: 3rem;
+  counter-increment: stage;
+}
+.trail-steps li::before {
+  content: counter(stage, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  color: var(--walk-rust);
+  font-weight: 800;
+  font-size: 0.875rem;
+}
+.trail-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 1.85rem auto -0.9rem 0.5rem;
+  border-left: 1px dashed #9ca89c;
+}
+.trail-steps strong {
+  display: block;
+  color: var(--ink);
+}
+.trail-interests {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: center;
+  gap: var(--walk-section);
+  border-top: 1px solid #203c3333;
+  padding-block: clamp(4rem, 9vw, 10rem);
+}
+.trail-interests ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--walk-inset);
+}
+.trail-home .trail-interests a {
+  width: 100%;
+  padding-block: 1.45rem;
+  border-bottom: 1px solid #203c3333;
+}
+.trail-interests svg:first-child {
+  color: var(--walk-rust);
+}
+.trail-interests svg:last-child {
+  margin-left: auto;
+}
+.trail-purpose {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: var(--walk-radius);
+  padding: clamp(2rem, 7vw, 7rem) var(--walk-gutter);
+  margin-bottom: var(--walk-section);
+  color: #fffdf4;
+}
+.trail-purpose img,
+.trail-purpose::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.trail-purpose::before {
+  content: "";
+  background: linear-gradient(90deg, #06241df7, #06241dc4 48%, #06241d1a);
+  z-index: -1;
+}
+.trail-home .trail-purpose :is(.trail-label, em) {
+  color: #ffdda8;
+}
+.trail-home .trail-purpose p {
+  color: inherit;
+}
+.trail-home .trail-purpose a {
+  background: var(--walk-paper);
+  color: var(--ink);
+  border-radius: 99px;
+  min-height: var(--walk-action);
+  padding: 0 1.4rem;
+}
+@media (max-width: 960px) {
+  .trail-interests {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .trail-purpose::before {
+    background: #06241dbf;
+  }
+}
+@media (max-width: 760px) {
+  .trail-interests {
+    text-align: center;
+  }
+  .trail-interests .trail-label {
+    justify-content: center;
+  }
+  .trail-interests p {
+    margin-inline: auto;
+  }
+  .trail-home .trail-interests a {
+    padding-block: 1rem;
+    font-size: 0.875rem;
+  }
+  .trail-home .trail-purpose h2 {
+    font-size: clamp(2rem, 8vw, 3rem);
+  }
+  .trail-home .trail-purpose p {
+    margin-bottom: 1.5rem;
+  }
+}
+@media (max-width: 480px) {
+  .trail-interests ul {
+    grid-template-columns: 1fr;
   }
 }

@@ -32,6 +32,7 @@ const DesignSystem = lazy(() => import("./pages/DesignSystem"));
 const Explore = lazy(() => import("./pages/Explore"));
 const GalleryTrip = lazy(() => import("./pages/GalleryTrip"));
 const InviteAccept = lazy(() => import("./pages/InviteAccept"));
+const AccountSettings = lazy(() => import("./pages/AccountSettings"));
 const Profile = lazy(() => import("./pages/Profile"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
@@ -115,6 +116,7 @@ const App = () => (
                       </ProtectedRoute>
                     }
                   />
+                  <Route path="/settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
                   <Route
                     path="/profile"
                     element={

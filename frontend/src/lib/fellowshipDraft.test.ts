@@ -40,7 +40,10 @@ test("refresh restores step, attempt and edits only for the matching storage key
     if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
     else Reflect.deleteProperty(globalThis, "sessionStorage");
   });
-  assert.deepEqual(readIdeaSession("owner:idea"), saved);
+  for (const step of [1, 2, 3, 4]) {
+    saved.step = step;
+    assert.deepEqual(readIdeaSession("owner:idea"), step === 4 ? undefined : saved);
+  }
   assert.equal(readIdeaSession("other:idea"), undefined);
 });
 

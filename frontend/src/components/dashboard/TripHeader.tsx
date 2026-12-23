@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { AppImage } from "@/components/ui/app-image";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -64,6 +65,7 @@ interface TripHeaderProps {
   onNewPlan?: () => void;
   /** Agency trips share through proposal links only; hides the personal share modal. */
   hideShare?: boolean;
+  fellowshipWorkspace?: boolean;
   /** Current gallery publication state for the owner's publish form (M8 G2). */
   publication?: TripPublicationSnapshot;
   onPublicationChange?: (state: TripPublicationState) => void;
@@ -136,6 +138,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   onBackToList,
   onNewPlan,
   hideShare,
+  fellowshipWorkspace,
   publication,
   onPublicationChange,
   onInvitePeople,
@@ -191,7 +194,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   // Date range works from the planned start; without one, the length is still
   // a true fact from the plan.
   const actualDays = data.day_by_day_itinerary?.length || 0;
-  const dayCount = actualDays || data.duration_days || 0;
+  const dayCount = fellowshipWorkspace ? actualDays : actualDays || data.duration_days || 0;
   const start = startDate ? String(startDate).slice(0, 10) : null;
   const end = endDate ? endDate.slice(0, 10) : start && dayCount > 0 ? endDateFromStart(start, dayCount) : null;
   const dateLabel = start
@@ -199,10 +202,8 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
       ? `${formatDateOnly(start)} – ${formatDateOnly(end)}`
       : formatDateOnly(start)
     : dayCount > 0
-      ? `${dayCount} ${dayCount === 1 ? "day" : "days"} · ${Math.max(1, dayCount - 1)} ${
-          Math.max(1, dayCount - 1) === 1 ? "night" : "nights"
-        }`
-      : "Flexible dates";
+      ? dayCount === 1 ? "1 day" : dayCount + " days · " + (dayCount - 1) + (dayCount === 2 ? " night" : " nights")
+      : fellowshipWorkspace ? "Dates to decide" : "Flexible dates";
 
   // Roster avatars when the roster is loaded, live presence until then.
   const roster = members ?? [];
@@ -237,7 +238,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
           )}
 
           <div className="flex items-start gap-3 sm:gap-4">
-            <AppImage
+            {!fellowshipWorkspace && <AppImage
               src={coverUrl}
               srcSet={tripCoverSrcSet(coverText)}
               sizes="64px"
@@ -246,13 +247,13 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               width={64}
               height={64}
               className="hidden h-14 w-14 shrink-0 rounded-xl border border-border object-cover shadow-xs sm:block lg:h-16 lg:w-16"
-            />
+            />}
 
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 className="min-w-0 font-display text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl lg:text-4xl">
+                {!fellowshipWorkspace && <h1 className="min-w-0 font-display text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl lg:text-4xl">
                   {data.trip_title}
-                </h1>
+                </h1>}
 
                 {onStatusChange ? (
                   <span className="relative inline-flex shrink-0 rounded-full focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
@@ -404,6 +405,29 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             </Button>
           )}
 
+          {onSave && onEditPlan && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={onEditPlan}
+              className="h-11 rounded-full px-3 text-xs font-semibold"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+              <span>{editPlanLabel}</span>
+            </Button>
+          )}
+          {fellowshipWorkspace ? <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-11 rounded-full">
+                {isExporting ? "Preparing PDF…" : "Plan options"}<ChevronDown aria-hidden className="size-4"/>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11" disabled={isExporting} onSelect={()=>void handleExportPdf()}>Export PDF</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={handlePrint}>Print itinerary</DropdownMenuItem>
+              {onSave && onNewPlan && <DropdownMenuItem className="min-h-11" onSelect={onNewPlan}>Edit plan details</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu> : <>
           <Button
             type="button"
             variant="outline"
@@ -419,19 +443,6 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             )}
             <span>{isExporting ? "Preparing…" : "Export PDF"}</span>
           </Button>
-
-          {onSave && onEditPlan && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={onEditPlan}
-              className="h-9 rounded-lg px-3 text-xs font-semibold"
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden />
-              <span>{editPlanLabel}</span>
-            </Button>
-          )}
-
           <Button
             type="button"
             variant="ghost"
@@ -457,11 +468,12 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
               <span className="hidden sm:inline">New plan</span>
             </Button>
           )}
+          </>}
         </div>
       </div>
 
       {/* Quieter version of the old stat strip: hairline-tiled figures. */}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+      {!fellowshipWorkspace && <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
         <div className="bg-card px-4 py-3">
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <IndianRupee className="h-3 w-3" aria-hidden />
@@ -515,7 +527,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             <p className="text-xs text-muted-foreground">{data.season} season</p>
           ) : null}
         </div>
-      </div>
+      </div>}
 
       {/* Share & Export Modal */}
       {!hideShare && (

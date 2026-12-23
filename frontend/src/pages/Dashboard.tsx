@@ -3,11 +3,13 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkspaceHeader } from "@/components/fellowship/WorkspaceHeader";
+import { WorkspacePanel } from "@/components/fellowship/WorkspacePanel";
+import { dashboardSection, workspaceLink } from "@/lib/fellowshipWorkspace";
 import Navbar from "@/components/Navbar";
 import { TravellerBreadcrumbs } from "@/components/traveller/TravellerBreadcrumbs";
 import { api } from "@/services/api";
 import { toast } from "sonner";
-import ItineraryDisplay from "@/components/ItineraryDisplay";
 import { Journeys } from "@/components/dashboard/Journeys";
 import { MyTripsView } from "@/components/dashboard/MyTripsView";
 import { TripsGridSkeleton, ItinerarySkeleton } from "@/components/dashboard/TripSkeletons";
@@ -21,6 +23,7 @@ import { isRevConflict, toastConflict } from "@/lib/conflicts";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
 
+const ItineraryDisplay = lazy(() => import("@/components/ItineraryDisplay"));
 const JourneyConfirmationCard = lazy(() =>
   import("@/components/fellowship/JourneyConfirmationCard").then((module) => ({
     default: module.JourneyConfirmationCard,
@@ -33,8 +36,9 @@ const PrivatePlanRecruitmentDialog = lazy(() =>
   }))
 );
 
-const Dashboard: React.FC = () => {
+function Dashboard({workspaceId}: {workspaceId:string | null}) {
   const location = useLocation();
+  const section = dashboardSection(location.search);
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -45,12 +49,19 @@ const Dashboard: React.FC = () => {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   // A header link can reopen the library while a detail is mounted on this route.
   useEffect(() => {
-    if (navigationType !== "REPLACE" && !location.state) {
+    if (!workspaceId && navigationType !== "REPLACE" && !location.state) {
       setSelectedTrip(null);
     }
-  }, [location.key, location.state, navigationType]);
+  }, [location.key, location.state, navigationType, workspaceId]);
 
   const [openJoinQueue, setOpenJoinQueue] = useState(false);
+  const introductionTarget = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (openJoinQueue) {
+      introductionTarget.current?.focus({ preventScroll: true });
+      introductionTarget.current?.scrollIntoView({ block: "start" });
+    }
+  }, [openJoinQueue, selectedTrip?._id]);
   const [recruitDialogOpen, setRecruitDialogOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
@@ -94,12 +105,14 @@ const Dashboard: React.FC = () => {
 
       // Preserve the open idea across reloads, but only while it is still in
       // the current account's library. Never render a cached private record.
-      const ideaId = location.state?.ideaId;
-      const idea = data.find((row) => (row.isIdeaDraft || row.fellowship) && row._id === ideaId);
+      const ideaId = workspaceId || location.state?.ideaId;
+      const idea = data.find((row) => (workspaceId ? row.fellowship && row.workspace !== "agency" : row.isIdeaDraft || row.fellowship) && row._id === ideaId);
       if (idea) {
-        await handleSelectTrip(idea);
+        await handleSelectTrip(idea, location.state?.reviewRequests === true);
         return;
       }
+
+      if (workspaceId) return;
 
       // If passed state from TripPlanner, open the EXACT trip it created.
       // The old title match could open a different trip with the same title.
@@ -197,7 +210,7 @@ const Dashboard: React.FC = () => {
     setOpeningDetail(true);
     try {
       const detail = await api.getTrip(trip._id, true);
-      if (detail.isIdeaDraft && location.state?.ideaId !== detail._id) {
+      if (!workspaceId && detail.isIdeaDraft && location.state?.ideaId !== detail._id) {
         navigate(location, { replace: true, state: { ideaId: detail._id } });
       }
       setOpenJoinQueue(showJoinQueue && detail.role === "owner" && detail.workspace !== "agency");
@@ -496,10 +509,16 @@ const Dashboard: React.FC = () => {
             subject="your trips"
             onRetry={() => void loadTrips(true)}
           />
+        ) : workspaceId && !selectedTrip ? (
+          <div role="alert" className="space-y-4">
+            <p>This fellowship is unavailable. Check your connection and membership.</p>
+            <Button variant="outline" onClick={() => void loadTrips()}>Try again</Button>
+            <Link className="ml-4 underline" to="/dashboard">My journeys</Link>
+          </div>
         ) : selectedTrip ? (
           /* SINGLE TRIP DETAIL VIEW */
           <div className="space-y-6">
-            <TravellerBreadcrumbs
+            {selectedTrip.fellowship ? <WorkspaceHeader trip={selectedTrip} active={section} /> : <TravellerBreadcrumbs
               items={[
                 { label: "My Trips", to: "/dashboard" },
                 {
@@ -509,7 +528,7 @@ const Dashboard: React.FC = () => {
                     "Trip",
                 },
               ]}
-            />
+            />}
             {selectedTrip.clonedFrom && (
               <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground/80">
                 <Copy className="h-4 w-4 shrink-0 text-primary" />
@@ -527,10 +546,12 @@ const Dashboard: React.FC = () => {
                 </span>
               </div>
             )}
-            {selectedTrip.isIdeaDraft ? (
-              <section className="space-y-4 rounded-2xl border bg-card p-6" aria-labelledby="idea-title">
+            {selectedTrip.fellowship && (section === "expenses" || (section === "itinerary" && selectedTrip.isIdeaDraft)) ? (
+              <WorkspacePanel trip={selectedTrip} section={section} canEdit={access.canEdit} onUpdated={handleTripUpdated} />
+            ) : selectedTrip.isIdeaDraft ? (
+              <section className="mx-auto max-w-5xl space-y-4 rounded-2xl border bg-card p-6" aria-label="Journey overview">
                 <p className="text-sm text-muted-foreground">Private trip · Only members can see the plan</p>
-                <h1 id="idea-title" className="font-display text-3xl">{selectedTrip.title}</h1>
+                {!selectedTrip.fellowship && <h1 className="font-display text-3xl">{selectedTrip.title}</h1>}
                 <p className="font-medium">{selectedTrip.confirmedDatePolls?.length
                   ? "Agreed dates: " + selectedTrip.startDate?.slice(0, 10) + " to " + selectedTrip.endDate?.slice(0, 10)
                   : "Still to decide: travel dates"}</p>
@@ -543,20 +564,19 @@ const Dashboard: React.FC = () => {
                       : "Budget undecided"}</p>
                   </div>
                 ) : <p>No itinerary yet. Dates, budget and route are still open.</p>}
-                {selectedTrip.fellowship && (
-                  <Button asChild className="mr-3"><Link to={"/fellowships/" + selectedTrip._id + "/chat"}>{selectedTrip.confirmedDatePolls?.length ? "Open group chat" : "Discuss dates in group chat"}</Link></Button>
-                )}
-                {access.canEdit && (
+                {!selectedTrip.fellowship && access.canEdit && (
                   <Button asChild variant="outline" className="mr-3"><Link to={`/fellowships/${selectedTrip._id}/plan`}>Create manual itinerary</Link></Button>
                 )}
                 {selectedTrip.role === "owner" && selectedTrip.fellowship && (
                   <>
-                  <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
-                    enabled={!!creation.data?.recruitment} onDecision={async () => {
-                      await refreshTripsQuietly();
-                      const updated = await api.getTrip(selectedTrip._id, true);
-                      setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
-                    }} />
+                  <div ref={introductionTarget} tabIndex={-1} className="scroll-mt-24">
+                    <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
+                      enabled={!!creation.data?.recruitment} onDecision={async () => {
+                        await refreshTripsQuietly();
+                        const updated = await api.getTrip(selectedTrip._id, true);
+                        setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
+                      }} />
+                  </div>
                   <RecruitmentControls key={"controls-" + selectedTrip._id} trip={selectedTrip}
                     enabled={!!creation.data?.recruitment}
                     onChange={patch => setSelectedTrip(prev => prev?._id === selectedTrip._id ? { ...prev, ...patch } : prev)} />
@@ -565,15 +585,17 @@ const Dashboard: React.FC = () => {
                 {creation.data?.enabled && selectedTrip.recruitment !== "open" && selectedTrip.role === "owner" && (
                   <Button asChild className="mr-3"><Link to={`/fellowships/${selectedTrip._id}/edit`}>Edit idea</Link></Button>
                 )}
-                <Button variant="outline" onClick={() => {
+                {!selectedTrip.fellowship && <Button variant="outline" onClick={() => {
                   setSelectedTrip(null);
                   navigate(location, { replace: true, state: null });
-                }}>{journeysEnabled ? "Back to my journeys" : "Back to my trips"}</Button>
+                }}>Back to my trips</Button>}
               </section>
             ) : (
             <div className="space-y-6">
-              {selectedTrip.fellowship && (
-                <section className="space-y-3 rounded-2xl border bg-card p-5" aria-label="Fellowship group">
+              {selectedTrip.fellowship && section === "overview" && (
+                <section className="mx-auto max-w-5xl space-y-4 rounded-2xl border bg-card p-5" aria-label="Fellowship group">
+                  <p className="whitespace-pre-wrap break-words">{selectedTrip.fellowship.introduction}</p>
+                  <p className="text-sm text-muted-foreground">{selectedTrip.members?.length || 1} of {selectedTrip.fellowship.capacity} travellers</p>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-1">
                       <p className="text-xs font-medium text-muted-foreground">Private fellowship plan · Only members can see this itinerary</p>
@@ -586,10 +608,7 @@ const Dashboard: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button asChild size="sm">
-                        <Link to={`/fellowships/${selectedTrip._id}/chat`}>Open group chat</Link>
-                      </Button>
-                      {access.canEdit && (
+                      {access.canEdit && !selectedTrip.cancelledAt && selectedTrip.status !== "completed" && (
                         <Button asChild size="sm" variant="outline">
                           <Link to={`/fellowships/${selectedTrip._id}/plan`}>Plan details</Link>
                         </Button>
@@ -622,12 +641,14 @@ const Dashboard: React.FC = () => {
                   )}
                   {selectedTrip.role === "owner" && (
                     <>
-                      <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
-                        enabled={!!creation.data?.recruitment} onDecision={async () => {
-                          await refreshTripsQuietly();
-                          const updated = await api.getTrip(selectedTrip._id, true);
-                          setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
-                        }} />
+                      <div ref={introductionTarget} tabIndex={-1} className="scroll-mt-24">
+                        <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
+                          enabled={!!creation.data?.recruitment} onDecision={async () => {
+                            await refreshTripsQuietly();
+                            const updated = await api.getTrip(selectedTrip._id, true);
+                            setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
+                          }} />
+                      </div>
                       <RecruitmentControls key={"controls-" + selectedTrip._id} trip={selectedTrip}
                         enabled={!!creation.data?.recruitment}
                         onChange={patch => setSelectedTrip(prev => prev?._id === selectedTrip._id ? { ...prev, ...patch } : prev)} />
@@ -635,8 +656,9 @@ const Dashboard: React.FC = () => {
                   )}
                 </section>
               )}
+              {(!selectedTrip.fellowship || section === "itinerary") && <Suspense fallback={<ItinerarySkeleton />}>
               <ItineraryDisplay
-                startAtJoinRequests={openJoinQueue}
+                startAtJoinRequests={!selectedTrip.fellowship && openJoinQueue}
                 onJoinRequestsChanged={refreshTripsQuietly}
                 data={selectedTrip.tripDetails}
                 tripId={selectedTrip._id}
@@ -675,10 +697,11 @@ const Dashboard: React.FC = () => {
                 startDate={selectedTrip.startDate}
                 endDate={selectedTrip.endDate}
                 onFeedbackSubmitted={handleFeedbackSubmitted}
-                onBackToList={() => setSelectedTrip(null)}
+                onBackToList={selectedTrip.fellowship ? undefined : () => setSelectedTrip(null)}
                 onNewPlan={() => navigate(selectedTrip.fellowship ? `/fellowships/${selectedTrip._id}/plan` : "/plan")}
               />
-              {selectedTrip.status === "completed" &&
+              </Suspense>}
+              {section === "overview" && selectedTrip.status === "completed" &&
                 !selectedTrip.cancelledAt &&
                 selectedTrip.workspace !== "agency" && (
                   <Suspense fallback={null}>
@@ -722,13 +745,16 @@ const Dashboard: React.FC = () => {
           </div>
         ) : (
           /* ALL TRIPS LIBRARY (GRID & LIST) VIEW */
-          <Journeys trips={trips} userId={journeysEnabled ? user?._id : undefined} open={handleSelectTrip}>
-            {creation.showCreation && (
+          <Journeys canStart={creation.showCreation} trips={trips} userId={journeysEnabled ? user?._id : undefined} open={(trip, queue) => {
+            if (!trip.fellowship) return handleSelectTrip(trip, queue);
+            navigate(workspaceLink(trip._id, trip.status === "ongoing" && !queue ? "itinerary" : "overview"), {state:{reviewRequests:queue}});
+          }}>
+            {!journeysEnabled && creation.showCreation && (
               <div className="mx-auto mb-5 max-w-6xl">
                 <Button asChild><Link to="/fellowships/new">Start a fellowship</Link></Button>
               </div>
             )}
-            {tripsWithRequests.length > 0 ? (
+            {!journeysEnabled && tripsWithRequests.length > 0 ? (
               <section aria-labelledby="pending-join-requests" className="mx-auto mb-5 max-w-6xl space-y-2 rounded-2xl border bg-card p-4">
                 <h2 id="pending-join-requests" className="text-sm font-semibold">Pending join requests</h2>
                 <ul className="flex flex-wrap gap-2">
@@ -745,7 +771,7 @@ const Dashboard: React.FC = () => {
               </section>
             ) : null}
             <MyTripsView
-              heading={journeysEnabled ? "All trips" : undefined}
+              heading={journeysEnabled ? "Manage trips" : undefined}
               trips={trips}
               deletedTrips={deletedTrips}
               onSelectTrip={handleSelectTrip}
@@ -765,4 +791,7 @@ const Dashboard: React.FC = () => {
   );
 };
 
-export default Dashboard;
+export default function DashboardRoute() {
+  const workspaceId = new URLSearchParams(useLocation().search).get("fellowship");
+  return <Dashboard key={workspaceId} workspaceId={workspaceId} />;
+}

@@ -335,6 +335,7 @@ export const PollsBand: React.FC<PollsBandProps> = ({
 /* -------------------------------------------------------------------------- */
 
 export interface PollComposerProps {
+  error?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   busy: boolean;
@@ -372,6 +373,7 @@ export const PollComposer: React.FC<PollComposerProps> = ({
   onOpenChange,
   busy,
   onSubmit,
+  error,
 }) => {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState<string[]>(["", ""]);
@@ -470,6 +472,7 @@ export const PollComposer: React.FC<PollComposerProps> = ({
           </div>
         </div>
 
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button
             type="button"

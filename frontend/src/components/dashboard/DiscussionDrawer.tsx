@@ -88,7 +88,7 @@ export const DiscussionDrawer: React.FC<DiscussionDrawerProps> = ({
           onClick={() => handleOpenChange(true)}
           title="Trip chat"
           aria-label={`Trip chat${unread > 0 ? `, ${unread} unread` : ""}`}
-          className="fixed z-40 bottom-20 right-4 sm:bottom-6 sm:right-6 w-12 h-12 rounded-full shadow-lg"
+          className="walk-discussion fixed z-40 bottom-20 right-4 sm:bottom-6 sm:right-6 w-12 h-12 rounded-full shadow-lg"
         >
           <MessageCircle className="w-5 h-5" />
           {unread > 0 && (

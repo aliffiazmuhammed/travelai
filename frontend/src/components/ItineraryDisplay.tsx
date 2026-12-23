@@ -87,10 +87,7 @@ import type {
 } from "@/types/gallery";
 export type { ItineraryData } from "@/types/trip";
 
-/**
- * Map and expenses are the two heavy tabs (C-22): Leaflet and Recharts only
- * download when the tab or the desktop rail actually needs them.
- */
+// Load the map and expense tools only when their views need them.
 const TripMap = React.lazy(() =>
   import("./dashboard/TripMap").then((module) => ({ default: module.TripMap }))
 );
@@ -1039,12 +1036,8 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   const hasMapData =
     itinerary.some((day) => day.activities.some((activity) => activityLatLng(activity) !== null)) ||
     (customRoutes?.length ?? 0) > 0;
-  const hasCostData =
-    (safeData.budget_per_person ?? 0) > 0 ||
-    (safeData.budget_breakdown?.total ?? 0) > 0 ||
-    (expenses?.length ?? 0) > 0;
   const showMap = hasMapData || (!fellowshipTrip && itinerary.length > 0);
-  const showExpenses = !publicView && (hasCostData || !fellowshipTrip);
+  const showExpenses = !publicView && !fellowshipTrip;
 
   const secondaryTabs = [
     ...(showExpenses
@@ -1064,7 +1057,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   }, [showMap, showExpenses, activeTab]);
 
   return (
-    <div className="space-y-8 animate-fade-in max-w-6xl mx-auto pb-16">
+    <div className={cn("animate-fade-in mx-auto pb-16", fellowshipTrip ? "max-w-5xl space-y-4" : "max-w-6xl space-y-8")}>
       {/* 1. Enhanced Hero Header with Quick Stats & Share Actions. The public
           share view owns its own heading and keeps budgets private (C-02). */}
       {!publicView && (
@@ -1085,6 +1078,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
           onBackToList={onBackToList}
           onNewPlan={onNewPlan}
           hideShare={agencyTrip || fellowshipTrip}
+          fellowshipWorkspace={fellowshipTrip}
           publication={publication}
           onPublicationChange={onPublicationChange}
           onInvitePeople={showPeopleTab && isOwner && !agencyTrip ? () => setInviteOpen(true) : undefined}
@@ -1093,7 +1087,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
           startDate={startDate}
           endDate={endDate}
           onOpenExport={onOpenExport}
-          onEditPlan={onSave ? (needsFirstDay ? addAgencyDay : focusEditor) : undefined}
+          onEditPlan={onSave && !(fellowshipTrip && needsFirstDay) ? (needsFirstDay ? addAgencyDay : focusEditor) : undefined}
           editPlanLabel={needsFirstDay ? "Add first day" : undefined}
         />
       )}
@@ -1157,7 +1151,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
       )}
 
       {/* Feedback bar — only shown for persisted (non-temp) trips */}
-      {isRealTrip && tripId && (
+      {isRealTrip && tripId && !fellowshipTrip && (
         <TripFeedback
           tripId={tripId}
           initialFeedback={feedback}
@@ -1173,13 +1167,23 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         onValueChange={setActiveTab}
         className="w-full space-y-4"
       >
-        {/* One white strip. The four primary views stay visible; the rest live
-            under More so every tab is reachable at 768px. */}
-        <div className="sticky top-16 z-30 flex items-start gap-2 bg-background py-2">
+        {fellowshipTrip && <select
+          aria-label="Itinerary view"
+          className="h-11 w-full rounded-xl border bg-card px-3 text-sm font-semibold md:hidden"
+          value={activeTab}
+          onChange={event => setActiveTab(event.target.value)}
+        >
+          <option value="timeline">Daily itinerary</option>
+          {showMap && <option value="map">Map</option>}
+          <option value="stays">Stays and dining</option>
+          <option value="guide">Guide and safety</option>
+          {secondaryTabs.map(tab => <option key={tab.value} value={tab.value}>{tab.label}</option>)}
+        </select>}
+        <div className={cn("sticky top-16 z-30 flex items-start gap-2 bg-background py-2", fellowshipTrip && "hidden md:flex")}>
           <div className="relative min-w-0 flex-1">
             <TabsList
               aria-label="Trip views"
-              className="flex h-auto w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5 shadow-xs scrollbar-none"
+              className="flex h-auto w-full max-w-full items-center justify-start gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1.5 shadow-xs scrollbar-none"
             >
               <TabsTrigger value="timeline" title="Day Timeline" className={TAB_TRIGGER_CLASS}>
                 <Calendar className="h-3.5 w-3.5" aria-hidden />
@@ -1217,13 +1221,13 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
                   type="button"
                   variant="outline"
                   className={cn(
-                    "h-[42px] shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold",
+                    "h-11 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold",
                     activeSecondary &&
                       "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
                   )}
                 >
                   <ActiveSecondaryIcon className="h-3.5 w-3.5" aria-hidden />
-                  <span className="hidden sm:inline">
+                  <span className="sr-only sm:not-sr-only">
                     {activeSecondary ? activeSecondary.label : "More"}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden />

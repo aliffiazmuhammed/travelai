@@ -5,44 +5,48 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  Backpack,
+  Camera,
+  Car,
   Compass,
+  Mountain,
+  Trees,
+  Waves,
   Menu,
   Plus,
   X,
 } from "lucide-react";
-import "@fontsource-variable/newsreader/opsz-italic.css";
+import camp from "@/assets/landing-group-camp.jpg";
 import Trail from "@/components/Trail";
 import "./landing.css";
 
 const steps = [
-  [
-    "Find your people.",
-    "Browse open fellowships. Look for a destination, pace and budget that feel right, then introduce yourself.",
-    "Explore fellowships",
-    "/fellowships",
-  ],
-  [
-    "Plan together.",
-    "Once you’re in, meet the group in a private chat. Vote on dates and build a route everyone can enjoy.",
-    "Start a fellowship",
-    "/fellowships/new",
-  ],
-  [
-    "Hit the trail.",
-    "Keep the plan close while you travel. When you’re back, invite your favourite companions on the next adventure.",
-    "Find your next trip",
-    "/fellowships",
-  ],
+  ["Meet", "Introduce yourself to a group or invite people to join your idea."],
+  ["Plan", "Chat privately, vote on dates and choose a route together."],
+  ["Travel", "Share the journey and stay in touch for the next one."],
 ];
 
+const interests = [
+  ["Hiking", Mountain],
+  ["Beaches", Waves],
+  ["Backpacking", Backpack],
+  ["Photography", Camera],
+  ["Nature", Trees],
+  ["Road trips", Car],
+] as const;
+
 export default function Landing() {
-  const showJourneys = useSyncExternalStore(watchJourneys, () => journeysUntil() > Date.now());
+  const showJourneys = useSyncExternalStore(
+    watchJourneys,
+    () => journeysUntil() > Date.now(),
+  );
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // The route is lazy-loaded, so the browser may look for this anchor before mount.
-    if (window.location.hash === "#how-it-works") {
-      document.getElementById("how-it-works")?.scrollIntoView();
+    const anchor = window.location.hash.slice(1);
+    if (["intro", "why", "how-it-works"].includes(anchor)) {
+      document.getElementById(anchor)?.scrollIntoView();
     }
   }, []);
   return (
@@ -75,53 +79,117 @@ export default function Landing() {
         >
           <Link to="/fellowships">Travel partners</Link>
           <a href="#how-it-works">How it works</a>
-          <Link to="/guidelines">Community guidelines</Link>
+          <a href="#why">Why Waytowalk</a>
         </nav>
-        <Link className="trail-login" to={showJourneys ? "/dashboard" : "/auth"}>
+        <Link
+          className="trail-login"
+          to={showJourneys ? "/dashboard" : "/auth"}
+        >
           {showJourneys ? "My journeys" : "Sign in"} <ArrowUpRight size={17} />
         </Link>
       </header>
       <main id="main-content">
-        <aside aria-hidden="true">
-          <Trail />
-        </aside>
-        <section id="intro">
-          <div className="trail-label">
-            <Compass size={18} /> Travel fellowships
-          </div>
-          <h1>
-            Find your
-            <br />
-            <em>travel crew.</em>
-          </h1>
-          <p>
-            Meet people heading your way. Start a fellowship, plan together and
-            turn strangers into travel companions.
-          </p>
-          <div className="trail-actions">
-            <Link to="/fellowships">
-              Find travel partners <ArrowRight size={19} />
-            </Link>
-            <Link to="/fellowships/new">
-              <Plus size={18} /> Start a fellowship
-            </Link>
-          </div>
-          <a className="trail-scroll" href="#how-it-works">
-            <ArrowDown size={17} /> Scroll to explore
-          </a>
-        </section>
-        {steps.map(([title, copy, action, path], i) => (
-          <section id={i === 0 ? "how-it-works" : undefined} key={title}>
+        <div className="trail-story" data-trail-track>
+          <aside aria-hidden="true">
+            <Trail />
+          </aside>
+          <section id="intro">
             <div className="trail-label">
-              How it works &nbsp; / &nbsp; 0{i + 1}
+              <Compass size={18} /> Travel fellowships
             </div>
-            <h2>{title}</h2>
-            <p>{copy}</p>
-            <Link className="trail-next" to={path}>
-              {action} <ArrowRight size={18} />
-            </Link>
+            <h1>
+              Find your
+              <br />
+              <em>travel crew.</em>
+            </h1>
+            <p>
+              Meet people heading your way. Join a small group or start a
+              fellowship of your own.
+            </p>
+            <div className="trail-actions">
+              <Link to="/fellowships">
+                Find travel partners <ArrowRight size={19} />
+              </Link>
+              <Link to="/fellowships/new">
+                <Plus size={18} /> Start a fellowship
+              </Link>
+            </div>
+            <a className="trail-scroll" href="#why">
+              <ArrowDown size={17} /> Scroll to explore
+            </a>
           </section>
-        ))}
+          <section id="why">
+            <div className="trail-label">Why Waytowalk</div>
+            <h2>
+              Free this weekend. <em>Nobody else is?</em>
+            </h2>
+            <p>
+              You’ve picked a trail. Your friends can’t make it. Somewhere,
+              another traveller is hoping to walk it too.
+            </p>
+            <a className="trail-next" href="#how-it-works">
+              How a fellowship works <ArrowDown size={18} />
+            </a>
+          </section>
+          <section id="how-it-works">
+            <div className="trail-label">How it works</div>
+            <h2>
+              One trip. <em>Shared plans.</em>
+            </h2>
+            <p>
+              A fellowship is a small group of travellers who decide where to go
+              and how to get there together.
+            </p>
+            <ol className="trail-steps">
+              {steps.map(([title, copy]) => (
+                <li key={title}>
+                  <strong>{title}</strong>
+                  {copy}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+        <section className="trail-interests" aria-labelledby="interest-title">
+          <div>
+            <div className="trail-label">Travel your way</div>
+            <h2 id="interest-title">
+              What gets you <em>out the door?</em>
+            </h2>
+            <p>Pick an interest to see fellowships that share it first.</p>
+          </div>
+          <ul>
+            {interests.map(([name, Icon]) => (
+              <li key={name}>
+                <Link
+                  to={
+                    "/fellowships?" + new URLSearchParams({ interests: name })
+                  }
+                >
+                  <Icon aria-hidden size={22} />
+                  {name}
+                  <ArrowUpRight aria-hidden size={17} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="trail-purpose">
+          <img src={camp} alt="" loading="lazy" />
+          <div>
+            <div className="trail-label">Our goal</div>
+            <h2>
+              Go places. <em>Find your people.</em>
+            </h2>
+            <p>
+              We want everyone to have the chance to go, even when they don’t
+              yet know who’s coming along.
+            </p>
+            <Link to="/fellowships">
+              Meet travel partners <ArrowRight size={18} />
+            </Link>
+          </div>
+        </section>
       </main>
       <footer>
         <strong>waytowalk</strong>

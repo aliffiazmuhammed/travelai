@@ -579,3 +579,41 @@ Roadmap §7 · Only schedule if the pilot shows groups want paid help.
 ### M8 Stabilisation · Reconciliation
 
 See [fellowship-pr-reconciliation.md](./fellowship-pr-reconciliation.md) (Issue #26 / Phase 33) for the full branch-to-PR topology audit, `main` ancestry check, full-stack regression results (1,195 backend tests, isolated MongoDB fellowship journey, 9 frontend tests, 6 mobile tests, `ui:budget` pass), and ready-to-run `gh pr create` commands for Phases 20–32.
+
+### M10 · Traveller experience refinement
+
+Checked items describe local implementation. Deployment is tracked separately.
+
+- [x] 41 · Establish shared widths, spacing, type scale, colours and action sizes for the homepage and traveller surfaces.
+- [x] 42 · Simplify desktop navigation and add a mobile bottom bar.
+  - Added account and guest menus, direct travel preferences and settings links, and a keyboard-accessible page switcher.
+  - Verified guest and signed-in layouts in Chrome with mocked API responses at widths from 320 to 1280 pixels. Checked keyboard dismissal, focus return, profile links, draft controls and chat composer clearance. The standalone homepage retains its static navigation.
+- [x] 43 · Explain the purpose of Waytowalk, introduce fellowship planning and link six interests to discovery.
+- [x] 44 · Extend the 3D scene with travellers joining the journey as the story advances.
+  - The camera follows the solo hiker to a campfire. Three companions join during the next chapter. The reduced-motion view shows the whole group without scroll animation.
+  - Verified the chapter anchors in Chrome at desktop and phone widths, no API traffic and no extra 3D draw calls during reduced-motion scrolling. The fellowship test suite covers progress, arrival order and path separation.
+- [x] 45 · Simplify discovery cards and filters.
+- [x] 46 · Guide hosts through three short steps with explicit publication.
+  - Journey, Group and Review preserve edits across refreshes. Hosts choose whether to save privately or publish. Unconfirmed publication links back to the saved journey.
+  - Verified guest and host flows in Chrome with mocked responses, including private saves, successful publication and recovery.
+- [x] 47 · Consolidate My Journeys and prioritise the next action.
+  - Current journeys show host requests first, then ongoing trips and groups. Past and cancelled trips have their own view. Manage trips keeps search, trash and other library tools available.
+  - Tested priority and action selection, plus mobile and desktop navigation with mocked data. Review requests focuses the introductions panel.
+- [x] 48 · Bring overview, chat, plans and expenses into one fellowship workspace.
+  - Shared navigation keeps the fellowship selected across overview, group chat, itinerary and expenses. Members can reach the tracker without an existing budget. Drafts explain how to start a plan.
+  - Checked navigation, refresh, browser history, unavailable groups and viewer restrictions in Chrome with mocked responses at desktop and phone widths.
+- [x] 49 · Refine chat and group decisions.
+  - Group decisions highlights unanswered polls and separates general questions from date confirmation. Members and safety controls share one panel. Readers can jump to new messages without losing their place.
+  - Verified encrypted message and poll creation, voting, mobile date proposals and reading position in Chrome with mocked API responses. All 24 fellowship tests and frontend build checks passed.
+- [x] 50 · Simplify itinerary and expense controls.
+  - Fellowship itineraries keep day editing visible, group print and export under Plan options, and offer one view selector on phones. Expenses open on activity with total spending and an Add expense action. Settlement, category budgets and settings have separate views.
+  - Verified mobile itinerary navigation, expense creation, edit access, viewer restrictions, remaining budget and a two-person split in Chrome using mocked API responses at 340px and 1280px.
+- [x] 51 · Separate traveller profiles from account settings.
+  - Profile now focuses on the traveller’s name, photo, public introduction and travel style. The saved card only includes travel preferences marked public. Sign-in, chat backup, blocking and deletion requests live at /settings.
+  - Verified profile edits, sharing controls, legacy account redirects, blocked-list retry and the deletion confirmation dialog in Chrome with mocked responses. No deletion request was submitted.
+- [ ] 52 · Add distinct illustrations and empty states.
+- [ ] 53 · Refine first-time onboarding.
+- [ ] 54 · Verify responsiveness, accessibility and performance across traveller pages.
+- [ ] 55 · Run visual and end-to-end workflow regression checks.
+
+**Phases 41 and 43 verification.** Frontend lint on the changed components, UI checks, type checking and the production build passed. Chrome checks at 320, 390, 768, 1024 and 1360 pixels found no horizontal overflow in the homepage sections. The homepage made no API calls. All six links carried the expected interest and selecting Photography opened discovery with that preference.

@@ -1,8 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { avatarSrc, initialsFor } from "@/lib/avatar";
 import { Flag, ShieldBan } from "lucide-react";
 import { toast } from "sonner";
 import { ReportDialog } from "@/components/gallery/ReportDialog";
@@ -107,23 +105,9 @@ export function GroupSafety({ id, userId }: { id: string; userId: string }) {
     }
   }
   return <>
-    {members.isSuccess && (
-      <ul aria-label="Your fellowship" className="flex flex-wrap gap-2 py-2">
-        {members.data.members.map(member => {
-          const label = member.userId === userId ? "You" : member.label || "Traveller";
-          return <li key={member.userId} className="flex max-w-full items-center gap-2 rounded-full bg-muted py-1 pl-1 pr-3 text-sm">
-            <Avatar className="size-8">
-              <AvatarImage src={avatarSrc(member.avatarUrl)} alt="" />
-              <AvatarFallback className="bg-primary/10 text-xs font-bold">{initialsFor(member.label || label)}</AvatarFallback>
-            </Avatar>
-            <span className="truncate font-medium">{label}</span>
-            {member.role === "owner" && <span className="text-xs text-muted-foreground">Host</span>}
-          </li>;
-        })}
-      </ul>
-    )}
-    <details className="rounded-xl border px-4 py-3 text-sm">
-    <summary className="cursor-pointer font-medium">Members and safety</summary>
+    <details className="rounded-2xl border bg-card p-4 text-sm">
+    <summary className="cursor-pointer font-medium">Members and safety{members.isSuccess && " · "+members.data.members.length}</summary>
+    <p className="mt-3 text-muted-foreground">Only members can open this chat. New members may read earlier messages shared with the current key. Introductions stay private.</p>
     <p className="my-3 text-muted-foreground">Blocking stops new introductions. Both of you remain in shared groups and can still read the chat.</p>
     {members.isError ? <Button variant="outline" onClick={() => void members.refetch()}>Retry loading members</Button>
       : members.isPending ? <p role="status">Loading members…</p>

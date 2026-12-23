@@ -1,9 +1,11 @@
 import * as T from "three";
+import { camp, easeBetween, storyProgress } from "@/lib/trailStory";
+import { createTrailCamp } from "./trailCamp";
 
 type Point = [number, number, number];
 
 // A seeded, single-mesh diorama. All coordinates are local to the island.
-function landscape() {
+function landscape(compact: boolean) {
   let seed = 312;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const positions: number[] = [],
@@ -141,6 +143,7 @@ function landscape() {
   for (let i = 0; i < 205; i++) {
     const x = random() * 5.7 - 2.85,
       z = random() * 4.2 - 1.65;
+    if (!compact && x > 0.62 && z > 0) continue;
     if (
       Math.hypot(x, z) > 2.78 ||
       Math.abs(x - river(z)) < 0.52 ||
@@ -196,8 +199,11 @@ function landscape() {
   }
   tent(-1.52, 1.59, 0.92);
   tent(-2.13, 0.83, 0.56);
-  // Backpackers walking up the trail.
-  for (const [i, tint] of ["#ff5419", "#ffc232", "#da5235"].entries()) {
+  // Compact illustrations keep the original static figures.
+  for (const [i, tint] of (compact
+    ? ["#ff5419", "#ffc232", "#da5235"]
+    : []
+  ).entries()) {
     const z = 1.07 + i * 0.45,
       x = trail(z);
     for (const side of [-1, 1])
@@ -214,7 +220,11 @@ function landscape() {
   return geometry;
 }
 
-export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compact = false) {
+export function mountTrail(
+  canvas: HTMLCanvasElement,
+  track: HTMLElement,
+  compact = false,
+) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -223,7 +233,7 @@ export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compac
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-3.6, 3.6, 3.6, -3.6, 0.1, 60);
   const island = new T.Mesh(
-    landscape(),
+    landscape(compact),
     new T.MeshStandardMaterial({
       vertexColors: true,
       flatShading: true,
@@ -231,7 +241,11 @@ export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compac
       roughness: 1,
     }),
   );
-  scene.add(island, new T.HemisphereLight(0xfffaff, 0xffe1c8, 1.65));
+  const sky = new T.HemisphereLight(0xfffaff, 0xffe1c8, 1.65);
+  scene.add(island, sky);
+  const gathering = compact ? null : createTrailCamp(island);
+  const middle = track.querySelector("#why");
+  const focus = new T.Vector3();
   const sun = new T.DirectionalLight(0xfff3d8, 2.45);
   sun.position.set(-4, 8, 4);
   scene.add(sun);
@@ -243,32 +257,66 @@ export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compac
   island.castShadow = island.receiveShadow = true;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
+  let staticFrame = false;
   function render() {
     frame = 0;
     const bounds = canvas.getBoundingClientRect();
-    if (bounds.bottom < 0 || bounds.top > innerHeight) return;
-    const rect = track.getBoundingClientRect();
-    const progress = motion.matches
-      ? 0
-      : T.MathUtils.clamp(
-          compact ? window.scrollY / 1500 : -rect.top / Math.max(1, rect.height - innerHeight),
-          0,
-          1,
-        );
-    island.rotation.y = -0.23 + progress * Math.PI * 2;
-    camera.position.set(0, 5.8 + Math.sin(progress * Math.PI) * 5, 11);
-    camera.lookAt(0, 0.42, 0);
+    if (
+      bounds.bottom < 0 ||
+      bounds.top > innerHeight ||
+      (motion.matches && staticFrame)
+    )
+      return;
+    staticFrame = motion.matches;
+    if (gathering && middle) {
+      const rect = track.getBoundingClientRect();
+      const chapter = middle.getBoundingClientRect();
+      const topInset =
+        parseFloat(getComputedStyle(middle).scrollMarginTop) || 0;
+      // The chapter's native anchor position already includes its scroll margin.
+      const pivot = chapter.top - rect.top - topInset;
+      const progress = motion.matches
+        ? 1
+        : storyProgress(-rect.top, pivot, rect.height - innerHeight);
+      const close = motion.matches ? 0 : easeBetween(progress, 0, 0.5);
+      const together = easeBetween(progress, 0.5, 1);
+      gathering.pose(progress);
+      island.rotation.y = -0.23 - close * (0.37 + together * 0.79);
+      focus
+        .set(camp.x * close, 0.42 - close * 0.22, camp.z * close)
+        .applyQuaternion(island.quaternion);
+      camera.zoom = 1 + close * (1.52 + together * 0.58);
+      camera.updateProjectionMatrix();
+      camera.position.set(
+        focus.x,
+        focus.y + 5.38 + close * (1.8 + together * 3),
+        focus.z + 11,
+      );
+      camera.lookAt(focus);
+      sky.intensity = 1.65 - close * 0.78;
+      sun.intensity = 2.45 - close * 1.82;
+      canvas.parentElement?.style.setProperty("--trail-close", String(close));
+    } else {
+      const progress = motion.matches
+        ? 0
+        : T.MathUtils.clamp(window.scrollY / 1500, 0, 1);
+      island.rotation.y = -0.23 + progress * Math.PI * 2;
+      camera.position.set(0, 5.8 + Math.sin(progress * Math.PI) * 5, 11);
+      camera.lookAt(0, 0.42, 0);
+    }
     renderer.render(scene, camera);
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(render);
   }
   const resize = new ResizeObserver(() => {
+    staticFrame = false;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     schedule();
   });
   resize.observe(canvas);
+  if (middle) resize.observe(track);
   window.addEventListener("scroll", schedule, { passive: true });
   motion.addEventListener("change", schedule);
   return () => {
@@ -276,6 +324,7 @@ export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compac
     resize.disconnect();
     window.removeEventListener("scroll", schedule);
     motion.removeEventListener("change", schedule);
+    gathering?.dispose();
     island.geometry.dispose();
     island.material.dispose();
     sun.shadow.dispose();

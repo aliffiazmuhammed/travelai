@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { workspaceLink } from "@/lib/fellowshipWorkspace";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, Plus, Trash2 } from "lucide-react";
@@ -108,7 +109,7 @@ export function ManualPlanForm({
       setBaseRev(saved.rev ?? baseRev + 1);
       void client.invalidateQueries({ queryKey: ["chat-membership"] });
       toast.success("Plan saved to your group.");
-      navigate("/dashboard", {
+      navigate(trip.fellowship ? workspaceLink(saved._id, "itinerary") : "/dashboard", {
         replace: true,
         state: { ideaId: saved._id, tripId: saved._id },
       });

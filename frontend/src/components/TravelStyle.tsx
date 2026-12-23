@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTravelStyle } from "@/hooks/useTravelStyle";
 import { api } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,13 +20,6 @@ export function StylePreview({ style, selected = fields, fallback }: {
       <dd className={key === "pace" ? "capitalize" : ""}>{style![key]}</dd>
     </div>)}
   </dl>;
-}
-
-export function useTravelStyle(userId?: string, enabled = true) {
-  return useQuery({
-    queryKey: ["travel-style", userId], queryFn: () => api.getTravelStyle(),
-    enabled: !!userId && enabled, retry: false, gcTime: 0, staleTime: 0, refetchOnWindowFocus: true,
-  });
 }
 
 export function TravelStyleEditor({ userId }: { userId: string }) {
@@ -60,9 +54,9 @@ export function TravelStyleEditor({ userId }: { userId: string }) {
     }
   }
 
-  return <form id="travel-style" className="mt-8 scroll-mt-24 space-y-5 border-t pt-6" onSubmit={save}>
+  return <form id="travel-style" tabIndex={-1} aria-label="Travel preferences" className="space-y-5 outline-none" onSubmit={save}>
     <div className="space-y-2">
-      <h2 className="text-xl font-semibold">How you travel</h2>
+      <h2 className="font-display text-2xl font-semibold">How you travel</h2>
       <p className="text-sm text-muted-foreground">All fields are optional and private by default. Public details appear on your traveller page and invitations you host. Introduction details appear on pending requests, including those already sent.</p>
       <p className="text-sm">Enter a value to choose who sees it. Use a city or region only. Leave out addresses, contact details and links.</p>
     </div>

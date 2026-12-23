@@ -284,8 +284,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
             No days planned yet
           </p>
           <p className="max-w-md text-sm text-muted-foreground">
-            Start adding days whenever the group is ready. The map and cost views appear
-            once locations or a budget are added.
+            {canEdit ? "Start with the first day and add stops as you go." : "The group’s plan will appear here."}
           </p>
           {canEdit && onAddFirstDay && (
             <Button type="button" onClick={onAddFirstDay} className="gap-2">

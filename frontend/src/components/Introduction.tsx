@@ -1,4 +1,5 @@
-import { StylePreview, useTravelStyle } from "@/components/TravelStyle";
+import { StylePreview } from "@/components/TravelStyle";
+import { useTravelStyle } from "@/hooks/useTravelStyle";
 import { SafetyActions } from "./FellowshipSafety";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
