@@ -18,6 +18,8 @@ import {
   type ExploreWhen,
   type GalleryDuration,
 } from '@/api/explore';
+import { fetchFellowshipConfig } from '@/api/fellowships';
+import { FellowshipDiscoverSection } from '@/components/FellowshipDiscoverSection';
 import { fetchPublicEvents } from '@/api/events';
 import { useSession } from '@/auth/SessionProvider';
 import { AgencyRowCard, AgencyRowSkeleton } from '@/components/AgencyCard';
@@ -49,9 +51,15 @@ import {
 const PAGE_SIZE = 8;
 const AGENCY_PAGE_SIZE = 12;
 
-type ExploreMode = 'trips' | 'agencies';
+type ExploreMode = 'fellowships' | 'trips' | 'agencies';
 
 const MODE_TABS: readonly SegmentItem<ExploreMode>[] = [
+  { key: 'trips', label: 'Trips' },
+  { key: 'agencies', label: 'Agencies' },
+];
+
+const FELLOWSHIP_MODE_TABS: readonly SegmentItem<ExploreMode>[] = [
+  { key: 'fellowships', label: 'Fellowships' },
   { key: 'trips', label: 'Trips' },
   { key: 'agencies', label: 'Agencies' },
 ];
@@ -138,6 +146,13 @@ export default function ExploreScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [mode, setMode] = useState<ExploreMode>('trips');
+  const fellowshipConfigQuery = useQuery({
+    queryKey: ['fellowship', 'config'],
+    queryFn: fetchFellowshipConfig,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+  const modeTabs = fellowshipConfigQuery.data?.recruitment ? FELLOWSHIP_MODE_TABS : MODE_TABS;
   const [agencySearchInput, setAgencySearchInput] = useState('');
   const agencySearch = useDebouncedValue(agencySearchInput.trim(), 350);
   const [agencyCity, setAgencyCity] = useState('');
@@ -342,13 +357,15 @@ export default function ExploreScreen() {
           </View>
 
           <Segmented
-            accessibilityLabel="Browse trips or agencies"
-            items={MODE_TABS}
+            accessibilityLabel="Browse fellowships, trips or agencies"
+            items={modeTabs}
             value={mode}
             onChange={setMode}
           />
 
-          {mode === 'trips' ? (
+          {mode === 'fellowships' ? (
+            <FellowshipDiscoverSection />
+          ) : mode === 'trips' ? (
             <>
               <View style={styles.controls}>
                 <SearchBar value={searchInput} onChangeText={setSearchInput} />

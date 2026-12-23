@@ -11,6 +11,7 @@ export type JoinRequestStatus = 'pending' | 'approved' | 'declined' | 'withdrawn
 export interface JoinRequest {
   _id: string;
   status: JoinRequestStatus;
+  recruitmentClosed?: boolean;
   message?: string;
   createdAt: string;
   decidedAt?: string | null;

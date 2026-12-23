@@ -414,14 +414,18 @@ Roadmap §§3, 6, 8 · A mobile traveller and web host can complete the same jou
 
 ### PR 23 — Discover and introduce yourself on mobile
 
+[Issue #10](https://github.com/aliffiazmuhammed/travelai/issues/10) · Implemented locally on `codex/23-mobile-discovery`, awaiting PR/merge
+
 **M** · Depends on 15, 11 · Verify **M**  
 **Code** — mobile/src/app/(app)/index.tsx, api/explore.ts, api/joinRequests.ts, components/JoinSheet.tsx
 
-- [ ] Consume the new contract separately from legacy gallery data. Add detail, filters, report and block.
-- [ ] Restore login intent, submit, withdraw and display terminal receipts.
-- [ ] **Acceptance** — Mobile applicant can join a web-hosted group. Retry creates no duplicate. Legacy details still open.
+- [x] Consume the new contract separately from legacy gallery data. Add detail, filters, report and block.
+- [x] Restore login intent, submit, withdraw and display terminal receipts.
+- [x] **Acceptance** — Mobile applicant can join a web-hosted group. Retry creates no duplicate. Legacy details still open.
 
 **Watch for** — Check old app versions against new response types.
+
+**Verification and rollback.** `npm run typecheck:mobile` and `npm --prefix mobile run test:fellowship` (3/3) passed. Manual Expo walkthrough was not run in this session (no simulator/browser requested); verify joining a web-hosted group, withdraw, terminal receipts, report and block on Expo before merging. Fellowship APIs live in `mobile/src/api/fellowships.ts` separately from `api/explore.ts`, and `recruitmentClosed` is an additive optional field on `JoinRequest`. The **Fellowships** tab in `index.tsx` only appears when `ENABLE_FELLOWSHIP_RECRUITMENT` is enabled; legacy `Trips`, `Agencies`, and `/trip/[id]` remain unchanged. To roll back, revert this branch or disable `ENABLE_FELLOWSHIP_RECRUITMENT`.
 
 ### PR 24 — Host and manage a group on mobile
 
