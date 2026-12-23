@@ -33,6 +33,12 @@ const PrivatePlanRecruitmentDialog = lazy(() =>
   }))
 );
 
+const GroupHelpDialog = lazy(() =>
+  import("@/components/fellowship/GroupHelpDialog").then((module) => ({
+    default: module.GroupHelpDialog,
+  }))
+);
+
 const Dashboard: React.FC = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -52,6 +58,7 @@ const Dashboard: React.FC = () => {
 
   const [openJoinQueue, setOpenJoinQueue] = useState(false);
   const [recruitDialogOpen, setRecruitDialogOpen] = useState(false);
+  const [groupHelpOpen, setGroupHelpOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -708,6 +715,25 @@ const Dashboard: React.FC = () => {
                     capacityLimit={creation.data?.capacityLimit ?? 8}
                     recruitmentEnabled={Boolean(creation.data?.recruitment)}
                     onEnabled={handleTripUpdated}
+                  />
+                </Suspense>
+              )}
+              {access.canEdit && selectedTrip.workspace !== "agency" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card p-4 text-sm">
+                  <p className="text-muted-foreground">
+                    Want local quotes? Preview a minimal brief before contacting agencies.
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => setGroupHelpOpen(true)}>
+                    Request partner help
+                  </Button>
+                </div>
+              )}
+              {groupHelpOpen && access.canEdit && (
+                <Suspense fallback={null}>
+                  <GroupHelpDialog
+                    open={groupHelpOpen}
+                    onOpenChange={setGroupHelpOpen}
+                    tripId={selectedTrip._id}
                   />
                 </Suspense>
               )}

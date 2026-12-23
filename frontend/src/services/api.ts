@@ -2932,6 +2932,46 @@ class ApiClient {
     );
   }
 
+  /** Phase 32: preview the minimal shareable brief for a group trip (no roster/chat/logistics). */
+  async getGroupAgencyBrief(tripId: string): Promise<{
+    success: boolean;
+    brief: {
+      destination: string;
+      durationDays: number | null;
+      dateWindow: { start: string | null; end: string | null; flexible: boolean };
+      partySize: number;
+      travelStyle: string | null;
+      excluded: string[];
+    };
+    previewMessage: string;
+  }> {
+    return this.request(`/api/itinerary/${encodeURIComponent(tripId)}/agency-brief`);
+  }
+
+  /** Phase 32: send the confirmed minimal brief to 1–3 published directory agencies. */
+  async sendGroupHelpRequest(
+    tripId: string,
+    payload: {
+      confirmShare: true;
+      agencySlugs: string[];
+      contactName: string;
+      contactEmail: string;
+      budgetBand?: 'under_25k' | '25k_50k' | '50k_1l' | 'above_1l' | 'not_sure';
+      note?: string;
+      includeDates?: boolean;
+      includePartySize?: boolean;
+    }
+  ): Promise<{
+    success: boolean;
+    sent: Array<{ slug: string; enquiry: { id: string; status: string; createdAt: string | null } }>;
+    failed: Array<{ slug: string; error: string }>;
+  }> {
+    return this.request(`/api/itinerary/${encodeURIComponent(tripId)}/agency-help`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   /** M9 D3: anonymous agency directory listing. */
   async getAgencies(
     filters: AgencyDirectoryFilters = {}

@@ -10,6 +10,12 @@ import {
   recordJourneyConfirmation,
   repeatIdeaSchema,
 } from '../services/itinerary/journeyOutcome.js';
+import {
+  buildGroupHelpBrief,
+  buildGroupHelpMessage,
+  sendGroupHelpRequest,
+  sendGroupHelpSchema,
+} from '../services/itinerary/groupHelp.js';
 import { isAbortError } from '../services/ai/generationGuard.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
@@ -377,6 +383,42 @@ router.post(
   catchAsync(async (req: AuthenticatedRequest, res) => {
     const { trip } = tripContext(req);
     res.status(201).json(await createRepeatFellowshipIdea(trip, String(req.userId), req.body.attempt));
+  })
+);
+
+// Phase 32: minimal brief preview and explicit enquiry send to directory agencies.
+// No tripId or membership reference is attached to the created AgencyEnquiry.
+router.get(
+  '/:id/agency-brief',
+  protectSession,
+  requireTripRole('editor', { allowIdea: true }),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    if (trip.workspace === 'agency') {
+      res.status(403).json({
+        success: false,
+        message: 'Only personal and fellowship groups can request help from directory agencies.',
+      });
+      return;
+    }
+    const brief = buildGroupHelpBrief(trip);
+    res.status(200).json({
+      success: true,
+      brief,
+      previewMessage: buildGroupHelpMessage(brief),
+    });
+  })
+);
+router.post(
+  '/:id/agency-help',
+  protectSession,
+  requireTripRole('editor', { allowIdea: true }),
+  inviteManageLimiter,
+  validate(sendGroupHelpSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    const result = await sendGroupHelpRequest(trip, String(req.userId), req.body);
+    res.status(201).json({ success: true, ...result });
   })
 );
 
