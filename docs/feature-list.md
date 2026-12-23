@@ -63,7 +63,7 @@ This is the complete inventory of what the product does today, grouped by the pe
 
 | Feature | Status | Notes |
 |---|---|---|
-| Fellowship idea drafts & invitations | 🟡 | Behind `ENABLE_FELLOWSHIP_CREATION` / `ENABLE_FELLOWSHIP_RECRUITMENT` (default off). Private itinerary never published. |
+| Fellowship idea drafts & invitations | 🟡 | Behind `ENABLE_FELLOWSHIP_CREATION` / `ENABLE_FELLOWSHIP_RECRUITMENT` (default on). Private itinerary never published. |
 | Discovery, matching & introductions | 🟡 | Availability, origin, pace and same-currency budget filters; 280-char introductions, withdraw, approve/decline/block, moderation. |
 | Group dates, manual planning & AI preview | 🟡 | Encrypted date-poll confirmation, in-place blank/draft manual plan (`PUT /api/itinerary/:id/plan`), optional AI preview (`POST /api/itinerary/:id/plan/ai-preview`), opt-in private-plan recruitment. |
 | Mobile fellowship parity | 🟡 | Discovery, introductions, hosting, queue, E2EE chat, foreground sync and credential-free web handoff. |

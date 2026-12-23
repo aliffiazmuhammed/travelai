@@ -1,8 +1,8 @@
+import Trail from "@/components/Trail";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import Navbar from "@/components/Navbar";
-import { PublicEventCard } from "@/components/events/PublicEventCard";
 import { TripCover } from "@/components/gallery/TripCover";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -40,10 +40,9 @@ import type {
   GalleryDuration,
   GalleryTripSummary,
 } from "@/types/gallery";
-import type { PublicEventSummary } from "@/types/events";
 
 /**
- * Public gallery index (Milestone 8 G3) and the events strip (M10 E1).
+ * Public gallery index (Milestone 8 G3).
  *
  * Anonymous: no session is read and both payloads are public projections, so
  * this page can be linked from anywhere. Trip filters and the live/past
@@ -53,9 +52,7 @@ import type { PublicEventSummary } from "@/types/events";
  *
  * Paging is Previous/Next over fixed pages rather than an append-only "load
  * more". The live tab is ordered by departure, so the client asks by page
- * number instead of carrying a sort cursor. Upcoming events are a browse
- * affordance rather than search results, so they appear in the live tab only
- * when no trip filter is active.
+ * number instead of carrying a sort cursor.
  */
 
 const PAGE_SIZE = 12;
@@ -295,7 +292,6 @@ interface PageResult {
 const Explore = () => {
   const config = useFellowshipConfig();
   const [searchParams, setSearchParams] = useSearchParams();
-  const location = useLocation();
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const q = searchParams.get("q") ?? "";
@@ -307,7 +303,6 @@ const Explore = () => {
   const tag = searchParams.get("tag") ?? "";
 
   const [searchInput, setSearchInput] = useState(q);
-  const [events, setEvents] = useState<PublicEventSummary[]>([]);
   const [result, setResult] = useState<PageResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [slowLoad, setSlowLoad] = useState(false);
@@ -340,7 +335,7 @@ const Explore = () => {
     return applyPageMeta({
       title: "Explore trips to join · waytowalk",
       description:
-        "Real trips people have planned and shared on waytowalk, plus camps and retreats agencies are running. Ask to join a live trip, or take a copy of a finished one and make it your own.",
+        "Real trips people have planned and shared on waytowalk. Ask to join a live trip, or take a copy of a finished one and make it your own.",
       ogType: "website",
     });
   }, []);
@@ -375,35 +370,6 @@ const Explore = () => {
 
     return () => window.clearTimeout(timer);
   }, [searchInput, q, applyFilters]);
-
-  // Upcoming events load once and never touch the trip filters: they are a
-  // browse affordance, and a failed call simply leaves the strip out.
-  useEffect(() => {
-    let cancelled = false;
-
-    api
-      .getPublicEvents({ limit: 6 })
-      .then((page) => {
-        if (!cancelled) setEvents(page.events);
-      })
-      .catch((err) => {
-        console.error("Failed to load upcoming events:", err);
-        if (!cancelled) setEvents([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // The homepage links straight to the events strip (`/explore#events`), and
-  // SPA navigation does not scroll to a hash on its own.
-  useEffect(() => {
-    if (location.hash !== "#events" || events.length === 0) return;
-    document
-      .getElementById("events")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [location.hash, events.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -498,10 +464,8 @@ const Explore = () => {
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="container mx-auto max-w-6xl flex-1 px-4 pb-20 pt-24">
+        <div className="partner-banner"><div><p className="partner-kicker">Traveller gallery</p><h1>Shared <em>journeys.</em></h1></div><Trail compact /></div>
         <header className="mx-auto max-w-3xl text-center">
-          <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-            Find a trip you'd like to join
-          </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
             Real trips, shared by the people who planned them. Ask to join one
             that's still ahead, or borrow the plan from a trip that's already
@@ -509,7 +473,7 @@ const Explore = () => {
           </p>
           {config.showDiscovery && (
             <Button asChild variant="outline" className="mt-5 rounded-full">
-              <Link to="/fellowships">Find a fellowship <ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
+              <Link to="/fellowships">Find travel partners <ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
             </Button>
           )}
           <div
@@ -738,40 +702,6 @@ const Explore = () => {
           )}
         </div>
 
-        {view === "live" && !hasFilters && events.length > 0 && (
-          <section
-            id="events"
-            aria-labelledby="explore-events-heading"
-            className="mt-12 scroll-mt-24 space-y-4 rounded-3xl border border-border/70 bg-muted/40 p-5 sm:p-6"
-          >
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="space-y-0.5">
-                <h2
-                  id="explore-events-heading"
-                  className="font-display text-xl font-semibold tracking-tight text-foreground"
-                >
-                  On the calendar
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Camps, retreats and group trips agencies are running. Ask them
-                  about a spot.
-                </p>
-              </div>
-              <Link
-                to="/agencies"
-                className="inline-flex items-center gap-1 text-xs font-bold text-primary transition-all hover:gap-1.5"
-              >
-                Browse agencies
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {events.map((event) => (
-                <PublicEventCard key={event._id} event={event} showAgency />
-              ))}
-            </div>
-          </section>
-        )}
       </main>
     </div>
   );

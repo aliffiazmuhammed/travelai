@@ -293,9 +293,6 @@ const ForgotPassword = () => {
                 <span aria-hidden className="h-px flex-1 bg-border" />
               </div>
 
-              <p className="pt-6 text-center text-xs text-muted-foreground">
-                Agency accounts are reset by their workspace owner.
-              </p>
             </CardContent>
           </Card>
         </div>

@@ -25,13 +25,13 @@ export default function Invitation() {
         : isError || !data ? <div role="alert">
           <h1 className="text-2xl">Invitation unavailable</h1>
           <Link className="underline" to="/">Back home</Link>
-        </div> : <article className="space-y-5 break-words rounded-2xl border bg-card p-6 sm:p-10">
-          <p className="text-sm font-medium text-muted-foreground">Fellowship hosted by{" "}
+        </div> : <article className="partner-card space-y-5 break-words rounded-2xl border bg-card p-6 sm:p-10">
+          <p className="text-sm font-medium text-muted-foreground">Meet your travel partners · Hosted by{" "}
             <Link className="underline" to={"/travelers/" + encodeURIComponent(data.handle)}>@{data.handle}</Link>
           </p>
           <h1 className="font-display text-4xl">{data.title}</h1>
           <p>{data.destination} · {data.month || "Flexible dates"} · {data.occupancy} of {data.capacity} travellers</p>
-          <p className="whitespace-pre-wrap text-lg">{data.introduction}</p>
+          <p className="whitespace-pre-wrap text-base leading-relaxed">{data.introduction}</p>
           {data.travelStyle && <section className="space-y-2 rounded-xl bg-muted p-4">
             <h2 className="font-semibold">About @{data.handle}</h2>
             <StylePreview style={data.travelStyle} />

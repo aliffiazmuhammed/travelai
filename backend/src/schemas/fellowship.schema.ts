@@ -11,6 +11,7 @@ const currency = z.enum(['INR', 'USD', 'EUR', 'GBP']);
 const price = z.string().regex(/^\d{1,9}$/).transform(Number).pipe(amount);
 export const discoveryFilters = z.object({
   from: month.optional(), to: month.optional(), origin: text(80).regex(/^[^\x00]+$/).optional(),
+  interests: text(120).optional(),
   pace: pace.optional(), min: price.optional(), max: price.optional(), currency: currency.optional(),
 });
 export type DiscoveryFilters = z.infer<typeof discoveryFilters>;

@@ -214,7 +214,7 @@ function landscape() {
   return geometry;
 }
 
-export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement) {
+export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement, compact = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -245,11 +245,13 @@ export function mountTrail(canvas: HTMLCanvasElement, track: HTMLElement) {
   let frame = 0;
   function render() {
     frame = 0;
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.bottom < 0 || bounds.top > innerHeight) return;
     const rect = track.getBoundingClientRect();
     const progress = motion.matches
       ? 0
       : T.MathUtils.clamp(
-          -rect.top / Math.max(1, rect.height - innerHeight),
+          compact ? window.scrollY / 1500 : -rect.top / Math.max(1, rect.height - innerHeight),
           0,
           1,
         );

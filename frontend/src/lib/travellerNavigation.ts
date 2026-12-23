@@ -1,6 +1,6 @@
 export function travellerLinks(signedIn: boolean, discovery: boolean, creation: boolean) {
   return [
-    ...(discovery ? [{ label: "Discover", path: "/fellowships" }] : []),
+    ...(discovery ? [{ label: "Travel partners", path: "/fellowships" }] : []),
     ...(signedIn ? [
       { label: "My journeys", path: "/dashboard" },
       { label: "Messages", path: "/dashboard?journey=messages" },

@@ -23,7 +23,7 @@ const prefix = (base: string) => (pathname: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
 const siteDescription =
-  "Discover real trips and travel agencies, adapt the route with your group, and keep the plan, map, weather and budget together.";
+  "Find travel partners and plan a journey together.";
 
 const RULES: RouteMetaRule[] = [
   {
@@ -144,7 +144,7 @@ const RULES: RouteMetaRule[] = [
     meta: {
       title: "Sign in or create an account · waytowalk",
       description:
-        "Sign in to plan trips, join a group or manage your agency workspace.",
+        "Sign in to meet travel partners, join a fellowship or plan a trip.",
     },
   },
   {
@@ -171,11 +171,15 @@ const RULES: RouteMetaRule[] = [
     },
   },
   {
+    matches: exact("/fellowships"),
+    meta: { title: "Find travel partners · waytowalk", description: siteDescription },
+  },
+  {
     matches: exact("/explore"),
     meta: {
       title: "Explore shared trips · waytowalk",
       description:
-        "Browse real itineraries shared by travellers and upcoming agency events.",
+        "Browse real itineraries shared by travellers.",
     },
   },
   {

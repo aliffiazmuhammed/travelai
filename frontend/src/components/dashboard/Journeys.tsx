@@ -1,3 +1,4 @@
+import Trail from "@/components/Trail";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -108,7 +109,7 @@ export function Journeys({ trips, userId, open, children }: {
   });
   const emptyHint = emptyTabHint(tab);
   return <div className="mx-auto max-w-6xl space-y-5">
-    <h1 className="font-display text-3xl font-semibold">My journeys</h1>
+    <div className="partner-banner"><div><p className="partner-kicker">Your travel space</p><h1>My <em>journeys</em></h1></div><Trail compact /></div>
     <nav aria-label="My journeys" className="flex flex-wrap gap-2">
       {Object.entries(tabs).map(([key, label]) => <Button key={key} asChild variant={key === tab ? "default" : "outline"} size="sm">
         <Link aria-current={key === tab ? "page" : undefined} to={key === "all" ? "/dashboard" : "/dashboard?journey=" + key}>{label}</Link>

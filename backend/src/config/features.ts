@@ -1,10 +1,8 @@
-/**
- * Feature flags (Agency Workspace A0).
- *
- * Flags fail closed: only an explicit truthy value enables a code path. This
- * matters for the agency namespace, which must remain dark until the tenancy
- * and authorization layer lands in A1.
- */
+// Fellowship is enabled unless explicitly overridden. Other features remain opt-in.
+export function parseFellowshipFlag(value: string | undefined): boolean {
+  return value === undefined || parseBooleanFlag(value);
+}
+
 const TRUTHY_VALUES = new Set(['true', '1', 'yes', 'on']);
 
 export function parseBooleanFlag(value: string | undefined): boolean {

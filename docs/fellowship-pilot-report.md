@@ -2,7 +2,7 @@
 
 Status: **Engineering ready for internal pilot approval · Public rollout NOT enabled**
 
-> Live invitations, outreach, and public enablement are separate decisions from merging this plan. All three switches (`ENABLE_FELLOWSHIP_CREATION`, `ENABLE_FELLOWSHIP_RECRUITMENT`, `ENABLE_FELLOWSHIP_NAVIGATION`) remain **off by default**.
+> Live invitations, outreach, and public enablement are separate decisions from merging this plan. All three switches (`ENABLE_FELLOWSHIP_CREATION`, `ENABLE_FELLOWSHIP_RECRUITMENT`, `ENABLE_FELLOWSHIP_NAVIGATION`) now **default to enabled**. Explicit environment overrides take precedence. This report records the earlier rehearsal.
 
 ## Implemented scope (Phases 01–39)
 

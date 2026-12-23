@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -99,10 +98,10 @@ export const TripMembers: React.FC<TripMembersProps> = ({
     try {
       const membersResult = await api.getTripMembers(tripId);
       setMembers(membersResult.members || []);
-    } catch (err: any) {
+    } catch (err) {
       // M7.2: an inline error beats a toast that disappears while the People
       // tab silently renders "0 members". Keep the retry inside the card.
-      setError(err.message || "Could not load the member list.");
+      setError((err instanceof Error && err.message) || "Could not load the member list.");
       setLoading(false);
       return;
     }
@@ -110,8 +109,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
       try {
         const invitesResult = await api.getTripInvites(tripId);
         setInvites(invitesResult.invites || []);
-      } catch (err: any) {
-        setError(err.message || "Could not load pending invitations.");
+      } catch (err) {
+        setError((err instanceof Error && err.message) || "Could not load pending invitations.");
       }
 
       // G5: join requests only exist on personal, published trips. An agency
@@ -120,8 +119,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
         try {
           const queue = await api.getJoinRequests(tripId);
           setJoinRequests(queue.requests || []);
-        } catch (err: any) {
-          setError(err.message || "Could not load join requests.");
+        } catch (err) {
+          setError((err instanceof Error && err.message) || "Could not load join requests.");
         }
       }
     }
@@ -142,17 +141,17 @@ export const TripMembers: React.FC<TripMembersProps> = ({
 
   const runMemberAction = async (
     userId: string,
-    action: () => Promise<unknown>,
+    action: () => Promise<{members: TripMember[]}>,
     success: string
   ): Promise<boolean> => {
     try {
       setBusyId(userId);
-      const result: any = await action();
+      const result = await action();
       if (result?.members) setMembers(result.members);
       toast.success(success);
       return true;
-    } catch (err: any) {
-      toast.error(err.message || "That did not go through. Please try again.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "That did not go through. Please try again.");
       return false;
     } finally {
       setBusyId(null);
@@ -194,8 +193,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
       await api.leaveTrip(tripId);
       toast.success("You have left this trip.");
       window.location.href = "/dashboard";
-    } catch (err: any) {
-      toast.error(err.message || "Could not leave this trip.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Could not leave this trip.");
     } finally {
       setBusyId(null);
       setLeaveDialogOpen(false);
@@ -211,8 +210,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
       );
       setRevokeTarget(null);
       toast.success("Invitation revoked");
-    } catch (err: any) {
-      toast.error(err.message || "Could not revoke the invitation.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Could not revoke the invitation.");
     } finally {
       setBusyId(null);
     }
@@ -244,8 +243,8 @@ export const TripMembers: React.FC<TripMembersProps> = ({
       // An approval adds a member; refresh the roster so the row appears where
       // it belongs (the queue itself is already updated optimistically).
       if (action === "approve") void load();
-    } catch (err: any) {
-      toast.error(err.message || "That action did not go through. Please try again.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "That action did not go through. Please try again.");
     } finally {
       setBusyId(null);
     }
@@ -603,7 +602,7 @@ export const TripMembers: React.FC<TripMembersProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           {invite.enquiry ? (
-                            <span className="text-xs font-semibold">Sent through My Enquiries</span>
+                            <span className="text-xs font-semibold">Previous invitation</span>
                           ) : <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
                             {invite.tokenHint}…
                           </code>}
@@ -622,11 +621,7 @@ export const TripMembers: React.FC<TripMembersProps> = ({
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {invite.enquiry ? (
-                            <Link className="font-semibold text-primary hover:underline" to={`/agency/enquiries?enquiry=${encodeURIComponent(invite.enquiry.id)}`}>
-                              Open enquiry
-                            </Link>
-                          ) : <>{invite.usedCount}/{invite.maxUses} used · expires{" "}{formatDate(invite.expiresAt)}</>}
+                          {invite.usedCount}/{invite.maxUses} used · expires{" "}{formatDate(invite.expiresAt)}
                         </p>
                       </div>
                       <div className="shrink-0">

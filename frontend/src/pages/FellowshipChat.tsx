@@ -103,13 +103,13 @@ function Conversation({ trip, userId, refresh }: { trip: Trip; userId: string; r
 
   const rows = history.data?.pages.flatMap(page => page.comments).reverse() ?? [];
   return <>
-    <header className="space-y-2">
-      <p className="text-sm font-medium text-primary">Group chat · {trip.members?.length} travellers</p>
+    <header className="partner-card space-y-2 rounded-3xl border bg-card p-5">
+      <p className="text-sm font-medium text-primary">Your fellowship · {trip.fellowship?.destination}</p>
       <h1 className="break-words font-display text-3xl font-semibold">{trip.title}</h1>
       <p className="text-sm text-muted-foreground">Only members can open this chat. New members may read earlier messages shared with the current key. Introductions are never posted to the group.</p>
       <GroupSafety id={id} userId={userId} />
       <div className="flex flex-wrap gap-2 pt-1">
-        {(trip.role === "owner" || trip.role === "editor") ? (
+        {!trip.cancelledAt && trip.status !== "completed" && (trip.role === "owner" || trip.role === "editor") ? (
           <Button asChild size="sm" variant="outline">
             <Link to={`/fellowships/${id}/plan`}>
               {trip.isIdeaDraft ? "Create manual itinerary" : "Edit plan details"}
@@ -123,8 +123,8 @@ function Conversation({ trip, userId, refresh }: { trip: Trip; userId: string; r
         )}
       </div>
     </header>
-    <GroupDates trip={trip} userId={userId} crypto={crypto} polls={polls.data?.polls}
-      failed={polls.isError} refresh={() => { refresh(); void polls.refetch(); }} />
+    {!trip.cancelledAt && (trip.status === "draft" || trip.status === "planned") && <GroupDates trip={trip} userId={userId} crypto={crypto} polls={polls.data?.polls}
+      failed={polls.isError} refresh={() => { refresh(); void polls.refetch(); }} />}
     <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6" aria-label="Group conversation">
       {offline ? <p role="status">You’re offline. Messages will refresh when you reconnect.</p>
         : status === "ready" ? <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole className="size-4" aria-hidden="true" />New messages are end-to-end encrypted</p>

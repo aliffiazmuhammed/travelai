@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { avatarSrc, initialsFor } from "@/lib/avatar";
 import { Flag, ShieldBan } from "lucide-react";
 import { toast } from "sonner";
 import { ReportDialog } from "@/components/gallery/ReportDialog";
@@ -74,7 +76,6 @@ export function SafetyActions({ target }: { target: Target }) {
 }
 
 export function GroupSafety({ id, userId }: { id: string; userId: string }) {
-  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const client = useQueryClient();
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
@@ -83,7 +84,7 @@ export function GroupSafety({ id, userId }: { id: string; userId: string }) {
   const members = useQuery({
     queryKey: ["group-safety", id, userId],
     queryFn: () => api.getTripMembers(id, true),
-    enabled: open, retry: false, staleTime: 0, gcTime: 0,
+    retry: false, staleTime: 0, gcTime: 0, refetchInterval: 30_000,
   });
   const host = members.data?.members.some(row => row.userId === userId && row.role === "owner");
   async function confirmDeparture() {
@@ -105,7 +106,23 @@ export function GroupSafety({ id, userId }: { id: string; userId: string }) {
       setBusy(false);
     }
   }
-  return <details className="rounded-xl border px-4 py-3 text-sm" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <>
+    {members.isSuccess && (
+      <ul aria-label="Your fellowship" className="flex flex-wrap gap-2 py-2">
+        {members.data.members.map(member => {
+          const label = member.userId === userId ? "You" : member.label || "Traveller";
+          return <li key={member.userId} className="flex max-w-full items-center gap-2 rounded-full bg-muted py-1 pl-1 pr-3 text-sm">
+            <Avatar className="size-8">
+              <AvatarImage src={avatarSrc(member.avatarUrl)} alt="" />
+              <AvatarFallback className="bg-primary/10 text-xs font-bold">{initialsFor(member.label || label)}</AvatarFallback>
+            </Avatar>
+            <span className="truncate font-medium">{label}</span>
+            {member.role === "owner" && <span className="text-xs text-muted-foreground">Host</span>}
+          </li>;
+        })}
+      </ul>
+    )}
+    <details className="rounded-xl border px-4 py-3 text-sm">
     <summary className="cursor-pointer font-medium">Members and safety</summary>
     <p className="my-3 text-muted-foreground">Blocking stops new introductions. Both of you remain in shared groups and can still read the chat.</p>
     {members.isError ? <Button variant="outline" onClick={() => void members.refetch()}>Retry loading members</Button>
@@ -137,5 +154,6 @@ export function GroupSafety({ id, userId }: { id: string; userId: string }) {
         </div>
       </DialogContent>
     </Dialog>}
-  </details>;
+    </details>
+  </>;
 }

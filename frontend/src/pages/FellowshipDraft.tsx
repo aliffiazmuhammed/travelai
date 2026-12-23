@@ -1,3 +1,4 @@
+import Trail from "@/components/Trail";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -120,9 +121,9 @@ function IdeaEditor({ limit, owner, trip }: { limit: number; owner?: string; tri
           {trip ? "Edit fellowship" : "Start a fellowship"} · {step} of 2
         </p>
         <h1 ref={heading} tabIndex={-1} className="font-display text-4xl tracking-tight outline-none">
-          {step === 1 ? "What’s the idea?" : "Who would you like to join you?"}
+          {step === 1 ? "Where to next?" : "Who’s coming along?"}
         </h1>
-        {step === 1 ? <p className="text-muted-foreground">A fellowship is a small group planning a journey together. A rough idea is enough to begin.</p>
+        {step === 1 ? <p className="text-muted-foreground">Give your future travel partners a sense of the trip. You can decide the details together.</p>
           : <p className="text-muted-foreground">Include yourself in the group size. Everything else on this step is optional.</p>}
         <fieldset disabled={saving} className="grid min-w-0 gap-5 text-sm font-medium [&_input]:mt-2 [&_textarea]:mt-2">
           {step === 1 ? <>
@@ -174,6 +175,7 @@ function IdeaEditor({ limit, owner, trip }: { limit: number; owner?: string; tri
         </div>
       </form>
       <aside aria-label="Invitation preview" className="h-fit space-y-4 rounded-3xl border bg-card p-6 lg:sticky lg:top-28">
+        <div className="partner-preview"><Trail compact /></div>
         <p className="flex items-center gap-2 text-sm font-semibold"><LockKeyhole className="size-4" /> Private preview</p>
         <h2 className="break-words font-display text-3xl">{values.title || "Your journey"}</h2>
         <p className="break-words text-sm text-muted-foreground">{[values.origin && "From " + values.origin, values.destination, values.month || "Flexible dates"].filter(Boolean).join(" · ")}</p>
@@ -182,7 +184,7 @@ function IdeaEditor({ limit, owner, trip }: { limit: number; owner?: string; tri
         <p>{values.min && values.max ? `${values.currency} ${values.min}–${values.max} per person` : "Budget undecided"}</p>
         <p className="break-words">{[values.pace, values.interests, values.languages].filter(Boolean).join(" · ")}</p>
         {values.flexibleDetails && <p className="break-words">To decide together — {values.flexibleDetails}</p>}
-        <p className="border-t pt-4 text-sm text-muted-foreground">Saving keeps this idea in My trips. Nobody else can discover it or request to join.</p>
+        <p className="border-t pt-4 text-sm text-muted-foreground">Saving keeps this idea in My journeys. Nobody else can discover it or request to join.</p>
       </aside>
     </div>
   );

@@ -11,8 +11,7 @@ import { DEFAULT_LEGAL_CONFIG, fetchAuthConfig, type LegalConfig } from "@/lib/a
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { AuthPostcard } from "@/components/auth/AuthPostcard";
-import { AUTH_PHOTO_URL } from "@/components/auth/authPhoto";
-import { AppImage } from "@/components/ui/app-image";
+import Trail from "@/components/Trail";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import WaytowalkLoader from "@/components/brand/WaytowalkLoader";
 import {
@@ -52,7 +51,7 @@ const Auth = () => {
   const consentRef = useRef<HTMLButtonElement>(null);
   const { signup, signin, loading, error, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const showPhoto = useIsDesktop();
+  const showScene = useIsDesktop();
   const from = safeAuthReturn(location.state?.from?.pathname);
   const fromState = location.state?.from?.state;
 
@@ -211,46 +210,15 @@ const Auth = () => {
   }
 
   return (
-    <div className="grid min-h-screen w-full bg-background lg:grid-cols-[48fr_52fr]">
-      {/* Photo panel — requested only at lg and above (C-21), so phones do not
-          download a desktop-sized photograph they never display. */}
-      {showPhoto && (
-        <aside className="relative overflow-hidden bg-background">
-          <AppImage
-            src={AUTH_PHOTO_URL}
-            alt=""
-            width={1920}
-            height={1080}
-            priority
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-muted/90 via-muted/55 to-transparent"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(2,6,23,0.4),transparent_60%)]"
-        />
-
-        <div className="relative z-10 flex h-full min-h-screen flex-col justify-between p-10 xl:p-14">
-          <Link
-            to="/"
-            aria-label="waytowalk home"
-            className="w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-brand"
-          >
-            <img src="/brand/waytowalk-logo-reverse.svg" alt="waytowalk" width="156" height="32" className="h-8 w-[156px]" />
+    <div className="partner-auth grid min-h-screen w-full bg-background lg:grid-cols-[48fr_52fr]">
+      {showScene && (
+        <aside className="partner-welcome">
+          <Link to="/" aria-label="waytowalk home">
+            <img src="/brand/waytowalk-logo-name.svg" alt="waytowalk" width="160" />
           </Link>
-
-          <div className="max-w-md pb-4">
-            <p className="font-display text-4xl font-semibold leading-[1.08] tracking-tight text-white xl:text-5xl">
-              Your next trip could start with someone else’s plan.
-            </p>
-            <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/80 xl:text-base">
-              One account for your trips, chats and enquiries.
-            </p>
-          </div>
-        </div>
+          <Trail compact />
+          <h2>Every trail starts <em>together.</em></h2>
+          <p>Meet travel partners, share an idea and make a plan.</p>
         </aside>
       )}
 
@@ -302,8 +270,8 @@ const Auth = () => {
               </h1>
               <CardDescription className="mx-auto max-w-xs text-sm leading-relaxed">
                 {isLogin
-                  ? "Pick up your trips, chats and enquiries where you left them."
-                  : "One account for your trips, travel chats and enquiries."}
+                  ? "Pick up your journeys and group chats where you left them."
+                  : "One account for your fellowships, plans and group chats."}
               </CardDescription>
             </CardHeader>
 

@@ -2,47 +2,16 @@ import { activeDestination, travellerLinks } from "@/lib/travellerNavigation";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, Sun, Moon, LogOut, UserCircle2, Globe2, FileText, Search, Home, ArrowRight } from "lucide-react";
+import { Menu, Sun, Moon, Users, Map, MessageCircle, Plus, LogOut, UserCircle2, Globe2, Search, Home, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import TravellerCommandMenu, { commandIconFor } from "@/components/traveller/TravellerCommandMenu";
+import TravellerCommandMenu from "@/components/traveller/TravellerCommandMenu";
 import { SkipLink } from "@/components/a11y/SkipLink";
 import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import { useAuth } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
-import { useGalleryEnabled } from "@/hooks/useGalleryEnabled";
-import { useAgencyDirectoryEnabled } from "@/hooks/useAgencyDirectoryEnabled";
-import { useEventsEnabled } from "@/hooks/useEventsEnabled";
 import { avatarSrc, initialsFor } from "@/lib/avatar";
-import { ENQUIRY_BADGE_EVENT } from "@/lib/enquiryBadge";
-import { api } from "@/services/api";
 import { cn } from "@/lib/utils";
-
-/**
- * The one count that needs a home outside the inbox (M9 R6). Unread agency
- * replies win; with an empty inbox a live proposal still gets a nudge, because
- * the traveller has to open `/proposals` to answer it.
- */
-const EnquiryBadge = ({ unread, proposals }: { unread: number; proposals: number }) => {
-  const count = unread > 0 ? unread : proposals;
-  if (count === 0) return null;
-  const label = unread > 0 ? `${unread} unread replies` : `${proposals} new proposals`;
-  return (
-    <span
-      title={label}
-      aria-label={label}
-      className={cn(
-        "ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none",
-        unread > 0
-          ? "bg-primary text-primary-foreground"
-          : "bg-admin-accent text-white"
-      )}
-    >
-      {unread > 0 ? null : <FileText className="h-2.5 w-2.5" />}
-      {count > 99 ? "99+" : count}
-    </span>
-  );
-};
 
 const Navbar = () => {
   const { isAuthenticated, user, logout } = useAuth();
@@ -50,46 +19,10 @@ const Navbar = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  // The navbar sits on every personal page, so the badge is a cheap read on
-  // navigation rather than a second live stream (the pages that own one open
-  // their own).
-  const [enquiryBadge, setEnquiryBadge] = useState({ unread: 0, proposals: 0 });
 
   // F14: the chip shows the display name (or the email local part without one).
   const displayName =
     user?.name?.trim() || user?.label || user?.email?.split("@")[0] || "Traveler";
-
-  // M9 R6/R7: refetch the badge counters when the page changes, and when a
-  // page announces the counters moved without navigating (a thread marked read,
-  // a proposal answered) — so the pill never lags behind the visitor.
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setEnquiryBadge({ unread: 0, proposals: 0 });
-      return;
-    }
-    let cancelled = false;
-    const refresh = () => {
-      void api
-        .getMyEnquirySummary()
-        .then((result) => {
-          if (!cancelled) {
-            setEnquiryBadge({
-              unread: result.summary.unread,
-              proposals: result.summary.liveProposals,
-            });
-          }
-        })
-        .catch(() => {
-          /* badge only */
-        });
-    };
-    refresh();
-    window.addEventListener(ENQUIRY_BADGE_EVENT, refresh);
-    return () => {
-      cancelled = true;
-      window.removeEventListener(ENQUIRY_BADGE_EVENT, refresh);
-    };
-  }, [isAuthenticated, location.pathname]);
 
   // ⌘K / Ctrl+K opens the jump menu from anywhere the navbar is mounted.
   useEffect(() => {
@@ -103,45 +36,20 @@ const Navbar = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // PA0: the personal navbar never links into the agency realm. Agency is a
-  // separate front door (`/agency/login?workspace=<slug>`); a personal session
-  // cannot open it and the same email may hold both accounts.
-  //
-  // Milestone 8 G3: Explore is a content gate, not a feature flag. It appears
-  // only once the gallery holds at least 5 published trips, so the link is never
-  // offered to an empty room. Direct `/explore` links keep working regardless.
-  const { showDiscovery, showCreation, promote } = useFellowshipConfig();
-  const galleryEnabled = useGalleryEnabled();
-  // Milestone 10 E1: Explore also carries upcoming agency events, so a live
-  // event is enough to offer the link even while the gallery is still thin.
-  const eventsEnabled = useEventsEnabled();
-  const exploreEnabled = galleryEnabled === true || eventsEnabled === true;
-  // Milestone 9 D3: the same content gate for agencies — five published
-  // profiles before the link is offered, while `/agencies` stays reachable.
-  const directoryEnabled = useAgencyDirectoryEnabled();
-  const onHome = location.pathname === "/";
-  const navItems = promote ? travellerLinks(isAuthenticated, showDiscovery, showCreation) : [
-    ...(exploreEnabled ? [{ label: "Explore", path: "/explore" }] : []),
-    ...(directoryEnabled === true ? [{ label: "Agencies", path: "/agencies" }] : []),
-    ...(isAuthenticated ? [{ label: "My trips", path: "/dashboard" }] : []),
-    // M9: replies live in conversations, so the list of sent enquiries needs a
-    // door of its own — signed-in only, because anonymous enquiries are never
-    // attributed to an account.
-    ...(isAuthenticated ? [{ label: "Enquiries", path: "/enquiries" }] : []),
-  ];
-  const howItWorks = { label: "How it works", path: "/#how-it-works" };
-  const desktopLinks = [...navItems, ...(onHome && !promote ? [howItWorks] : [])];
+  const { data } = useFellowshipConfig();
+  const navItems = travellerLinks(isAuthenticated, true, !!data?.enabled);
 
   const commandSections = [
     {
       label: "Go to",
       items: [
         { label: "Home", to: "/", icon: Home },
-        ...(promote && isAuthenticated ? [{ label: "Partner enquiries", to: "/enquiries", icon: FileText }] : []),
         ...navItems.map((item) => ({
           label: item.label,
           to: item.path,
-          icon: commandIconFor(item.path),
+          icon: item.path === "/fellowships/new" ? Plus
+            : item.path === "/fellowships" ? Users
+            : item.path === "/dashboard" ? Map : MessageCircle,
         })),
       ],
     },
@@ -150,7 +58,6 @@ const Navbar = () => {
           {
             label: "Your account",
             items: [
-              { label: "Proposals", to: "/proposals", icon: FileText },
               { label: "Profile", to: "/profile", icon: UserCircle2 },
             ],
           },
@@ -172,9 +79,9 @@ const Navbar = () => {
   return (
     <>
       <SkipLink />
-      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/70 bg-card/85 shadow-xs backdrop-blur-xl">
+      <nav className="partner-nav fixed top-0 left-0 right-0 z-50 border-b border-border/70 bg-background/95 backdrop-blur-xl">
       <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between gap-3">
+        <div className="flex h-[72px] items-center justify-between gap-3">
           {/* Wordmark */}
           <Link
             to="/"
@@ -191,24 +98,15 @@ const Navbar = () => {
           </Link>
 
           {/* Plain links with an active underline */}
-          <div className={cn("hidden items-center gap-7", promote ? "lg:flex" : "md:flex")}>
-            {desktopLinks.map((item) => (
+          <div className={cn("hidden items-center gap-7", "xl:flex")}>
+            {navItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 aria-current={activeDestination(item.path, location) ? "page" : undefined}
-                className={cn(
-                  linkClass(item.path),
-                  item.path === howItWorks.path && "hidden lg:flex"
-                )}
+                className={linkClass(item.path)}
               >
                 {item.label}
-                {item.path === "/enquiries" ? (
-                  <EnquiryBadge
-                    unread={enquiryBadge.unread}
-                    proposals={enquiryBadge.proposals}
-                  />
-                ) : null}
               </Link>
             ))}
           </div>
@@ -243,11 +141,11 @@ const Navbar = () => {
             </Button>
 
             {/* Desktop Auth Controls */}
-            <div className={cn("hidden items-center gap-1", promote ? "lg:flex" : "md:flex")}>
+            <div className={cn("hidden items-center gap-1", "xl:flex")}>
               {isAuthenticated ? (
                 <>
-                  {promote && <Link className="px-2 text-sm font-medium" to="/plan">Plan privately</Link>}
-                  {user?.handle && !promote && (
+                  <Link className="px-2 text-sm font-medium" to="/plan">Plan privately</Link>
+                  {user?.handle && (
                     <Button
                       asChild
                       variant="ghost"
@@ -277,7 +175,7 @@ const Navbar = () => {
                       </AvatarFallback>
                     </Avatar>
                     <span className="hidden max-w-[140px] truncate lg:inline">
-                      {promote ? "Profile" : displayName}
+                      Profile
                     </span>
                   </Link>
                   <Button
@@ -304,7 +202,7 @@ const Navbar = () => {
                     className="ml-1 h-10 rounded-full px-5 text-xs font-bold shadow-sm"
                   >
                     <Link to="/plan">
-                      {promote ? "Plan privately" : "Plan a trip"}
+                      Plan privately
                       <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Link>
                   </Button>
@@ -313,7 +211,7 @@ const Navbar = () => {
             </div>
 
             {/* Mobile sheet */}
-            <div className={promote ? "lg:hidden" : "md:hidden"}>
+            <div className="xl:hidden">
               <Sheet open={isOpen} onOpenChange={setIsOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -356,7 +254,7 @@ const Navbar = () => {
                   </button>
 
                   <div className="flex flex-col gap-1 pt-1">
-                    {desktopLinks.map((item) => {
+                    {navItems.map((item) => {
                       const isActive =
                         activeDestination(item.path, location);
 
@@ -374,12 +272,6 @@ const Navbar = () => {
                           )}
                         >
                           {item.label}
-                          {item.path === "/enquiries" ? (
-                            <EnquiryBadge
-                              unread={enquiryBadge.unread}
-                              proposals={enquiryBadge.proposals}
-                            />
-                          ) : null}
                         </Link>
                       );
                     })}
@@ -421,7 +313,7 @@ const Navbar = () => {
                         </Avatar>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-bold text-foreground">
-                            {promote ? "Profile" : displayName}
+                            Profile
                           </div>
                           <div className="truncate text-xs text-muted-foreground">
                             {user?.email}
@@ -430,7 +322,7 @@ const Navbar = () => {
                         <UserCircle2 className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
                       </Link>
                       <Button asChild className="h-11 w-full rounded-2xl text-xs font-bold">
-                        <Link to="/plan" onClick={() => setIsOpen(false)}>{promote ? "Plan privately" : "Plan a trip"}</Link>
+                        <Link to="/plan" onClick={() => setIsOpen(false)}>Plan privately</Link>
                       </Button>
                       {user?.handle && (
                         <Link
@@ -468,7 +360,7 @@ const Navbar = () => {
                         </Button>
                       </Link>
                       <Button asChild className="h-11 w-full rounded-2xl text-xs font-bold shadow-sm">
-                        <Link to="/plan" onClick={() => setIsOpen(false)}>{promote ? "Plan privately" : "Plan a trip"}</Link>
+                        <Link to="/plan" onClick={() => setIsOpen(false)}>Plan privately</Link>
                       </Button>
                     </div>
                   )}

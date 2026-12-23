@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { parseBooleanFlag } from './features.js';
+import { parseBooleanFlag, parseFellowshipFlag } from './features.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,6 +46,9 @@ const agencyPlanTiersSchema = z.record(
   })
 );
 
+// Fellowship is the primary experience. Explicit switches still allow rollback.
+const fellowshipSwitch = z.string().optional().transform(parseFellowshipFlag);
+
 const envSchema = z.object({
   PORT: z.coerce.number().default(5000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -66,9 +69,9 @@ const envSchema = z.object({
   TRIP_MAX_MEMBERS: z.coerce.number().positive().default(25),
   FELLOWSHIP_REMINDER_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   FELLOWSHIP_RENEWAL_GRACE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
-  ENABLE_FELLOWSHIP_NAVIGATION: z.string().optional().transform(parseBooleanFlag),
-  ENABLE_FELLOWSHIP_RECRUITMENT: z.string().optional().transform(parseBooleanFlag),
-  ENABLE_FELLOWSHIP_CREATION: z.string().optional().transform(parseBooleanFlag),
+  ENABLE_FELLOWSHIP_NAVIGATION: fellowshipSwitch,
+  ENABLE_FELLOWSHIP_RECRUITMENT: fellowshipSwitch,
+  ENABLE_FELLOWSHIP_CREATION: fellowshipSwitch,
   INVITE_TTL_HOURS: z.coerce.number().positive().default(168),
   INVITE_DEFAULT_MAX_USES: z.coerce.number().positive().default(1),
   // E4 presence (SSE). The live tier is opt-in per environment. NOTE: parsed

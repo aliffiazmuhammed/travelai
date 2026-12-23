@@ -15,7 +15,6 @@ import {
   Globe,
   Inbox,
   Loader2,
-  MessageSquare,
   Newspaper,
   Trash2,
   UserRound,
@@ -39,13 +38,8 @@ import {
   DEFAULT_PASSWORD_POLICY,
   passwordProblem,
 } from "@/lib/passwordPolicy";
-import {
-  travellerEnquiryStatusLabel,
-  travellerEnquiryStatusBadgeClass,
-  formatAgencyDate,
-} from "@/lib/agency";
+import { formatDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import type { AgencyEnquiry } from "@/types/agency";
 import type { AccountDeletionRequest } from "@/types/auth";
 import type { BlockedAccount } from "@/types/gallery";
 
@@ -65,7 +59,7 @@ const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PROFILE_TABS = [
   { value: "account", label: "Account", icon: UserRound },
   { value: "public", label: "Public page", icon: Newspaper },
-  { value: "activity", label: "Activity", icon: Inbox },
+  { value: "activity", label: "Blocked travellers", icon: Inbox },
 ] as const;
 
 function handleAvailabilityMessage(result: {
@@ -221,35 +215,14 @@ const PublicPageCard: React.FC<{
   </section>
 );
 
-/**
- * Only the numbers this page actually holds: the enquiry total it already
- * fetched, and the year the session was created. Anything else is left out
- * rather than guessed.
- */
 const AtAGlanceCard: React.FC<{
-  enquiriesSent: number | null;
   memberSince: string | null;
-}> = ({ enquiriesSent, memberSince }) => (
+}> = ({ memberSince }) => (
   <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
     <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
       At a glance
     </h2>
     <ul className="mt-4 space-y-4">
-      {enquiriesSent !== null ? (
-        <li className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-            <Inbox className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-display text-xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
-              {enquiriesSent}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {enquiriesSent === 1 ? "Enquiry sent" : "Enquiries sent"}
-            </p>
-          </div>
-        </li>
-      ) : null}
       {memberSince ? (
         <li className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent-ink">
@@ -331,15 +304,6 @@ const Profile = () => {
     window.location.hash === "#travel-style" ? "public" : "account"
   );
 
-  // Sent enquiries (Milestone 9). Anonymous submissions cannot be listed, so
-  // this card only ever shows rows the signed-in session was attributed to. It
-  // is a preview; the full list lives at `/enquiries`.
-  const [myEnquiries, setMyEnquiries] = useState<AgencyEnquiry[]>([]);
-  const [myEnquiriesTotal, setMyEnquiriesTotal] = useState(0);
-  // The rail only prints a count once a read succeeded — a failed request must
-  // not turn into a confident "0".
-  const [myEnquiriesLoaded, setMyEnquiriesLoaded] = useState(false);
-
   // Keep the field in sync with the session (including after a save).
   useEffect(() => {
     setName(user?.name ?? "");
@@ -390,33 +354,6 @@ const Profile = () => {
     };
   }, [user?._id]);
 
-  // M9: sent enquiries, three most recent. Non-fatal on failure — the card stays
-  // hidden rather than turning the profile page into an error.
-  useEffect(() => {
-    if (!user?._id) return;
-
-    let cancelled = false;
-    setMyEnquiriesLoaded(false);
-    api
-      .getMyEnquiries({ limit: 3 })
-      .then((page) => {
-        if (cancelled) return;
-        setMyEnquiries(page.enquiries || []);
-        setMyEnquiriesTotal(page.total ?? 0);
-        setMyEnquiriesLoaded(true);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setMyEnquiries([]);
-        setMyEnquiriesTotal(0);
-        setMyEnquiriesLoaded(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?._id]);
-
   const handleUnblock = async (block: BlockedAccount) => {
     setBlocksBusy(block.userId);
     try {
@@ -425,8 +362,8 @@ const Profile = () => {
         previous.filter((row) => row.userId !== block.userId)
       );
       toast.success(`${block.label} can request to join your trips again.`);
-    } catch (err: any) {
-      toast.error(err?.message || "That account could not be unblocked.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "That account could not be unblocked.");
     } finally {
       setBlocksBusy(null);
     }
@@ -541,8 +478,8 @@ const Profile = () => {
     try {
       await uploadAvatar(file);
       toast.success("Profile photo updated.");
-    } catch (error: any) {
-      toast.error(error?.message || "We could not save that photo. Please try again.");
+    } catch (error) {
+      toast.error((error instanceof Error && error.message) || "We could not save that photo. Please try again.");
     } finally {
       setPhotoBusy(false);
       // The effect above revokes the object URL; the stored URL (or initials)
@@ -557,8 +494,8 @@ const Profile = () => {
       await removeAvatar();
       setPreviewUrl(null);
       toast.success("Profile photo removed.");
-    } catch (error: any) {
-      toast.error(error?.message || "We could not remove that photo. Please try again.");
+    } catch (error) {
+      toast.error((error instanceof Error && error.message) || "We could not remove that photo. Please try again.");
     } finally {
       setPhotoBusy(false);
     }
@@ -576,8 +513,8 @@ const Profile = () => {
     try {
       await updateProfile({ name: name.trim() });
       toast.success(name.trim() ? "Name saved." : "Name cleared — your email name is shown again.");
-    } catch (error: any) {
-      setNameError(error?.message || "We could not save your name. Please try again.");
+    } catch (error) {
+      setNameError((error instanceof Error && error.message) || "We could not save your name. Please try again.");
     } finally {
       setNameBusy(false);
     }
@@ -626,9 +563,9 @@ const Profile = () => {
       toast.success(
         normalizedHandle ? "Traveler profile saved." : "Public handle removed."
       );
-    } catch (error: any) {
+    } catch (error) {
       setIdentityError(
-        error?.message || "We could not save your traveler profile. Please try again."
+        (error instanceof Error && error.message) || "We could not save your traveler profile. Please try again."
       );
     } finally {
       setIdentityBusy(false);
@@ -673,8 +610,8 @@ const Profile = () => {
       setNewPassword("");
       setConfirmPassword("");
       toast.success("Password updated.");
-    } catch (error: any) {
-      setPasswordError(error?.message || "We could not update your password. Please try again.");
+    } catch (error) {
+      setPasswordError((error instanceof Error && error.message) || "We could not update your password. Please try again.");
     } finally {
       setPasswordBusy(false);
     }
@@ -689,9 +626,9 @@ const Profile = () => {
       setDeletionOpen(false);
       setDeletionReason("");
       toast.success(result.message || "Your request is in.");
-    } catch (error: any) {
+    } catch (error) {
       setDeletionError(
-        error?.message || "We couldn't record that request. Please try again."
+        (error instanceof Error && error.message) || "We couldn't record that request. Please try again."
       );
     } finally {
       setDeletionBusy(false);
@@ -974,7 +911,6 @@ const Profile = () => {
                 onEdit={() => setSection("public")}
               />
               <AtAGlanceCard
-                enquiriesSent={myEnquiriesLoaded ? myEnquiriesTotal : null}
                 memberSince={memberSince}
               />
             </aside>
@@ -1143,7 +1079,6 @@ const Profile = () => {
 
             <aside className="min-w-0">
               <AtAGlanceCard
-                enquiriesSent={myEnquiriesLoaded ? myEnquiriesTotal : null}
                 memberSince={memberSince}
               />
             </aside>
@@ -1220,158 +1155,16 @@ const Profile = () => {
               </section>
             )}
 
-            {/* Sent enquiries (Milestone 9 D5) */}
-            {myEnquiries.length > 0 && (
-              <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-7">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                      <Inbox className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 space-y-1">
-                      <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
-                        Enquiries you've sent
-                      </h2>
-                      <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                        Each enquiry went only to the agency you chose. Replies and proposals
-                        arrive in the conversation, so open a thread to read them and answer back.
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="w-fit shrink-0 gap-1.5 rounded-xl text-xs font-semibold"
-                  >
-                    <Link to="/proposals">
-                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                      Compare your proposals
-                    </Link>
-                  </Button>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  {myEnquiries.slice(0, 3).map((enquiry) => (
-                    <div
-                      key={enquiry.id}
-                      className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          {enquiry.agency ? (
-                            <Link
-                              to={`/agencies/${encodeURIComponent(enquiry.agency.slug)}`}
-                              className="truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
-                            >
-                              {enquiry.agency.name}
-                            </Link>
-                          ) : (
-                            <span className="text-sm font-semibold text-foreground">
-                              An agency
-                            </span>
-                          )}
-                          <span
-                            className={cn(
-                              "rounded-full border px-2 py-0.5 text-xs font-bold",
-                              travellerEnquiryStatusBadgeClass(
-                                enquiry.status,
-                                (enquiry.proposals?.count ?? 0) > 0
-                              )
-                            )}
-                          >
-                            {travellerEnquiryStatusLabel(
-                              enquiry.status,
-                              (enquiry.proposals?.count ?? 0) > 0
-                            )}
-                          </span>
-                          {enquiry.unread.traveller > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
-                              <MessageSquare className="h-2.5 w-2.5" aria-hidden="true" />
-                              {enquiry.unread.traveller}{" "}
-                              {enquiry.unread.traveller === 1
-                                ? "new reply"
-                                : "new replies"}
-                            </span>
-                          )}
-                        </div>
-                        {enquiry.createdAt && (
-                          <span className="text-xs text-muted-foreground">
-                            {formatAgencyDate(enquiry.createdAt)}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-xs text-muted-foreground">
-                        {enquiry.package ? `${enquiry.package.title} · ` : ""}
-                        {enquiry.dates.flexible && !enquiry.dates.start
-                          ? "Flexible dates"
-                          : enquiry.dates.start
-                            ? `From ${formatAgencyDate(enquiry.dates.start)}`
-                            : "No dates given"}
-                      </p>
-
-                      <p className="line-clamp-2 text-xs leading-relaxed text-foreground/80">
-                        {enquiry.message}
-                      </p>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          {enquiry.replyCount > 0
-                            ? `${enquiry.replyCount} ${
-                                enquiry.replyCount === 1 ? "reply" : "replies"
-                              } in this thread`
-                            : "No reply yet"}
-                          {(enquiry.proposals?.count ?? 0) > 0 && (
-                            <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-bold text-primary">
-                              {enquiry.proposals?.count}{" "}
-                              {enquiry.proposals?.count === 1
-                                ? "proposal"
-                                : "proposals"}
-                            </span>
-                          )}
-                        </span>
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="h-8 gap-1 rounded-lg px-2.5 text-xs font-semibold"
-                        >
-                          <Link to={`/enquiry/${enquiry.id}`}>
-                            <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                            Open conversation
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1 rounded-xl text-xs font-semibold"
-                  >
-                    <Link to="/enquiries">
-                      View all {myEnquiriesTotal}{" "}
-                      {myEnquiriesTotal === 1 ? "enquiry" : "enquiries"}
-                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-              </section>
-            )}
-
-            {blocks.length === 0 && myEnquiries.length === 0 ? (
+            {blocks.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border/80 bg-card p-8 text-center shadow-xs">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <Inbox className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <p className="mt-3 font-display text-xl font-semibold tracking-tight text-foreground">
-                  Nothing here yet
+                  No blocked travellers
                 </p>
                 <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
-                  Enquiries you send and travellers you block will show up here.
+                  Travellers you block will appear here.
                 </p>
                 <Button
                   asChild
@@ -1379,8 +1172,7 @@ const Profile = () => {
                   size="sm"
                   className="mt-4 gap-1.5 rounded-xl text-xs font-semibold"
                 >
-                  <Link to="/agencies">
-                    Browse agencies
+                  <Link to="/fellowships">Find travel partners
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -1405,7 +1197,7 @@ const Profile = () => {
                 {deletionRequest ? (
                   <>
                     <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                      Your request from {formatAgencyDate(deletionRequest.requestedAt)} is with
+                      Your request from {formatDate(deletionRequest.requestedAt)} is with
                       our support team. Nothing has been removed — you keep full access until we
                       reply by email within two business days.
                     </p>

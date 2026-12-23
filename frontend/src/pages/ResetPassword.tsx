@@ -255,7 +255,7 @@ const ResetPassword = () => {
                 <div className="space-y-5">
                   <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/10 p-3.5 text-sm text-foreground">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <p>Your trips, chats and enquiries are ready when you are.</p>
+                    <p>Your journeys and group chats are ready when you are.</p>
                   </div>
                   <Button asChild variant="hero" size="lg" className="w-full rounded-xl font-semibold">
                     <Link to="/dashboard">

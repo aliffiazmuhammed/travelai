@@ -2449,7 +2449,7 @@ class ApiClient {
 
   fellowships(filters: Record<string, string>, page: number) {
     const params = new URLSearchParams({ ...filters, page: String(page) });
-    type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity" | "budget">
+    type Card = Pick<import("../lib/fellowshipDraft").Idea, "title" | "introduction" | "destination" | "month" | "capacity" | "budget" | "pace" | "interests">
       & { id: string; handle: string; occupancy: number; reasons: string[]; matchScore?: number };
     return this.request<{ items: Card[]; hasMore: boolean; alternatives?: string[] }>("/api/fellowships?" + params);
   }

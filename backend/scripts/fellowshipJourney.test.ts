@@ -224,12 +224,19 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await fetch(endpoint + '?limit=25')).status, 400);
   const matchPitch = { destination: 'Test valley', introduction: 'Walk together', capacity: 4,
     origin: 'Pune', pace: 'active', budget: { min: 100, max: 300, currency: 'INR' } };
-  const matches = await Promise.all([{}, { month: '2090-03' }, { month: '2090-04' }, { budget: undefined }]
+  const matches = await Promise.all([{ interests: 'Hiking, photography' }, { month: '2090-03' }, { month: '2090-04' }, { budget: undefined }]
     .map(extra => Trip.create({ userId: host, title: 'Valley walk', isIdeaDraft: true,
       recruitment: 'open', recruitmentRound: 1, fellowship: { ...matchPitch, ...extra } })));
   const query = '?q=valley&origin=pune&pace=active&from=2090-02&to=2090-03&min=300&max=400&currency=INR';
   const firstMatchPage = await browse(query + '&limit=1');
   const nextPage = await browse(query + '&limit=1&page=2');
+  const byInterest = await browse('?q=valley&interests=Photography');
+  assert.equal(byInterest.items[0].id, String(matches[0]._id));
+  assert.ok(byInterest.items.length > 1, 'shared interests boost matches without hiding other groups');
+  assert.ok('pace' in byInterest.items[0] && byInterest.items[0].pace === 'active');
+  assert.ok('interests' in byInterest.items[0] && byInterest.items[0].interests === 'Hiking, photography');
+  assert.ok('reasons' in byInterest.items[0] && Array.isArray(byInterest.items[0].reasons)
+    && byInterest.items[0].reasons.includes('Shared interests: photography'));
   assert.equal(firstMatchPage.hasMore, true);
   assert.equal(nextPage.hasMore, false);
   assert.deepEqual(await browse(query + '&limit=1'), firstMatchPage);

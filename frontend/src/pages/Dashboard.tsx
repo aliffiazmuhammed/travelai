@@ -33,12 +33,6 @@ const PrivatePlanRecruitmentDialog = lazy(() =>
   }))
 );
 
-const GroupHelpDialog = lazy(() =>
-  import("@/components/fellowship/GroupHelpDialog").then((module) => ({
-    default: module.GroupHelpDialog,
-  }))
-);
-
 const Dashboard: React.FC = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -58,7 +52,6 @@ const Dashboard: React.FC = () => {
 
   const [openJoinQueue, setOpenJoinQueue] = useState(false);
   const [recruitDialogOpen, setRecruitDialogOpen] = useState(false);
-  const [groupHelpOpen, setGroupHelpOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -171,7 +164,7 @@ const Dashboard: React.FC = () => {
           replace: true,
         });
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to fetch trips:", err);
       // A failure is shown in the content area, not only as a toast. When the
       // last known list is still on screen, a quiet refresh keeps it instead.
@@ -209,9 +202,9 @@ const Dashboard: React.FC = () => {
       }
       setOpenJoinQueue(showJoinQueue && detail.role === "owner" && detail.workspace !== "agency");
       setSelectedTrip(detail);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to open trip:", err);
-      toast.error(err.message || "Could not open this trip. Please try again.");
+      toast.error((err instanceof Error && err.message) || "Could not open this trip. Please try again.");
     } finally {
       setOpeningDetail(false);
     }
@@ -258,9 +251,9 @@ const Dashboard: React.FC = () => {
       const duplicated = await api.duplicateTrip(tripId);
       toast.success("Trip duplicated successfully as a new draft!");
       setTrips((prev) => [duplicated, ...prev]);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to duplicate trip:", err);
-      toast.error(err.message || "Failed to duplicate trip.");
+      toast.error((err instanceof Error && err.message) || "Failed to duplicate trip.");
     }
   };
 
@@ -303,9 +296,9 @@ const Dashboard: React.FC = () => {
       if (selectedTrip?._id === tripId) {
         setSelectedTrip(null);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to delete trip:", err);
-      toast.error(err.message || "Failed to delete trip.");
+      toast.error((err instanceof Error && err.message) || "Failed to delete trip.");
     }
   };
 
@@ -317,9 +310,9 @@ const Dashboard: React.FC = () => {
       setDeletedTrips((prev) => prev.filter((t) => t._id !== tripId));
       setTrips((prev) => [restored, ...prev.filter((t) => t._id !== tripId)]);
       toast.success("Trip restored to your library.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to restore trip:", err);
-      toast.error(err.message || "Failed to restore trip.");
+      toast.error((err instanceof Error && err.message) || "Failed to restore trip.");
       throw err;
     }
   };
@@ -331,9 +324,9 @@ const Dashboard: React.FC = () => {
       await api.purgeTrip(tripId);
       setDeletedTrips((prev) => prev.filter((t) => t._id !== tripId));
       toast.success("Trip permanently deleted.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to permanently delete trip:", err);
-      toast.error(err.message || "Failed to permanently delete trip.");
+      toast.error((err instanceof Error && err.message) || "Failed to permanently delete trip.");
       throw err;
     }
   };
@@ -352,7 +345,7 @@ const Dashboard: React.FC = () => {
         prev.map((t) => (t._id === updated._id ? updated : t))
       );
       toast.success(`Trip status updated to "${newStatus}"`);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to update status:", err);
       if (isRevConflict(err)) {
         toastConflict(err, () => reloadSelectedTrip());
@@ -379,7 +372,7 @@ const Dashboard: React.FC = () => {
         prev.map((t) => (t._id === updated._id ? updated : t))
       );
       toast.success("Changes saved successfully to your trip!");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to save trip:", err);
       if (isRevConflict(err)) {
         toastConflict(err, () => reloadSelectedTrip());
@@ -399,9 +392,9 @@ const Dashboard: React.FC = () => {
       const fresh = await api.getTrip(selectedTrip._id);
       handleTripUpdated(fresh);
       toast.success("Reloaded the latest version of this trip.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to reload trip:", err);
-      toast.error(err.message || "Could not reload the trip.");
+      toast.error((err instanceof Error && err.message) || "Could not reload the trip.");
     }
   };
 
@@ -612,8 +605,8 @@ const Dashboard: React.FC = () => {
                             try {
                               handleTripUpdated(await api.cancelTrip(selectedTrip._id, selectedTrip.rev!, reason || undefined, Boolean(selectedTrip.isIdeaDraft)));
                               toast.success("Trip cancelled. Members keep access to chat and balances.");
-                            } catch (err: any) {
-                              toast.error(err.message || "Could not cancel this trip.");
+                            } catch (err) {
+                              toast.error((err instanceof Error && err.message) || "Could not cancel this trip.");
                             }
                           }}
                         >
@@ -689,7 +682,13 @@ const Dashboard: React.FC = () => {
                 !selectedTrip.cancelledAt &&
                 selectedTrip.workspace !== "agency" && (
                   <Suspense fallback={null}>
-                    <JourneyConfirmationCard tripId={selectedTrip._id} isOwner={access.isOwner} />
+                    <JourneyConfirmationCard
+                      key={selectedTrip._id}
+                      tripId={selectedTrip._id}
+                      isOwner={access.isOwner}
+                      isFellowship={!!selectedTrip.fellowship}
+                      canCreate={!!creation.data?.enabled}
+                    />
                   </Suspense>
                 )}
               {!selectedTrip.fellowship &&
@@ -702,7 +701,7 @@ const Dashboard: React.FC = () => {
                       Want to find a few fellow travellers for this private plan without publishing the itinerary?
                     </p>
                     <Button variant="outline" size="sm" onClick={() => setRecruitDialogOpen(true)}>
-                      Invite fellow travellers
+                      Invite travel partners
                     </Button>
                   </div>
                 )}
@@ -715,25 +714,6 @@ const Dashboard: React.FC = () => {
                     capacityLimit={creation.data?.capacityLimit ?? 8}
                     recruitmentEnabled={Boolean(creation.data?.recruitment)}
                     onEnabled={handleTripUpdated}
-                  />
-                </Suspense>
-              )}
-              {access.canEdit && selectedTrip.workspace !== "agency" && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card p-4 text-sm">
-                  <p className="text-muted-foreground">
-                    Want local quotes? Preview a minimal brief before contacting agencies.
-                  </p>
-                  <Button variant="outline" size="sm" onClick={() => setGroupHelpOpen(true)}>
-                    Request partner help
-                  </Button>
-                </div>
-              )}
-              {groupHelpOpen && access.canEdit && (
-                <Suspense fallback={null}>
-                  <GroupHelpDialog
-                    open={groupHelpOpen}
-                    onOpenChange={setGroupHelpOpen}
-                    tripId={selectedTrip._id}
                   />
                 </Suspense>
               )}

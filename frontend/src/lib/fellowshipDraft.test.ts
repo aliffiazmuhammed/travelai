@@ -5,8 +5,8 @@ import { safeAuthReturn } from "./safeAuthReturn.js";
 import { fromSearch, readIdeaSession, toForm, toIdea } from "./fellowshipDraft.js";
 
 test("search prefill retains flexible windows and does not invent costs", () => {
-  const draft = fromSearch(8, "?q=Coorg&origin=Pune&from=2090-03&to=2090-04&pace=active&max=500&currency=USD");
-  assert.deepEqual(draft, { ...toForm(8), destination: "Coorg", origin: "Pune", pace: "active",
+  const draft = fromSearch(8, "?q=Coorg&origin=Pune&from=2090-03&to=2090-04&pace=active&interests=Hiking%2C+food&max=500&currency=USD");
+  assert.deepEqual(draft, { ...toForm(8), destination: "Coorg", origin: "Pune", pace: "active", interests: "Hiking, food",
     flexibleDetails: "From 2090-03 through 2090-04", max: "500", currency: "USD" });
   assert.equal(fromSearch(8, "?from=2090-03&to=2090-03").month, "2090-03");
 });

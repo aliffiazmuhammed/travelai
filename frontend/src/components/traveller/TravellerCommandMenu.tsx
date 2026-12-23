@@ -2,18 +2,13 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Building2,
-  Compass,
-  FileText,
   Globe2,
-  Inbox,
   LogOut,
-  Map,
   Moon,
+  Map,
   Plane,
   Sparkles,
   Sun,
-  UserCircle2,
 } from 'lucide-react';
 import {
   CommandDialog,
@@ -147,19 +142,6 @@ const TravellerCommandMenu: React.FC<TravellerCommandMenuProps> = ({
       </div>
     </CommandDialog>
   );
-};
-
-/** Icons for the page links the navbar hands over. */
-export const commandIconFor = (path: string): React.ElementType => {
-  if (path === '/') return Plane;
-  if (path.startsWith('/explore')) return Compass;
-  if (path.startsWith('/agencies')) return Building2;
-  if (path.startsWith('/plan')) return Sparkles;
-  if (path.startsWith('/dashboard')) return Map;
-  if (path.startsWith('/enquiries')) return Inbox;
-  if (path.startsWith('/proposals')) return FileText;
-  if (path.startsWith('/profile')) return UserCircle2;
-  return ArrowRight;
 };
 
 export default TravellerCommandMenu;

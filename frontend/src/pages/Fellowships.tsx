@@ -1,3 +1,4 @@
+import Trail from "@/components/Trail";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, MapPin, Search, Users } from "lucide-react";
@@ -13,7 +14,7 @@ const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric
 export default function Fellowships() {
   const [params, setParams] = useSearchParams();
   const q = (params.get("q") ?? "").trim().slice(0, 100);
-  const filters = Object.fromEntries(["q", "origin", "from", "to", "min", "max", "currency", "pace"]
+  const filters = Object.fromEntries(["q", "origin", "from", "to", "min", "max", "currency", "pace", "interests"]
     .map(key => [key, params.get(key)?.trim() ?? ""]).filter(([, value]) => value));
   const filtered = Object.keys(filters).length > 0;
   const requested = Number(params.get("page"));
@@ -41,9 +42,11 @@ export default function Fellowships() {
   return <>
     <Navbar />
     <main id="main-content" className="container mx-auto max-w-6xl px-5 pb-20 pt-24">
-      <header className="mx-auto max-w-2xl text-center">
-        <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Find a fellowship</h1>
-        <p className="mt-3 text-muted-foreground">Meet travellers with a trip in mind and room for company.</p>
+      <header className="partner-discovery">
+        <div className="min-w-0">
+          <p className="partner-kicker">Open fellowships</p>
+          <h1>Find your <em>travel partners.</em></h1>
+          <p className="mt-4 max-w-md leading-relaxed text-muted-foreground">Start with a place or an activity. Meet the people behind each invitation and see where you fit.</p>
         {showSearch && <form key={params.toString()} role="search" className="mt-6 text-left" onSubmit={event => {
           event.preventDefault();
           const next = new URLSearchParams();
@@ -61,8 +64,12 @@ export default function Fellowships() {
             placeholder="Destination or activity" className="min-w-0 rounded-full px-5" />
           <Button type="submit" className="rounded-full"><Search className="mr-2 size-4" aria-hidden="true" />Search</Button></div>
           <details className="mt-3 rounded-xl border p-3 text-sm" open={Object.keys(filters).some(k => k !== "q")}>
-            <summary className="cursor-pointer font-medium">Dates, starting city, pace and budget</summary>
+            <summary className="cursor-pointer font-medium">Interests, dates, starting city, pace and budget</summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="sm:col-span-2">Shared interests
+                <Input name="interests" maxLength={120} defaultValue={filters.interests} placeholder="Hiking, photography, food" />
+                <span className="mt-1 block text-xs text-muted-foreground">Separate interests with commas. Groups with more in common appear higher.</span>
+              </label>
               <label>From month<Input type="month" name="from" defaultValue={filters.from} /></label>
               <label>Through month<Input type="month" name="to" defaultValue={filters.to} /></label>
               <label>Starting city<Input name="origin" maxLength={80} defaultValue={filters.origin} /></label>
@@ -80,13 +87,15 @@ export default function Fellowships() {
           </details>
           <p role="alert" className="text-sm text-destructive" />
         </form>}
-        <div className="mt-4 flex flex-wrap justify-center gap-5 text-sm font-medium text-primary">
+        <div className="mt-4 flex flex-wrap gap-5 text-sm font-medium text-primary">
           {filtered && <Link className="underline" to="/fellowships">Clear search</Link>}
           {config.data?.enabled && <Link className="underline" to="/fellowships/new">Start a fellowship</Link>}
           <Link className="underline" to="/explore?view=past">Browse past trips</Link>
         </div>
+        </div>
+        <Trail compact />
       </header>
-      <section aria-label="Open fellowships" className="mt-10">
+      <section aria-label="Open fellowships" className="partner-results mt-8">
         {offline || failed ? <div role="alert" className="space-y-4 text-center">
           <p>{offline ? "You’re offline. Reconnect to see open groups." : "We couldn’t load fellowships. Please try again."}</p>
           <Button variant="outline" onClick={() => void (showSearch ? groups : config).refetch()}>Try again</Button>
@@ -114,16 +123,24 @@ export default function Fellowships() {
           </div>}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {results.items.map(group => <Link key={group.id} to={"/fellowships/" + group.id}
-              className="group flex min-w-0 flex-col gap-4 break-words rounded-2xl border bg-card p-6 shadow-sm transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+              className="partner-card group flex min-w-0 flex-col gap-4 break-words rounded-2xl border bg-card p-6 shadow-sm transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">
               <div className="flex items-center gap-3 text-sm font-semibold">
                 <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">{group.handle[0].toUpperCase()}</span>
-                <span className="min-w-0">Hosted by @{group.handle}</span>
+                <span className="min-w-0">Meet @{group.handle}<span className="block text-xs font-normal text-muted-foreground">Fellowship host</span></span>
               </div>
               <h2 className="font-display text-2xl font-semibold">{group.title}</h2>
               <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{group.introduction}</p>
+              {(group.pace || group.interests) && (
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  {group.pace && <span className="rounded-full bg-primary/10 px-3 py-1.5 capitalize">{group.pace} pace</span>}
+                  {group.interests?.split(/[,;/]/).map(value => value.trim()).filter(Boolean).slice(0, 3).map((interest, index) => (
+                    <span key={index} className="max-w-full rounded-full bg-muted px-3 py-1.5">{interest}</span>
+                  ))}
+                </div>
+              )}
               {!!group.reasons?.length && (
                 <p className="text-sm font-medium text-primary">
-                  {group.reasons.slice(0, 2).join(" · ")}
+                  {group.reasons.slice(0, 3).join(" · ")}
                 </p>
               )}
               <div className="mt-auto space-y-2 border-t pt-4 text-sm">
@@ -132,7 +149,7 @@ export default function Fellowships() {
                 <p className="flex items-center gap-2"><Users aria-hidden="true" className="size-4" />{group.occupancy} of {group.capacity} travellers</p>
                 <p>{group.budget ? group.budget.currency + " " + group.budget.min + " to " + group.budget.max : "Budget undecided"}</p>
               </div>
-              <span className="flex items-center justify-between font-semibold text-primary">View invitation <ArrowRight aria-hidden="true" className="size-4" /></span>
+              <span className="flex items-center justify-between font-semibold text-primary">Meet the group <ArrowRight aria-hidden="true" className="size-4" /></span>
             </Link>)}
           </div>
           {(page > 1 || results.hasMore) && <nav aria-label="Fellowship pages" className="mt-8 flex items-center justify-center gap-4">

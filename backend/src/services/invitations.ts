@@ -110,11 +110,11 @@ export async function listInvitations(q: string, page: number, limit: number, vi
   });
   const ranked = rankEligibleFellowships(
     eligible,
-    { from, to, origin, pace, currency, min, max },
+    { from, to, origin, pace, interests: filters.interests, currency, min, max },
     page,
     limit
   );
-  const items = ranked.items.map(({ compatibility, origin: _o, pace: _p, interests: _i, createdAt: _c, ...card }) => ({
+  const items = ranked.items.map(({ compatibility, origin: _o, createdAt: _c, ...card }) => ({
     ...card,
     reasons: [
       ...compatibility.reasons,

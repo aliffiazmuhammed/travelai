@@ -30,6 +30,7 @@ export function fromSearch(limit: number, search: string): IdeaForm {
   const params = new URLSearchParams(search);
   const values = toForm(limit);
   values.destination = (params.get("q") ?? "").slice(0, 100);
+  values.interests = (params.get("interests") ?? "").slice(0, 120);
   values.origin = (params.get("origin") ?? "").slice(0, 80);
   const pace = form.shape.pace.safeParse(params.get("pace"));
   if (pace.success) values.pace = pace.data;

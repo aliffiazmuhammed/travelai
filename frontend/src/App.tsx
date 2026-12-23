@@ -2,9 +2,8 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/UserContext";
-import { PartnerRoute } from "./components/PartnerAccess";
 import { PlatformAuthProvider } from "./context/PlatformAuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { RouteMeta } from "./components/RouteMeta";
@@ -32,33 +31,8 @@ const Guidelines = lazy(() => import("./pages/Guidelines"));
 const DesignSystem = lazy(() => import("./pages/DesignSystem"));
 const Explore = lazy(() => import("./pages/Explore"));
 const GalleryTrip = lazy(() => import("./pages/GalleryTrip"));
-const EventDetail = lazy(() => import("./pages/EventDetail"));
-const Agencies = lazy(() => import("./pages/Agencies"));
-const AgencyApply = lazy(() => import("./pages/AgencyApply"));
-const AgencyApplicationStatus = lazy(() => import("./pages/AgencyApplicationStatus"));
-const AgencyVerifyEmail = lazy(() => import("./pages/AgencyVerifyEmail"));
-const AgencyProfile = lazy(() => import("./pages/AgencyProfile"));
-const ProposalShare = lazy(() => import("./pages/ProposalShare"));
-const ConversationPage = lazy(() => import("./pages/ConversationPage"));
-const Enquiries = lazy(() => import("./pages/Enquiries"));
-const MyProposals = lazy(() => import("./pages/MyProposals"));
 const InviteAccept = lazy(() => import("./pages/InviteAccept"));
 const Profile = lazy(() => import("./pages/Profile"));
-const AgencyApp = lazy(() => import("./pages/agency/AgencyApp"));
-const AgencyLogin = lazy(() => import("./pages/agency/AgencyLogin"));
-const AgencyOverview = lazy(() => import("./pages/agency/AgencyOverview"));
-const AgencyOnboarding = lazy(() => import("./pages/agency/AgencyOnboarding"));
-const AgencyTeam = lazy(() => import("./pages/agency/AgencyTeam"));
-const AgencySettings = lazy(() => import("./pages/agency/AgencySettings"));
-const AgencyClients = lazy(() => import("./pages/agency/AgencyClients"));
-const AgencyEnquiries = lazy(() => import("./pages/agency/AgencyEnquiries"));
-const AgencyTemplates = lazy(() => import("./pages/agency/AgencyTemplates"));
-const AgencyTrips = lazy(() => import("./pages/agency/AgencyTrips"));
-const AgencyEvents = lazy(() => import("./pages/agency/AgencyEvents"));
-const AgencyTripPlanner = lazy(() => import("./pages/agency/AgencyTripPlanner"));
-const AgencyOperations = lazy(() => import("./pages/agency/AgencyOperations"));
-const AgencyInviteAccept = lazy(() => import("./pages/agency/AgencyInviteAccept"));
-const AgencyActivate = lazy(() => import("./pages/agency/AgencyActivate"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
@@ -127,22 +101,11 @@ const App = () => (
                   {/* Milestone 8 G3: anonymous gallery. The nav entry waits for a
                       content threshold; these routes stay reachable by URL. */}
                   <Route path="/explore" element={<Explore />} />
-                  {/* M10 E1: an agency event, reachable from Explore and the
-                      agency page. Anonymous, with the interest form on the page. */}
-                  <Route path="/explore/events/:eventId" element={<EventDetail />} />
                   <Route path="/explore/:tripId" element={<GalleryTrip />} />
-                  {/* Milestone 9 D3: anonymous agency directory. The nav entry
-                      waits for five published profiles; these routes do not. */}
-                  <Route path="/agencies" element={<Agencies />} />
-                  {/* PA6: public "join as an agency" form. Reviewed by a platform
-                      admin; approval provisions the tenant, not this page. */}
-                  <Route path="/agencies/apply" element={<AgencyApply />} />
-                  <Route path="/agencies/apply/status/:token" element={<AgencyApplicationStatus />} />
-                  <Route path="/agencies/verify-email/:token" element={<AgencyVerifyEmail />} />
-                  <Route path="/agencies/:slug" element={<AgencyProfile />} />
-                  <Route path="/proposal/:token" element={<ProposalShare />} />
-                  {/* M9 D8: the guest's private thread. */}
-                  <Route path="/conversation/:token" element={<ConversationPage />} />
+                  {/* Pause commercial routes without forwarding private tokens or query strings. */}
+                  {["agency", "agencies", "explore/events", "enquiries", "enquiry", "proposal", "proposals", "conversation"].map(path => (
+                    <Route key={path} path={`/${path}/*`} element={<Navigate replace to="/fellowships" />} />
+                  ))}
                   <Route path="/invite/:token" element={<InviteAccept />} />
                   <Route
                     path="/dashboard"
@@ -160,78 +123,6 @@ const App = () => (
                       </ProtectedRoute>
                     }
                   />
-                  {/* M9 D8: a signed-in traveller's thread and comparison. */}
-                  <Route
-                    path="/enquiries"
-                    element={
-                      <ProtectedRoute>
-                        <Enquiries />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/enquiry/:enquiryId"
-                    element={
-                      <ProtectedRoute>
-                        <ConversationPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/proposals"
-                    element={
-                      <ProtectedRoute>
-                        <MyProposals />
-                      </ProtectedRoute>
-                    }
-                  />
-                  {/* PA0: agency pages use the separate `agency_token` realm. A
-                      personal session is never accepted as an agency session. */}
-                  <Route
-                    path="/agency/login"
-                    element={
-                      <PartnerRoute>
-                        <AgencyLogin />
-                      </PartnerRoute>
-                    }
-                  />
-                  <Route
-                    path="/agency/invite/:token"
-                    element={
-                      <PartnerRoute>
-                        <AgencyInviteAccept />
-                      </PartnerRoute>
-                    }
-                  />
-                  <Route
-                    path="/agency/activate/:token"
-                    element={
-                      <PartnerRoute>
-                        <AgencyActivate />
-                      </PartnerRoute>
-                    }
-                  />
-                  <Route
-                    path="/agency"
-                    element={
-                      <PartnerRoute>
-                        <AgencyApp />
-                      </PartnerRoute>
-                    }
-                  >
-                    <Route index element={<AgencyOverview />} />
-                    <Route path="onboarding" element={<AgencyOnboarding />} />
-                    <Route path="trips" element={<AgencyTrips />} />
-                    <Route path="trips/new" element={<AgencyTripPlanner />} />
-                    <Route path="trips/:tripId" element={<AgencyTrips />} />
-                    <Route path="events" element={<AgencyEvents />} />
-                    <Route path="clients" element={<AgencyClients />} />
-                    <Route path="enquiries" element={<AgencyEnquiries />} />
-                    <Route path="templates" element={<AgencyTemplates />} />
-                    <Route path="team" element={<AgencyTeam />} />
-                    <Route path="operations" element={<AgencyOperations />} />
-                    <Route path="settings" element={<AgencySettings />} />
-                  </Route>
                   {/* PA1: the platform realm is a third, fully separate front
                       door. `/admin` never accepts a personal or agency session. */}
                   <Route

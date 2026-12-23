@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,9 +8,13 @@ import { api } from "@/services/api";
 export function JourneyConfirmationCard({
   tripId,
   isOwner,
+  isFellowship,
+  canCreate,
 }: {
   tripId: string;
   isOwner: boolean;
+  isFellowship: boolean;
+  canCreate: boolean;
 }) {
   const navigate = useNavigate();
   const [confirmed, setConfirmed] = useState<boolean>(true);
@@ -49,8 +53,8 @@ export function JourneyConfirmationCard({
       setSavedCount(res.confirmedCount);
       setHasMine(true);
       toast.success("Saved privately. Only you can see your memory note.");
-    } catch (err: any) {
-      toast.error(err.message || "Could not save your confirmation.");
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Could not save your confirmation.");
     } finally {
       setBusy(false);
     }
@@ -65,10 +69,10 @@ export function JourneyConfirmationCard({
           ? crypto.randomUUID()
           : `repeat-${Date.now()}`;
       const res = await api.createRepeatIdea(tripId, attempt);
-      toast.success("Created a fresh private draft with no inherited members or balances.");
-      navigate("/dashboard", { state: { ideaId: res.id } });
-    } catch (err: any) {
-      toast.error(err.message || "Could not start a repeat idea.");
+      toast.success("Your new draft is private. Invite your travel partners when you’re ready.");
+      navigate(`/fellowships/${res.id}/edit`);
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Could not start a repeat idea.");
     } finally {
       setRepeating(false);
     }
@@ -114,12 +118,30 @@ export function JourneyConfirmationCard({
         <Button size="sm" disabled={busy} onClick={() => void save()}>
           {busy ? "Saving…" : hasMine ? "Update private record" : "Save private record"}
         </Button>
-        {isOwner && (
-          <Button size="sm" variant="outline" disabled={repeating} onClick={() => void repeat()}>
-            {repeating ? "Creating…" : "Plan a fresh repeat idea"}
-          </Button>
-        )}
       </div>
+      {(isFellowship || (isOwner && canCreate)) && (
+        <div className="space-y-3 border-t pt-4">
+          <h3 className="font-display text-xl font-semibold">{isFellowship ? "Travel together again" : "Plan another trip"}</h3>
+          <p className="text-sm text-muted-foreground">
+            {isFellowship && "Catch up in your group chat and see who’s up for another journey. "}
+            {canCreate && "Each new fellowship starts privately. You choose who to invite."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {isFellowship && (
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/fellowships/${tripId}/chat`}>Reconnect in group chat</Link>
+              </Button>
+            )}
+            {canCreate && (isOwner ? (
+              <Button size="sm" disabled={repeating} onClick={() => void repeat()}>
+                {repeating ? "Creating…" : "Plan a return trip"}
+              </Button>
+            ) : (
+              <Button size="sm" asChild><Link to="/fellowships/new">Start a new fellowship</Link></Button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
