@@ -21,6 +21,12 @@ import { isRevConflict, toastConflict } from "@/lib/conflicts";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
 
+const JourneyConfirmationCard = lazy(() =>
+  import("@/components/fellowship/JourneyConfirmationCard").then((module) => ({
+    default: module.JourneyConfirmationCard,
+  }))
+);
+
 const PrivatePlanRecruitmentDialog = lazy(() =>
   import("@/components/fellowship/PrivatePlanRecruitmentDialog").then((module) => ({
     default: module.PrivatePlanRecruitmentDialog,
@@ -672,6 +678,13 @@ const Dashboard: React.FC = () => {
                 onBackToList={() => setSelectedTrip(null)}
                 onNewPlan={() => navigate(selectedTrip.fellowship ? `/fellowships/${selectedTrip._id}/plan` : "/plan")}
               />
+              {selectedTrip.status === "completed" &&
+                !selectedTrip.cancelledAt &&
+                selectedTrip.workspace !== "agency" && (
+                  <Suspense fallback={null}>
+                    <JourneyConfirmationCard tripId={selectedTrip._id} isOwner={access.isOwner} />
+                  </Suspense>
+                )}
               {!selectedTrip.fellowship &&
                 selectedTrip.workspace !== "agency" &&
                 access.isOwner &&

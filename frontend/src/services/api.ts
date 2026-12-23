@@ -2552,6 +2552,33 @@ class ApiClient {
     });
   }
 
+  /** Phase 27: private per-member journey confirmation & repeat idea creation. */
+  getJourneyConfirmation(id: string) {
+    return this.request<{
+      confirmedCount: number;
+      qualified: boolean;
+      mine: { confirmed: boolean; note: string; confirmedAt: string } | null;
+    }>(`/api/itinerary/${encodeURIComponent(id)}/journey-confirmation`);
+  }
+
+  saveJourneyConfirmation(id: string, input: { confirmed: boolean; note?: string }) {
+    return this.request<{
+      confirmedCount: number;
+      qualified: boolean;
+      mine: { confirmed: boolean; note: string; confirmedAt: string } | null;
+    }>(`/api/itinerary/${encodeURIComponent(id)}/journey-confirmation`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  }
+
+  createRepeatIdea(id: string, attempt: string) {
+    return this.request<{ id: string; rev: number }>(
+      `/api/itinerary/${encodeURIComponent(id)}/repeat-idea`,
+      { method: 'POST', body: JSON.stringify({ attempt }) }
+    );
+  }
+
   /** Phase 26: cancel a trip, closing recruitment while keeping members and balances intact. */
   async cancelTrip(
     id: string,

@@ -201,6 +201,9 @@ test('guards declare the expected minimum roles (spot checks)', () => {
   assert.equal(minimumFor('POST', '/:id/share'), 'owner');
   assert.equal(minimumFor('POST', '/:id/fellowship/enable'), 'owner');
   assert.equal(minimumFor('POST', '/:id/cancel'), 'owner');
+  assert.equal(minimumFor('GET', '/:id/journey-confirmation'), 'viewer');
+  assert.equal(minimumFor('PUT', '/:id/journey-confirmation'), 'viewer');
+  assert.equal(minimumFor('POST', '/:id/repeat-idea'), 'owner');
   assert.equal(minimumFor('PUT', '/:id/expenses/:expenseId'), 'editor');
   assert.equal(minimumFor('PUT', '/:id/participants'), 'editor');
   // Sprint E2 — members & invites.

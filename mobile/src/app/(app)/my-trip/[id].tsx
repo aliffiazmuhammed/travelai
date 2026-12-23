@@ -11,6 +11,7 @@ import { fetchReadState } from '@/api/discussion';
 import { fetchJoinQueue } from '@/api/people';
 import { fetchMyTrip, type TripItinerary } from '@/api/trips';
 import { FellowshipGroupCard } from '@/components/FellowshipGroupCard';
+import { JourneyConfirmationSection } from '@/components/JourneyConfirmationSection';
 import { DayCard } from '@/components/trip/DayPlan';
 import { GoodToKnowRow } from '@/components/trip/GoodToKnow';
 import { baseAmountOf, formatMoney } from '@/lib/expenses';
@@ -322,6 +323,9 @@ export default function MyTripScreen() {
             </Card>
           ) : null}
           {trip.fellowship ? <FellowshipGroupCard trip={trip} compact /> : null}
+          {trip.status === 'completed' && !trip.cancelledAt && trip.workspace !== 'agency' ? (
+            <JourneyConfirmationSection tripId={trip._id} isOwner={isOwner} />
+          ) : null}
 
           {highlights.length > 0 ? (
             <Card style={styles.highlights}>

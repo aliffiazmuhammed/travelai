@@ -480,14 +480,18 @@ Roadmap §§2, 4, 8–9 · Run a controlled pilot and decide whether to expand.
 
 ### PR 27 — Record a journey and invite again
 
+[Issue #14](https://github.com/aliffiazmuhammed/travelai/issues/14) · Implemented locally on `codex/27-journey-confirmations`, awaiting PR/merge
+
 **M** · Depends on 26 · Verify **BWM**  
 **Code** — TripMedia.ts, services/tripMedia, Dashboard.tsx, mobile trips.tsx
 
-- [ ] Offer private memories and voluntary travel confirmations, deduplicated per member and journey.
-- [ ] Create a fresh private idea for a repeat journey with explicit new invitations.
-- [ ] **Acceptance** — Two independent confirmations including a discovery joiner qualify once. No inherited members, chats, balances or public recap.
+- [x] Offer private memories and voluntary travel confirmations, deduplicated per member and journey.
+- [x] Create a fresh private idea for a repeat journey with explicit new invitations.
+- [x] **Acceptance** — Two independent confirmations including a discovery joiner qualify once. No inherited members, chats, balances or public recap.
 
 **Watch for** — Do not turn attendance into public ratings.
+
+**Verification and rollback.** All backend tests (including `journeyOutcome.test.ts`), the isolated MongoDB fellowship journey, backend build, frontend typecheck, production build, bundle budgets (`dashboard JS: 954.2 KiB / 960.0 KiB`), `typecheck:mobile`, and 6 mobile fellowship tests passed. Manual browser and Expo walkthroughs were not run in this session. `JourneyConfirmation` stores voluntary private per-member confirmations with a unique `(tripId, userId)` index and server-derived `joinedViaDiscovery` flag; private memory notes are never exposed to other members or turned into public ratings. `POST /api/itinerary/:id/repeat-idea` creates a fresh private owner-only idea draft with zero inherited members, chat, balances, recruitment state or public recap. To roll back, revert the new collection/routes and confirmation cards; existing trips remain unaffected.
 
 ### PR 28 — Measure the discovery and conversation funnel
 

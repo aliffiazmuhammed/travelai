@@ -685,6 +685,61 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await fetch(endpoint + '/' + ctId)).status, 404);
   await Trip.collection.deleteOne({ _id: cancelTripDoc._id });
 
+  // Phase 27: voluntary deduplicated journey confirmations + fresh private repeat idea.
+  const doneTrip = await Trip.create({
+    userId: host, title: 'Coorg Completed', status: 'completed',
+    visibility: 'private', isPublic: false,
+    fellowship: { destination: 'Coorg', capacity: 4, introduction: 'Completed walk', month: '2026-10' },
+    tripDetails: { trip_title: 'Coorg Completed', duration_days: 2, day_by_day_itinerary: [] },
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }],
+    participants: [{ name: 'Host', isMe: true }, { name: 'Joiner' }],
+    expenses: [{ label: 'Cabin', category: 'accommodation', amount: 3000, currency: 'INR', amountInBase: 3000, exchangeRate: 1, splitMode: 'none', shares: [] }],
+  });
+  const dtId = String(doneTrip._id);
+  await TripJoinRequest.create({
+    tripId: doneTrip._id, requesterId: applicant, message: 'Joining!',
+    source: 'fellowship', status: 'approved',
+  });
+  const putConfirm = (who: keyof typeof identities, body: object) => {
+    const token = signRealmToken({ userId: String(identities[who]), realm: 'personal', tokenVersion: 0 });
+    return fetch(base + '/' + dtId + '/journey-confirmation', {
+      method: 'PUT',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  };
+  assert.equal((await putConfirm('outsider', { confirmed: true })).status, 404);
+  const hostConfirm = await (await putConfirm('host', { confirmed: true, note: 'Host private memory' })).json() as any;
+  assert.equal(hostConfirm.confirmedCount, 1);
+  assert.equal(hostConfirm.qualified, false);
+  // Repeating the same member's confirmation updates in place (deduplicated).
+  const hostAgain = await (await putConfirm('host', { confirmed: true, note: 'Updated host note' })).json() as any;
+  assert.equal(hostAgain.confirmedCount, 1);
+  const joinerConfirm = await (await putConfirm('applicant', { confirmed: true, note: 'Joiner private memory' })).json() as any;
+  assert.equal(joinerConfirm.confirmedCount, 2);
+  assert.equal(joinerConfirm.qualified, true);
+  assert.equal(joinerConfirm.mine.note, 'Joiner private memory');
+  // Host's private memory is never exposed to the joiner.
+  assert.doesNotMatch(JSON.stringify(joinerConfirm), /Updated host note/);
+  // Repeat idea creates a brand-new private owner-only draft with zero inherited state.
+  const repeatAttempt = randomUUID();
+  const repeatRes = await fetch(base + '/' + dtId + '/repeat-idea', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + ownerToken, 'content-type': 'application/json' },
+    body: JSON.stringify({ attempt: repeatAttempt }),
+  });
+  assert.equal(repeatRes.status, 201);
+  const repeated = await repeatRes.json() as { id: string; rev: number };
+  assert.notEqual(repeated.id, dtId);
+  const repeatDoc = await Trip.findById(repeated.id).orFail();
+  assert.equal(repeatDoc.isIdeaDraft, true);
+  assert.equal(repeatDoc.visibility, 'private');
+  assert.equal(repeatDoc.members.length, 1);
+  assert.equal(repeatDoc.expenses.length, 0);
+  assert.equal(repeatDoc.recruitment, undefined);
+  await Trip.collection.deleteOne({ _id: repeatDoc._id });
+  await Trip.collection.deleteOne({ _id: doneTrip._id });
+
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

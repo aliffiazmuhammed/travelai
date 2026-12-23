@@ -3,6 +3,13 @@ import { applyManualPlan, manualPlanSchema } from '../services/itinerary/manualP
 import { aiProposalSchema, generateAiProposal } from '../services/itinerary/aiProposal.js';
 import { enablePlanRecruitment, enablePlanRecruitmentSchema } from '../services/invitations.js';
 import { cancelTrip, cancelTripSchema } from '../services/itinerary/tripLifecycle.js';
+import {
+  createRepeatFellowshipIdea,
+  getJourneyOutcome,
+  journeyConfirmationSchema,
+  recordJourneyConfirmation,
+  repeatIdeaSchema,
+} from '../services/itinerary/journeyOutcome.js';
 import { isAbortError } from '../services/ai/generationGuard.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
@@ -341,6 +348,36 @@ router.post(
   protectSession,
   requireTripRole('owner', { allowIdea: true }),
   postBlockJoinRequester
+);
+
+router.get(
+  '/:id/journey-confirmation',
+  protectSession,
+  requireTripRole('viewer', { allowIdea: true }),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.status(200).json(await getJourneyOutcome(String(trip._id), String(req.userId)));
+  })
+);
+router.put(
+  '/:id/journey-confirmation',
+  protectSession,
+  requireTripRole('viewer', { allowIdea: true }),
+  validate(journeyConfirmationSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.status(200).json(await recordJourneyConfirmation(trip, String(req.userId), req.body));
+  })
+);
+router.post(
+  '/:id/repeat-idea',
+  protectSession,
+  requireTripRole('owner', { allowIdea: true }),
+  validate(repeatIdeaSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip } = tripContext(req);
+    res.status(201).json(await createRepeatFellowshipIdea(trip, String(req.userId), req.body.attempt));
+  })
 );
 
 router.post(

@@ -154,3 +154,33 @@ export function setFellowshipRecruitment(
     body: { baseRev, action },
   });
 }
+
+export interface JourneyConfirmationState {
+  confirmedCount: number;
+  qualified: boolean;
+  mine: { confirmed: boolean; note: string; confirmedAt: string } | null;
+}
+
+export function fetchJourneyConfirmation(tripId: string): Promise<JourneyConfirmationState> {
+  return apiRequest(`/itinerary/${encodeURIComponent(tripId)}/journey-confirmation`);
+}
+
+export function saveJourneyConfirmation(
+  tripId: string,
+  input: { confirmed: boolean; note?: string }
+): Promise<JourneyConfirmationState> {
+  return apiRequest(`/itinerary/${encodeURIComponent(tripId)}/journey-confirmation`, {
+    method: 'PUT',
+    body: input,
+  });
+}
+
+export function createRepeatIdea(
+  tripId: string,
+  attempt: string
+): Promise<{ id: string; rev: number }> {
+  return apiRequest(`/itinerary/${encodeURIComponent(tripId)}/repeat-idea`, {
+    method: 'POST',
+    body: { attempt },
+  });
+}
