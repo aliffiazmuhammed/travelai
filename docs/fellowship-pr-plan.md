@@ -573,3 +573,9 @@ Roadmap §7 · Only schedule if the pilot shows groups want paid help.
 **Watch for** — Do not share roster, contact details or exact logistics by default.
 
 **Verification and rollback.** Full `npm run test:backend` initially passed 1,194/1,195 (only `routerCoverage.test.ts` flagged `protectPersonal` on the new routes); after switching both routes to `protectSession` and pointing duration calculation at `tripDetails.day_by_day_itinerary`, the focused re-run of `routerCoverage.test.ts` and `groupHelp.test.ts` passed 14/14. Backend build, frontend typecheck, production build, and `ui:budget` (`dashboard JS: 956.4 KiB / 960.0 KiB`) all passed. Manual browser walkthrough was not run in this session. `GET /api/itinerary/:id/agency-brief` and `POST /api/itinerary/:id/agency-help` (owner/editor via `requireTripRole('editor', { allowIdea: true })`, blocking `workspace === 'agency'`) require explicit `confirmShare: true`, cap selection at 3 published directory providers, exclude roster/contacts/chat/day-by-day itinerary by default, sanitize email/phone patterns from titles, and reuse `submitAgencyEnquiry` with zero `tripId` or membership linkage. `GroupHelpDialog.tsx` is lazy-loaded from `Dashboard.tsx` and links sent requests to `/enquiries` and `/proposals`. To roll back, revert the two itinerary routes, `groupHelp.ts`, and `GroupHelpDialog.tsx`; existing enquiries and trips are unaffected.
+
+---
+
+### M8 Stabilisation · Reconciliation
+
+See [fellowship-pr-reconciliation.md](./fellowship-pr-reconciliation.md) (Issue #26 / Phase 33) for the full branch-to-PR topology audit, `main` ancestry check, full-stack regression results (1,195 backend tests, isolated MongoDB fellowship journey, 9 frontend tests, 6 mobile tests, `ui:budget` pass), and ready-to-run `gh pr create` commands for Phases 20–32.
