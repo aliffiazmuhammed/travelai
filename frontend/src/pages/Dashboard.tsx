@@ -82,7 +82,7 @@ const Dashboard: React.FC = () => {
       // Preserve the open idea across reloads, but only while it is still in
       // the current account's library. Never render a cached private record.
       const ideaId = location.state?.ideaId;
-      const idea = data.find((row) => row.isIdeaDraft && row._id === ideaId);
+      const idea = data.find((row) => (row.isIdeaDraft || row.fellowship) && row._id === ideaId);
       if (idea) {
         await handleSelectTrip(idea);
         return;
@@ -213,10 +213,10 @@ const Dashboard: React.FC = () => {
       setSelectedTrip((prev) => {
         if (!prev || prev._id.startsWith("temp-")) return prev;
         const fresh = data.find((t) => t._id === prev._id);
-        if (!fresh) return prev.isIdeaDraft ? null : prev;
+        if (!fresh) return (prev.isIdeaDraft || prev.fellowship) ? null : prev;
         return {
           ...prev,
-          ...(prev.isIdeaDraft && { confirmedDatePolls: fresh.confirmedDatePolls, endDate: fresh.endDate, recruitment: fresh.recruitment, fellowship: fresh.fellowship,
+          ...((prev.isIdeaDraft || prev.fellowship) && { confirmedDatePolls: fresh.confirmedDatePolls, endDate: fresh.endDate, recruitment: fresh.recruitment, fellowship: fresh.fellowship,
             invitationExpiresAt: fresh.invitationExpiresAt, renewalReminderAt: fresh.renewalReminderAt }),
           rev: typeof fresh.rev === "number" ? fresh.rev : prev.rev,
           role: fresh.role ?? prev.role,
@@ -343,13 +343,17 @@ const Dashboard: React.FC = () => {
   };
 
   // Save Changes Handler for edited itinerary details
-  const handleSaveTrip = async (updatedDetails: ItineraryData) => {
+  const handleSaveTrip = async (updatedDetails: ItineraryData, baseRev?: number) => {
     if (!selectedTrip || selectedTrip._id.startsWith("temp-")) return;
     try {
       setIsSaving(true);
       // M7.2: editors save content through the editor-ranked endpoint; the
       // owner-only `PUT /:id` remains reserved for title/status changes.
-      const updated = await api.saveTripItinerary(selectedTrip._id, updatedDetails);
+      const updated = await api.saveTripItinerary(
+        selectedTrip._id,
+        updatedDetails,
+        baseRev ?? selectedTrip.rev
+      );
       setSelectedTrip(updated);
       setTrips((prev) =>
         prev.map((t) => (t._id === updated._id ? updated : t))
@@ -529,6 +533,9 @@ const Dashboard: React.FC = () => {
                 {selectedTrip.fellowship && (
                   <Button asChild className="mr-3"><Link to={"/fellowships/" + selectedTrip._id + "/chat"}>{selectedTrip.confirmedDatePolls?.length ? "Open group chat" : "Discuss dates in group chat"}</Link></Button>
                 )}
+                {access.canEdit && (
+                  <Button asChild variant="outline" className="mr-3"><Link to={`/fellowships/${selectedTrip._id}/plan`}>Create manual itinerary</Link></Button>
+                )}
                 {selectedTrip.role === "owner" && selectedTrip.fellowship && (
                   <>
                   <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
@@ -551,46 +558,90 @@ const Dashboard: React.FC = () => {
                 }}>{journeysEnabled ? "Back to my journeys" : "Back to my trips"}</Button>
               </section>
             ) : (
-            <ItineraryDisplay
-              startAtJoinRequests={openJoinQueue}
-              onJoinRequestsChanged={refreshTripsQuietly}
-              data={selectedTrip.tripDetails}
-              tripId={selectedTrip._id}
-              status={selectedTrip.status || "planned"}
-              version={selectedTrip.version}
-              hasEdited={selectedTrip.hasEdited}
-              shareId={selectedTrip.shareId}
-              onShareIdChange={handleShareIdChange}
-              publication={{
-                visibility: selectedTrip.visibility ?? "private",
-                publishedAt: selectedTrip.publishedAt ?? null,
-                gallery: selectedTrip.gallery,
-                startDate: selectedTrip.startDate,
-                endDate: selectedTrip.endDate,
-                destination: selectedTrip.generationMeta?.request?.destination,
-                durationDays: selectedTrip.tripDetails?.duration_days,
-                moderation: selectedTrip.moderation,
-              }}
-              onPublicationChange={handlePublicationChange}
-              role={access.role ?? undefined}
-              members={selectedTrip.members}
-              currentUserId={user?._id}
-              onStatusChange={access.isOwner ? handleStatusChange : undefined}
-              onSave={access.canEdit ? handleSaveTrip : undefined}
-              canRate={access.isOwner}
-              isSaving={isSaving}
-              onTripUpdated={handleTripUpdated}
-              feedback={selectedTrip.feedback}
-              generationMeta={selectedTrip.generationMeta}
-              expenses={selectedTrip.expenses}
-              participants={selectedTrip.participants}
-              finance={selectedTrip.finance}
-              customRoutes={selectedTrip.customRoutes}
-              startDate={selectedTrip.startDate}
-              onFeedbackSubmitted={handleFeedbackSubmitted}
-              onBackToList={() => setSelectedTrip(null)}
-              onNewPlan={() => navigate("/plan")}
-            />
+            <div className="space-y-6">
+              {selectedTrip.fellowship && (
+                <section className="space-y-3 rounded-2xl border bg-card p-5" aria-label="Fellowship group">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Private fellowship plan · Only members can see this itinerary</p>
+                      <p className="text-sm font-medium">
+                        {selectedTrip.confirmedDatePolls?.length && selectedTrip.startDate && selectedTrip.endDate
+                          ? `Agreed dates: ${selectedTrip.startDate.slice(0, 10)} to ${selectedTrip.endDate.slice(0, 10)}`
+                          : selectedTrip.startDate && selectedTrip.endDate
+                            ? `Planned dates: ${selectedTrip.startDate.slice(0, 10)} to ${selectedTrip.endDate.slice(0, 10)}`
+                            : "Dates still flexible"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild size="sm">
+                        <Link to={`/fellowships/${selectedTrip._id}/chat`}>Open group chat</Link>
+                      </Button>
+                      {access.canEdit && (
+                        <Button asChild size="sm" variant="outline">
+                          <Link to={`/fellowships/${selectedTrip._id}/plan`}>Plan details</Link>
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {selectedTrip.role === "owner" && (
+                    <>
+                      <IntroductionQueue key={selectedTrip._id} trip={selectedTrip}
+                        enabled={!!creation.data?.recruitment} onDecision={async () => {
+                          await refreshTripsQuietly();
+                          const updated = await api.getTrip(selectedTrip._id, true);
+                          setSelectedTrip(prev => prev?._id === updated._id ? updated : prev);
+                        }} />
+                      <RecruitmentControls key={"controls-" + selectedTrip._id} trip={selectedTrip}
+                        enabled={!!creation.data?.recruitment}
+                        onChange={patch => setSelectedTrip(prev => prev?._id === selectedTrip._id ? { ...prev, ...patch } : prev)} />
+                    </>
+                  )}
+                </section>
+              )}
+              <ItineraryDisplay
+                startAtJoinRequests={openJoinQueue}
+                onJoinRequestsChanged={refreshTripsQuietly}
+                data={selectedTrip.tripDetails}
+                tripId={selectedTrip._id}
+                tripRevision={selectedTrip.rev}
+                fellowshipTrip={Boolean(selectedTrip.fellowship)}
+                status={selectedTrip.status || "planned"}
+                version={selectedTrip.version}
+                hasEdited={selectedTrip.hasEdited}
+                shareId={selectedTrip.shareId}
+                onShareIdChange={handleShareIdChange}
+                publication={{
+                  visibility: selectedTrip.visibility ?? "private",
+                  publishedAt: selectedTrip.publishedAt ?? null,
+                  gallery: selectedTrip.gallery,
+                  startDate: selectedTrip.startDate,
+                  endDate: selectedTrip.endDate,
+                  destination: selectedTrip.generationMeta?.request?.destination,
+                  durationDays: selectedTrip.tripDetails?.duration_days,
+                  moderation: selectedTrip.moderation,
+                }}
+                onPublicationChange={handlePublicationChange}
+                role={access.role ?? undefined}
+                members={selectedTrip.members}
+                currentUserId={user?._id}
+                onStatusChange={access.isOwner ? handleStatusChange : undefined}
+                onSave={access.canEdit ? handleSaveTrip : undefined}
+                canRate={access.isOwner && !selectedTrip.fellowship}
+                isSaving={isSaving}
+                onTripUpdated={handleTripUpdated}
+                feedback={selectedTrip.feedback}
+                generationMeta={selectedTrip.generationMeta}
+                expenses={selectedTrip.expenses}
+                participants={selectedTrip.participants}
+                finance={selectedTrip.finance}
+                customRoutes={selectedTrip.customRoutes}
+                startDate={selectedTrip.startDate}
+                endDate={selectedTrip.endDate}
+                onFeedbackSubmitted={handleFeedbackSubmitted}
+                onBackToList={() => setSelectedTrip(null)}
+                onNewPlan={() => navigate(selectedTrip.fellowship ? `/fellowships/${selectedTrip._id}/plan` : "/plan")}
+              />
+            </div>
             )}
           </div>
         ) : (

@@ -316,7 +316,7 @@ export async function getJoinRequestState(
       .sort({ createdAt: -1, _id: -1 });
     if (!receipt) throw new AppError('Trip not found.', 404);
     if (receipt.status === 'approved') {
-      const member = await Trip.exists({ _id: tripId, isDeleted: false, isIdeaDraft: true, 'members.userId': requesterId });
+      const member = await Trip.exists({ _id: tripId, isDeleted: false, fellowship: { $exists: true }, 'members.userId': requesterId });
       return { request: projectRequest(receipt), isOwner: false, isMember: !!member, joinable: false };
     }
     if (receipt.status === 'pending') {
@@ -379,7 +379,7 @@ export async function countPendingJoinRequests(tripIds: Types.ObjectId[]): Promi
 
 /** Pending queue, oldest first, with the requester's public identity. */
 export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
-  if (trip.isIdeaDraft && (trip.recruitment === 'closed' || expired(trip))) {
+  if ((trip.isIdeaDraft || trip.fellowship) && (trip.recruitment === 'closed' || expired(trip))) {
     await closeIntroductions(String(trip._id), trip.recruitmentRound ?? 0);
   }
   const pending = await TripJoinRequest.find({
@@ -390,7 +390,7 @@ export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
     .limit(100);
 
   const requests = (await Promise.all(pending.map(reconcileClaim))).filter(row => row.status === 'pending');
-  const people = await requesterMap(requests.map((row) => String(row.requesterId)), !!trip.isIdeaDraft);
+  const people = await requesterMap(requests.map((row) => String(row.requesterId)), !!(trip.isIdeaDraft || trip.fellowship));
   return requests.map((request) => ({
     ...projectRequest(request),
     ...(people.get(String(request.requesterId))
@@ -614,7 +614,7 @@ export async function blockUser(
 
   // A fellowship block works in both directions. Fence any roster write
   // already in progress before closing the affected pending introductions.
-  const groups = await Trip.find({ isIdeaDraft: true, workspace: 'personal',
+  const groups = await Trip.find({ fellowship: { $exists: true }, workspace: 'personal',
     members: { $elemMatch: { userId: { $in: [blockerId, blockedId] }, role: 'owner' } },
   }).select('_id members').lean();
   for (const owner of [blockerId, blockedId]) {

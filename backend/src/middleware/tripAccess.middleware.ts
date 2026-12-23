@@ -63,6 +63,8 @@ export interface TripGuardOptions {
   allowIdea?: boolean;
   /** Load `versions` too (the field is `select: false`). */
   withVersions?: boolean;
+  /** Let an exact `attemptId` replay bypass the middleware rev gate so the service can verify digest and return the saved trip. */
+  allowManualPlanReplay?: boolean;
   revMode?: RevMode;
   /**
    * Allow a soft-deleted trip through. Reserved for the trash routes; every
@@ -151,10 +153,14 @@ export function requireTripRole(
     }
 
     const includeDeleted = options.includeDeleted === true || options.onlyDeleted === true;
+    const extraSelect = [
+      options.withVersions ? '+versions' : '',
+      options.allowManualPlanReplay ? '+manualPlanAttempt' : '',
+    ].filter(Boolean).join(' ');
     const trip = await Trip.findOne({
       _id: String(req.params.id),
       ...(includeDeleted ? {} : { isDeleted: { $ne: true } }),
-    }).select(options.withVersions ? '+versions' : '');
+    }).select(extraSelect);
 
     if (trip?.isIdeaDraft && (!options.allowIdea || req.query?.ideas !== '1' || trip.workspace !== 'personal')) {
       throw new AppError('Trip not found', 404);
@@ -248,7 +254,16 @@ export function requireTripRole(
         });
       }
 
-      if (baseRev !== undefined && Number(trip.rev ?? 1) !== baseRev) {
+      const isManualPlanReplay =
+        options.allowManualPlanReplay === true &&
+        typeof req.body?.attemptId === 'string' &&
+        req.body.attemptId.length > 0 &&
+        trip.manualPlanAttempt?.id === req.body.attemptId &&
+        baseRev !== undefined &&
+        Number(trip.manualPlanAttempt?.rev) === baseRev + 1 &&
+        Number(trip.rev ?? 1) === baseRev + 1;
+
+      if (baseRev !== undefined && Number(trip.rev ?? 1) !== baseRev && !isManualPlanReplay) {
         return res.status(409).json({
           success: false,
           code: 'REV_CONFLICT',

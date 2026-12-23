@@ -15,7 +15,7 @@ export const dateDecisionSchema = z.object({
 
 export async function confirmDates(trip: ITrip, actor: string, pollId: string,
   input: z.infer<typeof dateDecisionSchema>) {
-  if (!trip.isIdeaDraft || !trip.fellowship || trip.workspace !== 'personal') {
+  if (!trip.fellowship || trip.workspace !== 'personal') {
     throw new AppError('Group unavailable.', 404);
   }
   const poll = await loadTripPoll(String(trip._id), pollId);
@@ -38,7 +38,7 @@ export async function confirmDates(trip: ITrip, actor: string, pollId: string,
     window.invitationExpiresAt = trip.invitationExpiresAt;
   }
   const updated = await Trip.findOneAndUpdate({
-    _id: trip._id, rev: baseRev, workspace: 'personal', isIdeaDraft: true, isDeleted: false,
+    _id: trip._id, rev: baseRev, workspace: 'personal', fellowship: { $exists: true }, isDeleted: false,
     members: { $elemMatch: { userId: actor, role: { $in: ['owner', 'editor'] } } },
     confirmedDatePolls: { $ne: String(poll._id) },
   }, {

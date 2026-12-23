@@ -1,4 +1,5 @@
 import { confirmDates, dateDecisionSchema } from '../services/collab/dateDecision.js';
+import { applyManualPlan, manualPlanSchema } from '../services/itinerary/manualPlan.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import type { AuthenticatedRequest } from '../types/index.js';
 import { Router } from 'express';
@@ -234,6 +235,25 @@ router.put(
   requireTripRole('editor', { withVersions: true, revMode: 'required' }),
   validate(saveItinerarySchema),
   saveTripItinerary
+);
+
+// Phase 20: apply the first manual itinerary (blank or drafted) to an existing
+// fellowship or draft trip without changing trip ID, members, visibility, chat
+// history or decisions. Accepts `?ideas=1` while the trip is still an idea draft.
+router.put(
+  '/:id/plan',
+  protectSession,
+  requireTripRole('editor', {
+    allowIdea: true,
+    withVersions: true,
+    revMode: 'required',
+    allowManualPlanReplay: true,
+  }),
+  validate(manualPlanSchema),
+  catchAsync(async (req: AuthenticatedRequest, res) => {
+    const { trip, role } = tripContext(req);
+    res.status(200).json(await applyManualPlan(trip, String(req.userId), role, req.body));
+  })
 );
 
 // Duplicating only needs read access; the copy becomes the caller's own trip.

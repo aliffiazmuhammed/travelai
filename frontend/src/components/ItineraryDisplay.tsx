@@ -162,6 +162,8 @@ interface ItineraryDisplayProps {
   /** A2: agency trips hide ownership transfer; staff never "leave" a tenant trip. */
   agencyTrip?: boolean;
   agencyStaff?: boolean;
+  /** Phase 20: fellowship plans keep private sharing and hide empty map/cost views. */
+  fellowshipTrip?: boolean;
   /**
    * PA0: which account realm owns this trip's E2EE chat identity. Agency trips
    * pass `agency` so device keys are stored per tenant and published to
@@ -304,6 +306,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   onPublicationChange,
   agencyTrip = false,
   agencyStaff = false,
+  fellowshipTrip = false,
   chatRealm = "personal",
   chatIdentityScope,
   publicView = false,
@@ -859,7 +862,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
       ...safeData,
       day_by_day_itinerary: itinerary,
     };
-    await onSave(updatedDetails);
+    await onSave(updatedDetails, tripRevision);
     setHasUnsavedChanges(false);
   };
 
@@ -890,14 +893,14 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
       return;
     }
     const timer = setTimeout(() => {
-      onSave({ ...safeData, day_by_day_itinerary: itinerary })
+      onSave({ ...safeData, day_by_day_itinerary: itinerary }, tripRevision)
         .then(() => setHasUnsavedChanges(false))
         .catch(() => {
           /* Error toast is raised by the parent save handler */
         });
     }, AUTOSAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [hasUnsavedChanges, itinerary, autoSaveEnabled, onSave, isSaving, isPersisting, data, safeData, agencyTrip, agencySaving, agencySaveError, flushAgencySave]);
+  }, [hasUnsavedChanges, itinerary, autoSaveEnabled, onSave, isSaving, isPersisting, data, safeData, agencyTrip, agencySaving, agencySaveError, flushAgencySave, tripRevision]);
 
   /** E4: "Reload latest" for a 409 conflict — replace local state wholesale. */
   const reloadLatest = useCallback(async () => {
@@ -1033,8 +1036,18 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
    * at 768px instead of scrolling out of sight. The trigger names the active
    * secondary view so the current tab is never hidden.
    */
+  const hasMapData =
+    itinerary.some((day) => day.activities.some((activity) => activityLatLng(activity) !== null)) ||
+    (customRoutes?.length ?? 0) > 0;
+  const hasCostData =
+    (safeData.budget_per_person ?? 0) > 0 ||
+    (safeData.budget_breakdown?.total ?? 0) > 0 ||
+    (expenses?.length ?? 0) > 0;
+  const showMap = hasMapData || (!fellowshipTrip && itinerary.length > 0);
+  const showExpenses = !publicView && (hasCostData || !fellowshipTrip);
+
   const secondaryTabs = [
-    ...(!publicView
+    ...(showExpenses
       ? [{ value: "expenses", label: "Expenses", icon: Receipt }]
       : []),
     ...(isRealTrip ? [{ value: "history", label: "History", icon: History }] : []),
@@ -1042,7 +1055,13 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
   ];
   const activeSecondary = secondaryTabs.find((tab) => tab.value === activeTab);
   const ActiveSecondaryIcon = activeSecondary?.icon ?? MoreHorizontal;
-  const needsFirstDay = agencyTrip && itinerary.length === 0;
+  const needsFirstDay = (agencyTrip || fellowshipTrip) && itinerary.length === 0;
+
+  useEffect(() => {
+    if ((!showMap && activeTab === "map") || (!showExpenses && activeTab === "expenses")) {
+      setActiveTab("timeline");
+    }
+  }, [showMap, showExpenses, activeTab]);
 
   return (
     <div className="space-y-8 animate-fade-in max-w-6xl mx-auto pb-16">
@@ -1065,7 +1084,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
           hasUnsavedChanges={hasUnsavedChanges}
           onBackToList={onBackToList}
           onNewPlan={onNewPlan}
-          hideShare={agencyTrip}
+          hideShare={agencyTrip || fellowshipTrip}
           publication={publication}
           onPublicationChange={onPublicationChange}
           onInvitePeople={showPeopleTab && isOwner && !agencyTrip ? () => setInviteOpen(true) : undefined}
@@ -1167,10 +1186,12 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
                 <span>Day Timeline</span>
               </TabsTrigger>
 
-              <TabsTrigger value="map" title="Interactive Map" className={TAB_TRIGGER_CLASS}>
-                <MapPin className="h-3.5 w-3.5" aria-hidden />
-                <span>Interactive Map</span>
-              </TabsTrigger>
+              {showMap && (
+                <TabsTrigger value="map" title="Interactive Map" className={TAB_TRIGGER_CLASS}>
+                  <MapPin className="h-3.5 w-3.5" aria-hidden />
+                  <span>Interactive Map</span>
+                </TabsTrigger>
+              )}
 
               <TabsTrigger value="stays" title="Stays & Dining" className={TAB_TRIGGER_CLASS}>
                 <Bed className="h-3.5 w-3.5" aria-hidden />
@@ -1235,7 +1256,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         <TabsContent value="timeline" className="outline-hidden animate-fade-in">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
             <div ref={timelineRef} tabIndex={-1} className="min-w-0">
-              {agencyTrip && onSave && !needsFirstDay && itinerary.length < safeData.duration_days && (
+              {(agencyTrip || fellowshipTrip) && onSave && !needsFirstDay && (fellowshipTrip || itinerary.length < safeData.duration_days) && (
                 <Button
                   type="button"
                   variant="outline"
@@ -1248,7 +1269,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
               )}
               <DayTimeline
                 itinerary={itinerary}
-                agencyEditing={agencyTrip}
+                agencyEditing={agencyTrip || fellowshipTrip}
                 focusDay={focusDay}
                 tripId={tripId}
                 onUpdateItinerary={onSave ? handleUpdateItinerary : undefined}
@@ -1260,12 +1281,14 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
                 onSuggestAlternative={isRealTrip && Boolean(onSave) ? openDayAlternative : undefined}
                 alternativeLoadingDay={alternativeLoading ? alternativeDay : null}
                 commentCounts={showDiscussion ? commentsController.state.dayCounts : undefined}
+                onAddFirstDay={onSave ? addAgencyDay : undefined}
               />
             </div>
 
             {/* Rail: the day route plus who is coming. Desktop only — the same
                 map and roster live in their own tabs on smaller screens. */}
             <aside className="hidden space-y-4 xl:block" aria-label="Trip at a glance">
+              {showMap && (
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-start justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
@@ -1304,6 +1327,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
                   )}
                 </div>
               </section>
+              )}
 
               {showPeopleTab && (
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -1391,6 +1415,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
         </TabsContent>
 
         {/* TAB 2: Interactive Map View */}
+        {showMap && (
         <TabsContent value="map" className="outline-hidden animate-fade-in space-y-4">
           {isRealTrip && routing && (
             <WeatherRoutingCard
@@ -1430,6 +1455,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
             />
           </Suspense>
         </TabsContent>
+        )}
 
         {/* TAB 3: Stays & Culinary Hotspots View */}
         <TabsContent value="stays" className="outline-hidden animate-fade-in">
@@ -1453,7 +1479,7 @@ const ItineraryDisplay: React.FC<ItineraryDisplayProps> = ({
 
         {/* TAB 5: Expense Tracker View — the private budget never reaches a
             share link, so the tab does not exist in the public view. */}
-        {!publicView && (
+        {showExpenses && (
           <TabsContent value="expenses" className="outline-hidden animate-fade-in">
             <Suspense
               fallback={

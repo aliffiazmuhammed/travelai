@@ -14,6 +14,8 @@ export const errorHandler = (
       error: err.message,
       message: err.message,
       ...(err.code ? { code: err.code } : {}),
+      ...((err as any).currentRev !== undefined ? { currentRev: (err as any).currentRev } : {}),
+      ...((err as any).updatedAt !== undefined ? { updatedAt: (err as any).updatedAt } : {}),
     });
   }
 

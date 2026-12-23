@@ -13,7 +13,7 @@ const missing = () => new AppError('Invitation unavailable.', 404);
 const changed = () => new AppError('This idea changed. Reopen it from My trips.', 409);
 
 export const eligibleInvitation = {
-  workspace: 'personal', agencyId: null, isDeleted: false, isIdeaDraft: true,
+  workspace: 'personal', agencyId: null, isDeleted: false, fellowship: { $exists: true },
   status: 'draft', visibility: 'private', isPublic: false, shareId: null,
   'moderation.hiddenAt': null,
 };
@@ -129,7 +129,7 @@ export async function setRecruitment(id: string, owner: string, baseRev: number,
   const open = action === 'open' || action === 'renew';
   if (!Types.ObjectId.isValid(id) || (open && !env.ENABLE_FELLOWSHIP_RECRUITMENT)) throw missing();
   // Allow a host to withdraw even during moderation or a global shutdown.
-  const owned = { _id: id, workspace: 'personal', isIdeaDraft: true, isDeleted: false,
+  const owned = { _id: id, workspace: 'personal', fellowship: { $exists: true }, isDeleted: false,
     members: { $elemMatch: { userId: owner, role: 'owner' } } };
   const trip = await Trip.findOne(owned).select('title fellowship rev recruitment startDate createdAt invitationExpiresAt').lean();
   if (!trip) throw missing();

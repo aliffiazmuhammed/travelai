@@ -2536,6 +2536,22 @@ class ApiClient {
     });
   }
 
+  /**
+   * Phase 20: apply the first manual itinerary (blank or drafted) to an
+   * existing fellowship or draft trip without replacing trip ID, members,
+   * chat history, decisions, or visibility.
+   */
+  async applyManualPlan(
+    id: string,
+    payload: import('../lib/manualPlan').ManualPlanPayload,
+    idea = false
+  ): Promise<Trip> {
+    return this.request(`/api/itinerary/${encodeURIComponent(id)}/plan${idea ? '?ideas=1' : ''}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async deleteTrip(id: string): Promise<{ success: boolean; message: string }> {
     return this.request(`/api/itinerary/${id}`, {
       method: 'DELETE',

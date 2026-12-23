@@ -363,14 +363,18 @@ Roadmap §§2, 4–6 · Decisions and planning preserve one group, one chat and 
 
 ### PR 20 — Create the first manual itinerary
 
+[Issue #7](https://github.com/aliffiazmuhammed/travelai/issues/7) · Implemented locally on `codex/20-manual-itinerary`, awaiting PR/merge
+
 **M** · Depends on 19 · Verify **BW**  
 **Code** — TripPlanner.tsx, components/wizard, ItineraryDisplay.tsx, backend/src/services/itinerary
 
-- [ ] Prefill agreed fields and support a blank plan. Apply edits to the original draft with a revision check.
-- [ ] Expose map and cost views only when useful. Test retries and concurrent edits.
-- [ ] **Acceptance** — Saving preserves trip ID, members, messages, decisions and visibility. A stale edit prompts review.
+- [x] Prefill agreed fields and support a blank plan. Apply edits to the original draft with a revision check.
+- [x] Expose map and cost views only when useful. Test retries and concurrent edits.
+- [x] **Acceptance** — Saving preserves trip ID, members, messages, decisions and visibility. A stale edit prompts review.
 
 **Watch for** — Prevent the existing create flow from silently creating a second trip.
+
+**Verification and rollback.** All 1,163 backend tests, the isolated MongoDB fellowship journey, 8 frontend fellowship tests, backend build, frontend typecheck, production build and bundle budgets passed. Manual browser walkthrough was not run in this session (no preview/browser requested); rerun against `/fellowships/:id/plan` and `/dashboard` before merging. `PUT /api/itinerary/:id/plan` preserves trip ID, members, chat, confirmed dates, recruitment state and private visibility while clearing `isIdeaDraft` so standard itinerary routes work. Fellowship-only guards key off `fellowship` instead of `isIdeaDraft` so recruitment, moderation, blocking, date confirmation, chat key rotation and host-departure safeguards remain enforced. Map and Expenses tabs/rail stay hidden on fellowship plans until coordinates, custom routes, budgets or expenses exist. To roll back, revert the API and web changes together; existing `tripDetails`, versions and `fellowship` data remain intact.
 
 ### PR 21 — Preview an optional AI itinerary
 

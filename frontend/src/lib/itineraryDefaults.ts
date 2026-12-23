@@ -80,7 +80,7 @@ export function withItineraryDefaults(
 
   return {
     trip_title: data.trip_title || "Your Trip",
-    duration_days: Number(data.duration_days) || 1,
+    duration_days: data.duration_days === 0 ? 0 : Number(data.duration_days) || 1,
     budget_per_person: Number(data.budget_per_person) || 0,
     season: data.season || "",
     group_type: data.group_type || "",

@@ -108,7 +108,7 @@ export async function setTripPublication(
     throw new AppError('Only the trip owner can publish it.', 403);
   }
 
-  if (input.published && (trip.isIdeaDraft || trip.recruitment === 'open')) {
+  if (input.published && (trip.isIdeaDraft || trip.fellowship || trip.recruitment === 'open')) {
     throw new AppError('A fellowship invitation cannot be published as a gallery trip.', 409);
   }
 

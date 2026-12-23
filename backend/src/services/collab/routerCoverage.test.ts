@@ -184,6 +184,7 @@ test('guards declare the expected minimum roles (spot checks)', () => {
   // the editor-ranked sibling route.
   assert.equal(minimumFor('PUT', '/:id'), 'owner');
   assert.equal(minimumFor('PUT', '/:id/itinerary'), 'editor');
+  assert.equal(minimumFor('PUT', '/:id/plan'), 'editor');
   assert.equal(minimumFor('DELETE', '/:id'), 'owner');
   // M7.7: restoring or permanently deleting is an owner action on a deleted row.
   assert.equal(minimumFor('POST', '/:id/restore'), 'owner');
@@ -269,6 +270,7 @@ test('version-cap routes expose history only with the versions field loaded', ()
   assert.equal(optionsFor('GET', '/:id/versions').withVersions, true);
   assert.equal(optionsFor('PUT', '/:id').withVersions, true);
   assert.equal(optionsFor('PUT', '/:id/itinerary').withVersions, true);
+  assert.equal(optionsFor('PUT', '/:id/plan').withVersions, true);
   assert.equal(optionsFor('GET', '/:id/expenses').withVersions, undefined);
 
   // M7.7: only the two trash routes opt out of the normal "deleted trips 404"
@@ -309,6 +311,7 @@ test('content-mutation routes require baseRev (E4 concurrency spot checks)', () 
   for (const [method, path] of [
     ['PUT', '/:id'],
     ['PUT', '/:id/itinerary'],
+    ['PUT', '/:id/plan'],
     ['PUT', '/:id/activities'],
     ['PUT', '/:id/activities/reorder'],
     ['PUT', '/:id/days/reorder'],

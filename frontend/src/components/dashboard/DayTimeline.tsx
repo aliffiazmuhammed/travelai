@@ -70,6 +70,8 @@ interface DayTimelineProps {
    * — clicking is left to the trip chat drawer.
    */
   commentCounts?: Record<string, number>;
+  /** Optional handler to add the first day when an itinerary starts blank. */
+  onAddFirstDay?: () => void;
 }
 
 interface DragState {
@@ -100,6 +102,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
   onSuggestAlternative,
   alternativeLoadingDay,
   commentCounts,
+  onAddFirstDay,
 }) => {
   // F6b2: day chips read `dayCounts`, whose keys are strings — normalize here.
   const commentCount = (day: number): number =>
@@ -272,6 +275,28 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
       : null;
   const editorDayNumber =
     editorTarget != null ? itinerary[editorTarget.dayIndex]?.day ?? 1 : 1;
+
+  if (itinerary.length === 0) {
+    return (
+      <Card className="rounded-2xl border border-dashed border-border bg-card/60">
+        <CardContent className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+          <p className="font-display text-xl font-semibold text-foreground">
+            No days planned yet
+          </p>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Start adding days whenever the group is ready. The map and cost views appear
+            once locations or a budget are added.
+          </p>
+          {canEdit && onAddFirstDay && (
+            <Button type="button" onClick={onAddFirstDay} className="gap-2">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add Day 1
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-8">

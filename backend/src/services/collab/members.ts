@@ -50,7 +50,7 @@ export async function projectMembers(
       people.set(String(user._id), {
         label: userLabel(user),
         ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
-        ...(viewerRole === 'owner' && !trip.isIdeaDraft && user.email ? { email: String(user.email) } : {}),
+        ...(viewerRole === 'owner' && !trip.fellowship && !trip.isIdeaDraft && user.email ? { email: String(user.email) } : {}),
       });
     }
   }
@@ -112,19 +112,19 @@ export function assertLeave(trip: any, userId: string): void {
   const members = (trip.members || []) as Array<any>;
   const me = members.find((entry) => String(entry?.userId) === String(userId));
   if (me?.role === 'owner') {
-    if (trip.isIdeaDraft) throw new AppError('Hosts must stay in the group. Close recruitment from My trips.', 409);
+    if (trip.isIdeaDraft || trip.fellowship) throw new AppError('Hosts must stay in the group. Close recruitment from My trips.', 409);
     throw new AppError('Transfer ownership to someone else before leaving the trip.', 409);
   }
 }
 
 export async function stillInFellowship(tripId: string, userId: string) {
-  return !!await Trip.exists({ _id: tripId, isDeleted: false, isIdeaDraft: true, 'members.userId': userId });
+  return !!await Trip.exists({ _id: tripId, isDeleted: false, $or: [{ isIdeaDraft: true }, { fellowship: { $exists: true } }], 'members.userId': userId });
 }
 
 // Match the roster revision so a concurrent admission or promotion cannot be overwritten.
 export async function departFellowship(trip: any, userId: string) {
   const updated = await Trip.findOneAndUpdate({
-    _id: trip._id, rev: trip.rev, isIdeaDraft: true, workspace: 'personal', isDeleted: false,
+    _id: trip._id, rev: trip.rev, $or: [{ isIdeaDraft: true }, { fellowship: { $exists: true } }], workspace: 'personal', isDeleted: false,
     members: { $elemMatch: { userId, role: { $ne: 'owner' } } },
   }, {
     $pull: { members: { userId } },

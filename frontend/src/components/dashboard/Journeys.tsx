@@ -30,7 +30,7 @@ function Sent({ userId, trips }: { userId: string; trips: Trip[] }) {
   return <>
     {!query.data.items.length && <p>No introductions here. <Link className="underline" to="/fellowships">Find a fellowship</Link></p>}
     {query.data.items.map(({ tripId, request, isMember }) => {
-      const member = isMember && trips.find(t => t._id === tripId && t.isIdeaDraft);
+      const member = isMember && trips.find(t => t._id === tripId && (t.isIdeaDraft || t.fellowship));
       return <article key={tripId} className="space-y-2 rounded-xl border bg-card p-5">
         <h2 className="font-semibold">{member && member.title || "Introduction sent " + new Date(request.createdAt).toLocaleDateString()}</h2>
         <p className="break-words text-muted-foreground">{request.message}</p>
@@ -57,7 +57,7 @@ function Thread({ trip, userId }: { trip: Trip; userId: string }) {
 
 function Messages({ trips, userId }: { trips: Trip[]; userId: string }) {
   const [page, change] = useState(1);
-  const groups = trips.filter(t => t.isIdeaDraft && t.fellowship && (t.recruitment || (t.members?.length ?? 0) > 1 || t.role !== "owner"));
+  const groups = trips.filter(t => t.fellowship && (t.recruitment || (t.members?.length ?? 0) > 1 || t.role !== "owner"));
   if (!groups.length) return <p>Your group chats will appear here when you start or join a fellowship.</p>;
   return <>
     {groups.slice((page - 1) * 10, page * 10).map(t => <Thread key={t._id} trip={t} userId={userId} />)}
@@ -78,7 +78,7 @@ export function Journeys({ trips, userId, open, children }: {
     const past = t.status === "completed" || (!t.isIdeaDraft && !!t.endDate && t.endDate.slice(0, 10) < today);
     if (past || tab === "past") return past;
     if (t.role && t.role !== "owner") return tab === "joined";
-    const hosting = (t.isIdeaDraft && !!t.recruitment) || (t.members?.length ?? 0) > 1 || !!t.pendingJoinRequests;
+    const hosting = ((t.isIdeaDraft || !!t.fellowship) && !!t.recruitment) || (t.members?.length ?? 0) > 1 || !!t.pendingJoinRequests;
     return tab === (hosting ? "hosting" : "plans");
   });
   return <div className="mx-auto max-w-6xl space-y-5">

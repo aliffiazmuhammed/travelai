@@ -245,9 +245,9 @@ export async function previewInvite(rawToken: string, viewerEmail?: string): Pro
   }
 
   const trip = await Trip.findOne({ _id: invite.tripId, isDeleted: { $ne: true } }).select(
-    'title tripDetails.trip_title generationMeta.request.destination isDeleted isIdeaDraft'
+    'title tripDetails.trip_title generationMeta.request.destination isDeleted isIdeaDraft fellowship'
   );
-  if (!trip || (trip.isIdeaDraft && !env.ENABLE_FELLOWSHIP_RECRUITMENT)) {
+  if (!trip || ((trip.isIdeaDraft || trip.fellowship) && !env.ENABLE_FELLOWSHIP_RECRUITMENT)) {
     throw new AppError('This invite link is invalid or has expired.', 404);
   }
 
@@ -315,7 +315,8 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
     throw new AppError('This invite link is invalid or has expired.', 404);
   }
 
-  if (trip.isIdeaDraft) {
+  const isFellowship = Boolean(trip.isIdeaDraft || trip.fellowship);
+  if (isFellowship) {
     if (!env.ENABLE_FELLOWSHIP_RECRUITMENT) throw new AppError('This invitation is unavailable.', 404);
     const host = trip.members.find(member => member.role === 'owner')?.userId;
     if (!host || trip.moderation?.hiddenAt || !await User.exists({ _id: host, status: 'active', accountType: 'personal' }) || await UserBlock.exists({ $or: [
@@ -379,11 +380,11 @@ export async function redeemInvite(rawToken: string, user: { id: string; email?:
   const result = await Trip.updateOne(
     {
       ...tripScope,
-      ...(trip.isIdeaDraft && { 'moderation.hiddenAt': null, rev: trip.rev }),
+      ...(isFellowship && { 'moderation.hiddenAt': null, rev: trip.rev }),
       'members.userId': { $ne: user.id },
       appliedGroupInviteClaims: { $ne: claimKey },
-      ...(trip.isIdeaDraft && { recruitment: 'open' }),
-      ...seatAvailable(!!trip.isIdeaDraft),
+      ...(isFellowship && { recruitment: 'open' }),
+      ...seatAvailable(isFellowship),
       [`members.${env.TRIP_MAX_MEMBERS - 1}`]: { $exists: false },
     },
     {

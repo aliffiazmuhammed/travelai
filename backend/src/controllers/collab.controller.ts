@@ -92,7 +92,7 @@ export const leaveTrip = catchAsync(
     const userId = String(req.userId);
 
     assertLeave(trip, userId);
-    if (trip.isIdeaDraft) {
+    if (trip.isIdeaDraft || trip.fellowship) {
       await departFellowship(trip, userId);
       return res.status(200).json({ success: true, message: 'You have left this fellowship.' });
     }
@@ -142,7 +142,7 @@ export const removeMember = catchAsync(
     const { trip } = tripContext(req);
     const targetUserId = String(req.params.userId);
     assertMemberRemoval(trip, targetUserId);
-    if (trip.isIdeaDraft) {
+    if (trip.isIdeaDraft || trip.fellowship) {
       const updated = await departFellowship(trip, targetUserId);
       return res.status(200).json({ success: true, members: await projectMembers(updated, String(req.userId), 'owner') });
     }
@@ -447,7 +447,7 @@ export const postTripPoll = catchAsync(
       String((trip as any)._id),
       String(req.userId),
       req.body?.body,
-      trip.isIdeaDraft ? req.body.dateOptions : undefined
+      (trip.isIdeaDraft || trip.fellowship) ? req.body.dateOptions : undefined
     );
     res.status(201).json({ success: true, poll });
   }
@@ -654,9 +654,10 @@ export const subscribeTripEvents = async (req: AuthenticatedRequest, res: Respon
     }
   };
 
+  const isFellowship = Boolean(trip.isIdeaDraft || trip.fellowship);
   const unsubscribe = subscribe((eventTripId, event) => {
     if (eventTripId !== tripId || res.writableEnded) return;
-    if (!trip.isIdeaDraft) return writeEvent(event);
+    if (!isFellowship) return writeEvent(event);
     // Check even on other workers' streams and on the periodic presence frame.
     void stillInFellowship(tripId, userId)
       .then(member => {
@@ -679,7 +680,7 @@ export const subscribeTripEvents = async (req: AuthenticatedRequest, res: Respon
   // Roster broadcast timer: catches TTL expiries that no heartbeat retriggers.
   const presenceTimer = setInterval(announce, PRESENCE_ANNOUNCE_MS);
   const keepAlive = setInterval(() => {
-    if (!trip.isIdeaDraft) return void res.write(':ping\n\n');
+    if (!isFellowship) return void res.write(':ping\n\n');
     void stillInFellowship(tripId, userId)
       .then(member => {
         if (res.writableEnded) return;

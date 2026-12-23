@@ -7,7 +7,7 @@ import { AppError } from '../utils/AppError.js';
 
 function ownedIdea(id: string, owner: string) {
   return {
-    _id: id, workspace: 'personal', isIdeaDraft: true, status: 'draft',
+    _id: id, workspace: 'personal', fellowship: { $exists: true }, status: 'draft',
     isDeleted: false, visibility: 'private', isPublic: false,
     members: { $elemMatch: { userId: owner, role: 'owner' } },
   };

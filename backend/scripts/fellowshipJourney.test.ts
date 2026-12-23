@@ -440,6 +440,107 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await fetch(endpoint + datePath)).status, 404);
   await Trip.collection.deleteOne({ _id: dateGroup._id });
 
+  // Phase 20: applying a manual itinerary preserves trip ID, members, chat,
+  // decisions, recruitment, and private visibility while preventing stale overwrites.
+  const planGroup = await Trip.create({
+    userId: host, title: 'Manual plan group', isIdeaDraft: true,
+    startDate: new Date('2091-05-10'), endDate: new Date('2091-05-12'),
+    confirmedDatePolls: ['poll-agreed-1'],
+    fellowship: {
+      destination: 'Coorg', capacity: 4, introduction: 'Slow coffee weekend',
+      month: '2091-05', pace: 'relaxed', budget: { min: 4000, max: 6000, currency: 'INR' },
+    },
+    recruitment: 'open', recruitmentRound: 1,
+    invitationExpiresAt: new Date('2091-05-10'),
+    members: [{ userId: host, role: 'owner' }, { userId: applicant, role: 'commenter' }],
+  });
+  const planId = String(planGroup._id);
+  const planCountBefore = await Trip.countDocuments();
+  const planComment = await call('applicant', '/' + planId + '/comments?ideas=1', 201, { body: 'Excited for Coorg!' });
+  const putPlan = async (who: keyof typeof identities, body: object, withIdeas = true) => {
+    const token = signRealmToken({ userId: String(identities[who]), realm: 'personal', tokenVersion: 0 });
+    return fetch(base + '/' + planId + '/plan' + (withIdeas ? '?ideas=1' : ''), {
+      method: 'PUT',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  };
+  const blankAttempt = randomUUID();
+  const blankPayload = {
+    baseRev: planGroup.rev,
+    attemptId: blankAttempt,
+    mode: 'blank',
+    title: 'Coorg manual weekend',
+    days: [],
+  };
+  assert.equal((await putPlan('outsider', blankPayload)).status, 404);
+  assert.equal((await putPlan('applicant', blankPayload)).status, 403);
+  assert.equal((await putPlan('host', { ...blankPayload, baseRev: undefined })).status, 409);
+
+  const blankRes = await putPlan('host', blankPayload);
+  assert.equal(blankRes.status, 200);
+  const blankSaved = await blankRes.json() as any;
+  assert.equal(blankSaved._id, planId);
+  assert.equal(blankSaved.isIdeaDraft, undefined);
+  assert.equal(blankSaved.visibility, 'private');
+  assert.equal(blankSaved.isPublic, false);
+  assert.equal(blankSaved.shareId, undefined);
+  assert.equal(blankSaved.recruitment, 'open');
+  assert.deepEqual(blankSaved.confirmedDatePolls, ['poll-agreed-1']);
+  assert.equal(blankSaved.startDate.slice(0, 10), '2091-05-10');
+  assert.equal(blankSaved.endDate.slice(0, 10), '2091-05-12');
+  assert.equal(blankSaved.members.length, 2);
+  assert.deepEqual(blankSaved.tripDetails.day_by_day_itinerary, []);
+  assert.equal(await Trip.countDocuments(), planCountBefore);
+
+  // Idempotent retry with the same attemptId & payload returns 200 without bumping rev.
+  const replayRes = await putPlan('host', blankPayload);
+  assert.equal(replayRes.status, 200);
+  const replayed = await replayRes.json() as any;
+  assert.equal(replayed.replayed, true);
+  assert.equal(replayed.rev, blankSaved.rev);
+  // Same attemptId with a modified payload is rejected as a conflict.
+  assert.equal((await putPlan('host', { ...blankPayload, title: 'Altered title' })).status, 409);
+
+  // Existing chat, public allowlisted invitation, and gallery protection all stay intact.
+  const commentsAfterPlan = await call('applicant', '/' + planId + '/comments', 200);
+  assert.ok(commentsAfterPlan.comments.some((c: any) => c._id === planComment.comment._id));
+  const publicAfterPlan = await fetch(endpoint + '/' + planId);
+  assert.equal(publicAfterPlan.status, 200);
+  const publicPlanBody = await publicAfterPlan.json() as any;
+  assert.equal(publicPlanBody.month, '2091-05');
+  assert.doesNotMatch(JSON.stringify(publicPlanBody), /2091-05-|tripDetails|day_by_day_itinerary|confirmedDatePolls/);
+  const publishBlocked = await fetch(base + '/' + planId + '/publish', {
+    method: 'PATCH',
+    headers: { authorization: 'Bearer ' + ownerToken, 'content-type': 'application/json' },
+    body: JSON.stringify({ published: true }),
+  });
+  assert.equal(publishBlocked.status, 409);
+
+  // Concurrent edits against the same baseRev: exactly one wins, one gets 409.
+  const [raceA, raceB] = await Promise.all([
+    putPlan('host', { baseRev: blankSaved.rev, mode: 'draft', title: 'Race A', days: [{ title: 'Arrival', activities: ['Check in'] }] }, false),
+    putPlan('host', { baseRev: blankSaved.rev, mode: 'draft', title: 'Race B', days: [{ title: 'Arrival', activities: ['Cafe'] }] }, false),
+  ]);
+  assert.deepEqual([raceA.status, raceB.status].sort(), [200, 409]);
+  const winner = await (raceA.status === 200 ? raceA : raceB).json() as any;
+  assert.equal(winner.tripDetails.day_by_day_itinerary.length, 1);
+  assert.equal(winner.version, blankSaved.version + 1);
+
+  // Host still cannot leave a planned fellowship group; removing a member bumps chatGeneration.
+  const leaveRes = await fetch(base + '/' + planId + '/members/me', {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ' + ownerToken },
+  });
+  assert.equal(leaveRes.status, 409);
+  const removeRes = await fetch(base + '/' + planId + '/members/' + applicant, {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ' + ownerToken },
+  });
+  assert.equal(removeRes.status, 200);
+  assert.equal((await Trip.findById(planId).orFail()).chatGeneration, 1);
+  await Trip.collection.deleteOne({ _id: planGroup._id });
+
   if (process.env.PREVIEW_CHAT === '1') {
     const { previewChat } = await import('./previewFellowshipChat.js');
     await previewChat(app, id, identities, personal);

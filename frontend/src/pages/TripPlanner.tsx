@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ManualPlanForm } from "@/components/wizard/ManualPlanForm";
 import {
   format,
   differenceInCalendarDays,
@@ -79,8 +81,20 @@ interface TripPlannerProps {
 
 const TripPlanner: React.FC<TripPlannerProps> = (props) => {
   const { user } = useAuth();
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const targetTripId =
+    !props.agencyId
+      ? id || searchParams.get("tripId") || searchParams.get("fellowshipId") || undefined
+      : undefined;
   const accountId = props.agencyId ? props.agencyAccountId : user?._id;
   if (!accountId) return null;
+
+  // Never let an existing fellowship/trip planning link fall into the
+  // create-a-new-trip wizard where it could silently create a second trip.
+  if (targetTripId) {
+    return <ExistingTripManualPlanner key={`${accountId}:${targetTripId}`} tripId={targetTripId} userId={accountId} />;
+  }
 
   // Remount on a scope change so in-memory form state and generation callbacks
   // cannot carry over into the next account or workspace.
@@ -88,6 +102,63 @@ const TripPlanner: React.FC<TripPlannerProps> = (props) => {
     ? `agency:${encodeURIComponent(props.agencyId)}:${encodeURIComponent(accountId)}`
     : `personal:${encodeURIComponent(accountId)}`;
   return <TripPlannerWizard key={scope} {...props} storageScope={scope} />;
+};
+
+const ExistingTripManualPlanner: React.FC<{ tripId: string; userId: string }> = ({
+  tripId,
+  userId,
+}) => {
+  const query = useQuery({
+    queryKey: ["manual-plan-trip", userId, tripId],
+    queryFn: () => api.getTrip(tripId, true),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const trip = query.data;
+  const canEdit = trip?.role === "owner" || trip?.role === "editor";
+
+  return (
+    <div className="min-h-screen bg-gradient-hero flex flex-col">
+      <Navbar />
+      <main id="main-content" className="container mx-auto max-w-3xl flex-1 px-4 pb-16 pt-24">
+        {query.isPaused && !trip ? (
+          <p role="status">You’re offline. Reconnect to edit this trip’s plan.</p>
+        ) : query.isPending ? (
+          <p role="status">Loading group details…</p>
+        ) : query.isError || !trip ? (
+          <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6">
+            <h1 className="font-display text-2xl font-semibold">Trip unavailable</h1>
+            <p className="text-sm text-muted-foreground">
+              We couldn’t open this trip. Check your connection or return to your journeys.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void query.refetch()}>Try again</Button>
+              <Button asChild variant="ghost"><Link to="/dashboard">Back to My trips</Link></Button>
+            </div>
+          </div>
+        ) : !canEdit ? (
+          <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6">
+            <h1 className="font-display text-2xl font-semibold">Edit access required</h1>
+            <p className="text-sm text-muted-foreground">
+              Only the host or an editor can create or replace this group’s itinerary.
+            </p>
+            <Button asChild variant="outline">
+              <Link to="/dashboard" state={{ ideaId: trip._id }}>Back to {trip.title || "group"}</Link>
+            </Button>
+          </div>
+        ) : (
+          <ManualPlanForm
+            key={`${trip._id}:${trip.rev ?? 1}`}
+            trip={trip}
+            onReload={async () => {
+              await query.refetch();
+            }}
+          />
+        )}
+      </main>
+    </div>
+  );
 };
 
 const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> = ({

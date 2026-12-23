@@ -31,7 +31,7 @@ export default function FellowshipChat() {
       </Link>
       {trip.isPaused && !trip.data ? <p role="status">You’re offline. Reconnect to open the group.</p>
         : trip.isPending ? <p role="status">Checking group access…</p>
-        : !user || !trip.data?.isIdeaDraft || !trip.data.fellowship || !trip.data.role || trip.isError ?
+        : !user || !trip.data?.fellowship || !trip.data.role || trip.isError ?
           <div role="alert" className="space-y-3"><h1 className="text-2xl">Chat unavailable</h1>
             <p>Only current members can open this conversation. Check your connection or return to My trips.</p>
             <Button variant="outline" onClick={() => void trip.refetch()}>Try again</Button>
@@ -108,6 +108,20 @@ function Conversation({ trip, userId, refresh }: { trip: Trip; userId: string; r
       <h1 className="break-words font-display text-3xl font-semibold">{trip.title}</h1>
       <p className="text-sm text-muted-foreground">Only members can open this chat. New members may read earlier messages shared with the current key. Introductions are never posted to the group.</p>
       <GroupSafety id={id} userId={userId} />
+      <div className="flex flex-wrap gap-2 pt-1">
+        {(trip.role === "owner" || trip.role === "editor") ? (
+          <Button asChild size="sm" variant="outline">
+            <Link to={`/fellowships/${id}/plan`}>
+              {trip.isIdeaDraft ? "Create manual itinerary" : "Edit plan details"}
+            </Link>
+          </Button>
+        ) : null}
+        {!trip.isIdeaDraft && (
+          <Button asChild size="sm" variant="ghost">
+            <Link to="/dashboard" state={{ ideaId: id }}>View itinerary</Link>
+          </Button>
+        )}
+      </div>
     </header>
     <GroupDates trip={trip} userId={userId} crypto={crypto} polls={polls.data?.polls}
       failed={polls.isError} refresh={() => { refresh(); void polls.refetch(); }} />

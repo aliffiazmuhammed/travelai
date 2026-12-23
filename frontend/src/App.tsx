@@ -92,6 +92,7 @@ const App = () => (
                   <Route path="/fellowships/:id" element={<Invitation />} />
                   <Route path="/fellowships/new" element={<FellowshipDraft />} />
                   <Route path="/fellowships/:id/chat" element={<ProtectedRoute><FellowshipChat /></ProtectedRoute>} />
+                  <Route path="/fellowships/:id/plan" element={<ProtectedRoute><TripPlanner /></ProtectedRoute>} />
                   <Route path="/fellowships/:id/edit" element={<ProtectedRoute><FellowshipDraft /></ProtectedRoute>} />
                   {/* Phase 1B: public policies linked from sign-up consent. */}
                   <Route path="/terms" element={<Terms />} />

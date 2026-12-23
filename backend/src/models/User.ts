@@ -303,7 +303,7 @@ async function closeHostedInvitations(id: unknown) {
   if (!id || !mongoose.isObjectIdOrHexString(id)) return;
   const { default: Trip } = await import('./Trip.js');
   const { closeIntroductions } = await import('../services/invitationWindow.js');
-  const hosted = { workspace: 'personal', isIdeaDraft: true,
+  const hosted = { workspace: 'personal', fellowship: { $exists: true },
     members: { $elemMatch: { userId: id, role: 'owner' } } };
   await Trip.updateMany({ ...hosted, recruitment: { $in: ['open', 'paused'] } },
     { $set: { recruitment: 'closed' } });

@@ -185,23 +185,24 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
   };
 
   const dailyAvg = Math.round(data.budget_breakdown.total / Math.max(1, data.duration_days));
+  const hasBudget = (data.budget_per_person ?? 0) > 0 || (data.budget_breakdown.total ?? 0) > 0;
   const statusTone = STATUS_STYLES[status] ?? STATUS_STYLES.planned;
 
   // Date range works from the planned start; without one, the length is still
   // a true fact from the plan.
-  const dayCount = Math.max(
-    1,
-    data.day_by_day_itinerary?.length || data.duration_days || 1
-  );
+  const actualDays = data.day_by_day_itinerary?.length || 0;
+  const dayCount = actualDays || data.duration_days || 0;
   const start = startDate ? String(startDate).slice(0, 10) : null;
-  const end = endDate ? endDate.slice(0, 10) : start ? endDateFromStart(start, dayCount) : null;
+  const end = endDate ? endDate.slice(0, 10) : start && dayCount > 0 ? endDateFromStart(start, dayCount) : null;
   const dateLabel = start
     ? end
       ? `${formatDateOnly(start)} – ${formatDateOnly(end)}`
       : formatDateOnly(start)
-    : `${dayCount} ${dayCount === 1 ? "day" : "days"} · ${Math.max(1, dayCount - 1)} ${
-        Math.max(1, dayCount - 1) === 1 ? "night" : "nights"
-      }`;
+    : dayCount > 0
+      ? `${dayCount} ${dayCount === 1 ? "day" : "days"} · ${Math.max(1, dayCount - 1)} ${
+          Math.max(1, dayCount - 1) === 1 ? "night" : "nights"
+        }`
+      : "Flexible dates";
 
   // Roster avatars when the roster is loaded, live presence until then.
   const roster = members ?? [];
@@ -467,9 +468,9 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             Total for the group
           </div>
           <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-            ₹{data.budget_breakdown.total.toLocaleString("en-IN")}
+            {hasBudget ? `₹${data.budget_breakdown.total.toLocaleString("en-IN")}` : "Undecided"}
           </div>
-          <p className="text-xs text-muted-foreground">Planned budget</p>
+          <p className="text-xs text-muted-foreground">{hasBudget ? "Planned budget" : "No budget set yet"}</p>
         </div>
 
         <div className="bg-card px-4 py-3">
@@ -478,10 +479,10 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             Per person
           </div>
           <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-            ₹{data.budget_per_person.toLocaleString("en-IN")}
+            {data.budget_per_person > 0 ? `₹${data.budget_per_person.toLocaleString("en-IN")}` : "Undecided"}
           </div>
           <p className="truncate text-xs text-muted-foreground">
-            Based on {data.group_type}
+            {data.group_type ? `Based on ${data.group_type}` : "Flexible group"}
           </p>
         </div>
 
@@ -491,10 +492,10 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             Daily average
           </div>
           <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-            ₹{dailyAvg.toLocaleString("en-IN")}
+            {hasBudget && dayCount > 0 ? `₹${dailyAvg.toLocaleString("en-IN")}` : "—"}
           </div>
           <p className="text-xs text-muted-foreground">
-            Across {data.duration_days} {data.duration_days === 1 ? "day" : "days"}
+            {dayCount > 0 ? `Across ${dayCount} ${dayCount === 1 ? "day" : "days"}` : "Add days to estimate"}
           </p>
         </div>
 
@@ -504,9 +505,11 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
             Duration
           </div>
           <div className="mt-1 text-xl font-semibold text-foreground">
-            {data.duration_days} {data.duration_days === 1 ? "Day" : "Days"} /{" "}
-            {Math.max(1, data.duration_days - 1)}{" "}
-            {Math.max(1, data.duration_days - 1) === 1 ? "Night" : "Nights"}
+            {dayCount > 0
+              ? `${dayCount} ${dayCount === 1 ? "Day" : "Days"} / ${Math.max(1, dayCount - 1)} ${
+                  Math.max(1, dayCount - 1) === 1 ? "Night" : "Nights"
+                }`
+              : "No days yet"}
           </div>
           {data.season ? (
             <p className="text-xs text-muted-foreground">{data.season} season</p>
