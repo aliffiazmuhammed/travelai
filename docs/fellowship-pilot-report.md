@@ -4,7 +4,7 @@ Status: **Engineering ready for internal pilot approval · Public rollout NOT en
 
 > Live invitations, outreach, and public enablement are separate decisions from merging this plan. All three switches (`ENABLE_FELLOWSHIP_CREATION`, `ENABLE_FELLOWSHIP_RECRUITMENT`, `ENABLE_FELLOWSHIP_NAVIGATION`) remain **off by default**.
 
-## Implemented scope (Phases 01–28)
+## Implemented scope (Phases 01–39)
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -15,14 +15,31 @@ Status: **Engineering ready for internal pilot approval · Public rollout NOT en
 | M4 (19–22) | Date polls/confirmation, manual itinerary apply, optional AI preview, opt-in private-plan recruitment | Implemented |
 | M5 (23–25) | Mobile discovery/introductions, mobile hosting/queue/chat, decisions & credential-free web handoff | Implemented |
 | M6 (26–28) | Departure closure, host cancellation notices, balance retention, private confirmations & repeat ideas, privacy-safe funnel metrics | Implemented |
+| M7 (30–32, conditional) | Private partner application tracking, single-use activation links, minimal-brief group help requests | Implemented (gated behind pilot demand) |
+| M8 (33–39, stabilisation) | Branch/PR reconciliation, separate mailbox proof verification, centralized lifecycle/date guards, compatibility ranking, UX simplification, handoff hardening, cross-phase regression suite | Implemented |
+
+## Latest automated verification (`codex/39-multiuser-regression-tests` @ `4917af5`)
+
+All 9 checks exited `0` (see [fellowship-regression-matrix.md](fellowship-regression-matrix.md) and [fellowship-pr-reconciliation.md](fellowship-pr-reconciliation.md)):
+
+- `npm run test:backend`: **1,207 / 1,207 passed**
+- `npm run test:fellowship --workspace=backend`: **1 / 1 passed** (isolated loopback MongoDB host/applicant/outsider journey)
+- `npm run build --workspace=backend`: **passed**
+- `npm run typecheck --workspace=frontend`: **passed**
+- `npm run test:fellowship --workspace=frontend`: **9 / 9 passed**
+- `npm run build --workspace=frontend`: **passed**
+- `npm run ui:budget`: **passed** (`dashboard JS: 957.8 KiB / 960.0 KiB`)
+- `npm run typecheck:mobile`: **passed**
+- `npm --prefix mobile run test:fellowship`: **6 / 6 passed**
 
 ## Known gaps before wider pilot
 
-1. **Manual walkthroughs pending** for Phases 20–28 across real browsers (desktop & 390px narrow) and Expo devices (including device-level E2EE key recovery and deep links).
-2. **Web-only editing surfaces:** Encrypted date-poll confirmation UI and first-time manual/AI itinerary creation remain web-only (mobile provides credential-free handoff links and refreshes on foreground).
-3. **Host ownership transfer:** Disabled during the pilot; hosts close recruitment rather than abandoning an active group.
+1. **Manual browser & Expo walkthroughs pending** for Phases 20–32 and [fellowship-mobile-web-continuity.md](fellowship-mobile-web-continuity.md) (no physical devices attached in automated sessions).
+2. **Playwright browser E2E not installed yet:** Multi-user host/applicant/outsider regression currently runs via the isolated MongoDB HTTP test suite and dependency-free CI checks.
+3. **Web-only editing surfaces:** Encrypted date-poll confirmation UI and first-time manual/AI itinerary creation remain web-only (mobile provides credential-free handoff links and refreshes on foreground).
 4. **Live cohort not yet observed:** No external travellers have been recruited yet; metrics schema is ready with 90-day retention in [fellowship-metrics.md](fellowship-metrics.md).
-5. **Conditional partner work (M7 · Phases 30–32):** Deferred until pilot evidence shows groups want paid partner help.
+5. **Conditional partner work (M7 · Phases 30–32):** Implemented and verified on stacked branches, but **do not enable/roll out** until live pilot evidence confirms demand.
+6. **GitHub PR & tracker sync pending:** Local branches `codex/20`–`codex/39` are ready; `gh` CLI authentication is required to open draft PRs and update tracker `#20`.
 
 ## Pilot observation & decision template (fill in after cohort approval)
 
