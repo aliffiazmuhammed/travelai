@@ -78,6 +78,7 @@ The result is a product that starts from real trips and real agencies, then uses
 - **Explore gallery** (`/explore`) is split into two doors:
   - **Live trips** - published trips that have not started yet, sorted by soonest departure. A traveller can ask to join, or open the owner's profile.
   - **Copy a plan** - finished trips, sorted by most recent. They are read-only references: the join action is replaced by a "Finished" state and a copy action.
+- **Fellowships (pilot-gated, off by default)** - small group ideas, introductions, E2EE chat, date decisions, in-place manual planning, optional AI preview, mobile support, private confirmations, and privacy-safe funnel metrics behind `ENABLE_FELLOWSHIP_*` flags. See [docs/fellowship-pilot-report.md](docs/fellowship-pilot-report.md) and [docs/fellowship-release.md](docs/fellowship-release.md).
   - Filters live in compact dropdowns rather than long inline rows: duration, group type and tags. Filters are URL-backed, so a filtered view can be shared or reloaded. Results paginate with Previous/Next.
 - **Gallery trip page** (`/explore/:tripId`) shows the itinerary projection only: day plan, stays, food, practical notes and cover. It never shows money, expenses, members, versions or generation metadata. Exact dates can be hidden by the owner, in which case the page shows month and duration instead.
 - **Copy a published trip** creates an editable draft in the visitor's own account. The original owner is never modified.

@@ -510,14 +510,18 @@ Roadmap §§2, 4, 8–9 · Run a controlled pilot and decide whether to expand.
 
 ### PR 29 — Run the pilot and decide on expansion
 
+[Issue #16](https://github.com/aliffiazmuhammed/travelai/issues/16) · Engineering readiness documented locally on `codex/29-pilot-readiness`; live cohort observation pending approval
+
 **S** · Depends on 13, 18, 21, 25, 27, 28 · Verify **V**  
 **Code** — README.md, docs/feature-list.md, docs/roadmap-fellowship.md
 
-- [ ] Run release checks and rollback rehearsal. Record known gaps and update product docs.
+- [x] Run release checks and rollback rehearsal. Record known gaps and update product docs.
 - [ ] After pilot approval, recruit one region, observe 10–15 travellers and review search supply, host response, confirmations and safety incidents.
 - [ ] **Acceptance** — Record evidence and a go, revise or pause decision. Distinguish missing supply from failed conversion. No automatic wider release.
 
 **Watch for** — Live invitations, outreach and public enablement are separate decisions from merging this plan.
+
+**Status.** Updated `README.md`, `docs/feature-list.md`, and added `docs/fellowship-pilot-report.md` with implemented scope (Phases 01–28), known gaps, and the Go/Revise/Pause decision template. All `ENABLE_FELLOWSHIP_*` flags remain off by default. Conditional M7 issues (#17–#19 / Phases 30–32) remain deferred until live pilot evidence confirms demand.
 
 <a id="m7"></a>
 

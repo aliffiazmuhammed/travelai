@@ -59,6 +59,17 @@ This is the complete inventory of what the product does today, grouped by the pe
 | Settle up | ✅ | Per-person paid/share/net balances plus the fewest transfers to settle. |
 | Receipt attachments | ✅ | JPEG/PNG/WebP/PDF, size-capped, magic-byte verified, previewable and removable. |
 
+## 3b. Traveller — fellowships (pilot-gated)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Fellowship idea drafts & invitations | 🟡 | Behind `ENABLE_FELLOWSHIP_CREATION` / `ENABLE_FELLOWSHIP_RECRUITMENT` (default off). Private itinerary never published. |
+| Discovery, matching & introductions | 🟡 | Availability, origin, pace and same-currency budget filters; 280-char introductions, withdraw, approve/decline/block, moderation. |
+| Group dates, manual planning & AI preview | 🟡 | Encrypted date-poll confirmation, in-place blank/draft manual plan (`PUT /api/itinerary/:id/plan`), optional AI preview (`POST /api/itinerary/:id/plan/ai-preview`), opt-in private-plan recruitment. |
+| Mobile fellowship parity | 🟡 | Discovery, introductions, hosting, queue, E2EE chat, foreground sync and credential-free web handoff. |
+| Lifecycle, private confirmations & funnel metrics | 🟡 | Departure closure, cancellation notices, balance retention, deduplicated private confirmations, fresh repeat ideas, privacy-safe 90-day funnel metrics. |
+| Pilot expansion decision & M7 partner tools | ⛔ | Pending pilot approval and live cohort observation; see `docs/fellowship-pilot-report.md`. |
+
 ## 4. Traveller — sharing and discovery
 
 | Feature | Status | Notes |
