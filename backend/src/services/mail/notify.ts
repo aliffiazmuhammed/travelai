@@ -32,6 +32,7 @@ import {
   renderAgencyProposalDeclined,
   renderAgencyStatusChanged,
   renderAgencyTravellerReply,
+  renderChatKeyWaiting,
   renderIntroductionDecided,
   renderIntroductionReceived,
   renderPasswordReset,
@@ -909,6 +910,40 @@ export function notifyIntroductionDecided(
       toName: applicant.name,
       ...rendered,
       dedupeKey: `introduction:${input.requestId}:${input.decision}:${applicant.email}`,
+    });
+  });
+}
+
+/**
+ * Asks the host to open the chat so their browser can share the group key
+ * with a member who cannot read it yet. One email per member per key epoch.
+ */
+export function notifyChatKeyWaiting(input: {
+  tripId: string;
+  hostId: string;
+  memberId: string;
+  epoch: number;
+}): Promise<void> {
+  return safely('chat-key-waiting', async () => {
+    if (!mailIsConfigured()) return;
+    const trip = await loadFellowshipTrip(input.tripId);
+    if (!trip) return;
+    if (await blockedPair(input.hostId, input.memberId)) return;
+    const host = await personalAccountRecipient(input.hostId);
+    if (!host) return;
+
+    const rendered = renderChatKeyWaiting({
+      hostName: host.name,
+      tripTitle: fellowshipTitle(trip),
+      chatUrl: appUrl(`/fellowships/${input.tripId}/chat`),
+    });
+
+    await enqueueEmail({
+      kind: 'fellowship.chat_key_waiting',
+      to: host.email,
+      toName: host.name,
+      ...rendered,
+      dedupeKey: `chat-key:${input.tripId}:${input.epoch}:${input.memberId}:${host.email}`,
     });
   });
 }

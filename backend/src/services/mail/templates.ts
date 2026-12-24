@@ -913,3 +913,25 @@ export function renderInvitationRenewalReminder(
     `Renew your invitation for ${data.tripTitle}`
   );
 }
+
+export interface ChatKeyWaitingData {
+  hostName?: string;
+  tripTitle: string;
+  chatUrl: string;
+}
+
+export function renderChatKeyWaiting(data: ChatKeyWaitingData): RenderedEmail {
+  return render(
+    {
+      heading: `Someone is waiting to read the ${data.tripTitle} chat`,
+      paragraphs: [
+        `Hi ${data.hostName || 'there'},`,
+        'A member of your group cannot read the chat yet. The chat is end-to-end encrypted, and your browser holds the key they need.',
+        'Open the group chat once and the messages will unlock for them. You do not need to do anything else.',
+      ],
+      cta: { label: 'Open the group chat', url: data.chatUrl },
+      footnote: 'You are getting this because you host this trip on waytowalk.',
+    },
+    `A member is waiting to read the ${data.tripTitle} chat`
+  );
+}

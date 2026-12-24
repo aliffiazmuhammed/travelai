@@ -11,6 +11,8 @@ import {
   declineJoinRequest,
   requestToJoin,
 } from '../gallery/joinRequests.js';
+import TripChatKey from '../../models/TripChatKey.js';
+import { chatKeyWaitingCount, requestChatKeyShare } from '../collab/chatKeys.js';
 import { env } from '../../config/env.js';
 import { notifyIntroductionDecided, notifyIntroductionReceived } from './notify.js';
 import { runEmailLifecycle, sendInvitationRenewalReminders } from './lifecycle.js';
@@ -348,4 +350,82 @@ test('declining because of a block sends nothing', async (t) => {
   await tick();
 
   assert.equal(created.length, 0);
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Waiting for the group key (#40)                                           */
+/* -------------------------------------------------------------------------- */
+
+const groupTrip = {
+  _id: TRIP_ID,
+  title: 'Slow walk through the Picos',
+  fellowship: { destination: 'Picos de Europa' },
+  chatGeneration: 0,
+  members: [
+    { userId: HOST_ID, role: 'owner' },
+    { userId: APPLICANT_ID, role: 'commenter' },
+  ],
+};
+
+const WRAPPED = 'QS0xMjM0NTY3ODk=';
+
+/** The host holds the key; the applicant has published a device key only. */
+function stubKeys(t: any, envelopes: Record<string, string> = { 'host-pub': WRAPPED }) {
+  t.mock.method(TripChatKey, 'findOne', () => ({
+    sort: async () => ({ epoch: 2, generation: 0, envelopes: new Map(Object.entries(envelopes)) }),
+  }));
+  t.mock.method(User, 'find', () =>
+    chain([
+      { _id: HOST_ID, name: 'Hana Host', chatPubKey: 'host-pub' },
+      { _id: APPLICANT_ID, name: 'Ari Applicant', chatPubKey: 'ari-pub' },
+    ])
+  );
+}
+
+test('a member waiting for the group key nudges the host by email', async (t) => {
+  reset();
+  stubKeys(t);
+
+  const result = await requestChatKeyShare(groupTrip, APPLICANT_ID);
+  await tick();
+
+  assert.deepEqual(result, { waiting: true });
+  assert.equal(created.length, 1);
+  const [row] = created;
+  assert.equal(row.kind, 'fellowship.chat_key_waiting');
+  assert.equal(row.recipient, 'hana@example.com');
+  assert.equal(row.dedupeKey, `chat-key:${TRIP_ID}:2:${APPLICANT_ID}:hana@example.com`);
+  assert.match(row.text, new RegExp(`/fellowships/${TRIP_ID}/chat`));
+  assert.doesNotMatch(everyText(row), /Ari Applicant|ari@example\.com/);
+});
+
+test('a member who can already read the chat sends no nudge', async (t) => {
+  reset();
+  stubKeys(t, { 'host-pub': WRAPPED, 'ari-pub': WRAPPED });
+
+  const result = await requestChatKeyShare(groupTrip, APPLICANT_ID);
+  await tick();
+
+  assert.deepEqual(result, { waiting: false });
+  assert.equal(created.length, 0);
+});
+
+test('the key nudge is silent when email is off or the pair is blocked', async (t) => {
+  reset(false);
+  stubKeys(t);
+  assert.deepEqual(await requestChatKeyShare(groupTrip, APPLICANT_ID), { waiting: true });
+  await tick();
+  assert.equal(created.length, 0);
+
+  reset();
+  blocked = true;
+  await requestChatKeyShare(groupTrip, APPLICANT_ID);
+  await tick();
+  assert.equal(created.length, 0);
+});
+
+test('the host sees how many members are waiting for the key', async (t) => {
+  reset();
+  stubKeys(t);
+  assert.equal(await chatKeyWaitingCount(groupTrip, HOST_ID), 1);
 });

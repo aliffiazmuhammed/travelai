@@ -59,6 +59,8 @@ import {
   getTripChatKeyState,
   setTripChatKeys,
   addTripChatEnvelopes,
+  chatKeyWaitingCount,
+  requestChatKeyShare,
 } from '../services/collab/chatKeys.js';
 import { answerTravelAI } from '../services/collab/assistant.js';
 
@@ -543,6 +545,31 @@ export const postTripChatEnvelopes = catchAsync(
     const { trip } = tripContext(req);
     const state = await addTripChatEnvelopes(trip, String(req.userId), req.body?.envelopes, req.body?.expectedEpoch);
     res.status(200).json({ success: true, ...state });
+  }
+);
+
+/**
+ * POST /:id/chat/key-request — a member who cannot read the chat yet asks for
+ * the key. When they really are waiting, the host gets one email for this key
+ * epoch. Safe to repeat.
+ */
+export const postTripChatKeyRequest = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const { trip } = tripContext(req);
+    const result = await requestChatKeyShare(trip, String(req.userId));
+    res.status(200).json({ success: true, ...result });
+  }
+);
+
+/**
+ * GET /:id/chat/waiting — owner only: how many members are waiting for the
+ * key, so the host is prompted to open the chat on their next visit.
+ */
+export const getTripChatWaiting = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const { trip } = tripContext(req);
+    const waiting = await chatKeyWaitingCount(trip, String(req.userId));
+    res.status(200).json({ success: true, waiting });
   }
 );
 

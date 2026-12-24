@@ -86,6 +86,8 @@ import {
   getTripChatKeys,
   putTripChatKeys,
   postTripChatEnvelopes,
+  postTripChatKeyRequest,
+  getTripChatWaiting,
   postChatAssistant,
 } from '../controllers/collab.controller.js';
 import {
@@ -778,6 +780,9 @@ router.post(
   validate(addChatEnvelopesSchema),
   postTripChatEnvelopes
 );
+// #40: a member waiting for the key nudges the host; the host reads the count.
+router.post('/:id/chat/key-request', protectSession, requireTripRole('viewer', { allowIdea: true }), postTripChatKeyRequest);
+router.get('/:id/chat/waiting', protectSession, requireTripRole('owner', { allowIdea: true }), getTripChatWaiting);
 
 // @TravelAI asks (Milestone 7, F12a) — viewer floor, burst-limited (5/min);
 // the daily budget + mention gate live in the service. Same "never touches
