@@ -177,7 +177,7 @@ export async function setRecruitment(id: string, owner: string, baseRev: number,
     if (trip.cancelledAt || trip.status === 'ongoing' || trip.status === 'completed') {
       throw new AppError('Recruitment is closed after departure or cancellation.', 409);
     }
-    if (!await hostHandle(owner)) throw new AppError('Choose a traveller handle in your profile first.', 400);
+    if (!await hostHandle(owner)) throw new AppError('Choose a traveller handle in your profile first.', 400, 'HANDLE_REQUIRED');
     if (!ideaFields.safeParse({ ...trip.fellowship, title: trip.title }).success)
       throw new AppError('Complete your invitation before publishing.', 400);
   }
@@ -275,7 +275,7 @@ export async function enablePlanRecruitment(
     throw changed();
   }
   if (input.open && !(await hostHandle(ownerId))) {
-    throw new AppError('Choose a traveller handle in your profile first.', 400);
+    throw new AppError('Choose a traveller handle in your profile first.', 400, 'HANDLE_REQUIRED');
   }
   const { title: _title, ...fellowship } = input.idea;
   const now = new Date();

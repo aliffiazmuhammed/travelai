@@ -24,20 +24,17 @@ import { useAuth } from "@/context/UserContext";
 import { api } from "@/services/api";
 import { avatarSrc, initialsFor } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
+import { useHandleAvailability } from "@/hooks/useHandleAvailability";
+import {
+  availabilityMessage as handleAvailabilityMessage,
+  handleProblem,
+  normalizeHandle,
+  returnIdeaId,
+} from "@/lib/travellerHandle";
 /** Mirrors the server cap (`AVATAR_MAX_MB`, 2 MB default) for instant feedback. */
 const AVATAR_MAX_MB = 2;
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-function handleAvailabilityMessage(result: {
-  available: boolean;
-  reason?: "invalid" | "reserved" | "taken";
-}): string {
-  if (result.available) return "That handle is available.";
-  if (result.reason === "taken") return "That handle is already taken.";
-  if (result.reason === "reserved")
-    return "That word is reserved. Please choose another.";
-  return "Use 3–24 lowercase letters, numbers or underscores.";
-}
 const Profile = () => {
   const { user, loading, updateProfile, uploadAvatar, removeAvatar } =
     useAuth();
@@ -62,15 +59,10 @@ const Profile = () => {
   const [identityField, setIdentityField] = useState<"handle" | "bio" | null>(
     null,
   );
-  const [availabilityBusy, setAvailabilityBusy] = useState(false);
-  const [availability, setAvailability] = useState<{
-    handle: string;
-    available: boolean;
-    reason?: "invalid" | "reserved" | "taken";
-  } | null>(null);
 
   const location = useLocation();
   const styleActive = location.hash === "#travel-style";
+  const returnIdea = returnIdeaId(location.state);
   const style = useTravelStyle(user?._id).data?.style;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -94,36 +86,15 @@ const Profile = () => {
     };
   }, [previewUrl]);
 
-  const normalizedHandle = handle.trim().replace(/^@+/, "").toLowerCase();
+  const normalizedHandle = normalizeHandle(handle);
   const savedHandle = (user?.handle ?? "").toLowerCase();
   const handleChanged = normalizedHandle !== savedHandle;
   const bioChanged = bio.trim() !== (user?.bio ?? "").trim();
   const identityChanged = handleChanged || bioChanged;
 
-  // The same normalization the server applies; only a changed handle is checked.
-  useEffect(() => {
-    if (!normalizedHandle || normalizedHandle === savedHandle) {
-      setAvailability(null);
-      setAvailabilityBusy(false);
-      return;
-    }
-    let cancelled = false;
-    setAvailabilityBusy(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const result = await api.checkHandleAvailability(normalizedHandle);
-        if (!cancelled) setAvailability(result);
-      } catch {
-        if (!cancelled) setAvailability(null);
-      } finally {
-        if (!cancelled) setAvailabilityBusy(false);
-      }
-    }, 350);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [normalizedHandle, savedHandle]);
+  // Only a changed handle is checked.
+  const { busy: availabilityBusy, result: availability } =
+    useHandleAvailability(normalizedHandle, savedHandle);
 
   const availabilityMessage =
     !normalizedHandle || !handleChanged
@@ -242,26 +213,12 @@ const Profile = () => {
       focusFirstInvalidAfterRender(identityFormRef.current);
     };
 
-    if (normalizedHandle) {
-      if (normalizedHandle.length < 3 || normalizedHandle.length > 24) {
-        failIdentity("handle", "Handles must be 3–24 characters.");
-        return;
-      }
-      if (!/^[a-z0-9_]+$/.test(normalizedHandle)) {
-        failIdentity(
-          "handle",
-          "Handles can use lowercase letters, numbers and underscores only.",
-        );
-        return;
-      }
-      if (
-        availability &&
-        !availability.available &&
-        availability.handle === normalizedHandle
-      ) {
-        failIdentity("handle", handleAvailabilityMessage(availability));
-        return;
-      }
+    const handleIssue = normalizedHandle
+      ? handleProblem(normalizedHandle, availability)
+      : null;
+    if (handleIssue) {
+      failIdentity("handle", handleIssue);
+      return;
     }
     if (bio.trim().length > 280) {
       failIdentity("bio", "Bios must be 280 characters or fewer.");
@@ -306,6 +263,23 @@ const Profile = () => {
             Account settings
           </Link>
         </header>
+        {returnIdea && (
+          <p
+            role="status"
+            className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 text-sm"
+          >
+            {user.handle
+              ? `Your handle @${user.handle} is ready.`
+              : "Choose a handle below, then return to publish your journey."}
+            {user.handle && (
+              <Button asChild size="sm">
+                <Link to="/dashboard" state={{ ideaId: returnIdea }}>
+                  Back to your journey
+                </Link>
+              </Button>
+            )}
+          </p>
+        )}
         <nav aria-label="Profile sections" className="mt-5 flex gap-6 border-b">
           {[
             { path: "/profile", label: "About me", active: !styleActive },
