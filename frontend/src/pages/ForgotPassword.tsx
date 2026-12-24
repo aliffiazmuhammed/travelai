@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { AlertCircle, ArrowRight, Loader2, MailCheck, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, MailCheck, MailX, RefreshCw } from "lucide-react";
 import { api } from "@/services/api";
 import { rememberResetEmail } from "@/lib/authRecovery";
+import { fetchAuthConfig } from "@/lib/authConfig";
+import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { AuthPostcard } from "@/components/auth/AuthPostcard";
 import { AUTH_PHOTO_URL } from "@/components/auth/authPhoto";
 import { AppImage } from "@/components/ui/app-image";
@@ -25,6 +27,22 @@ const ForgotPassword = () => {
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // Reset links go out by email only. Until the server says otherwise, keep the
+  // usual form; an older server or a failed config read means email is on.
+  const [resetAvailable, setResetAvailable] = useState(true);
+  const resetCheck = useRef<Promise<boolean> | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const check = fetchAuthConfig(controller.signal)
+      .then((config) => config.passwordReset.available)
+      .catch(() => true);
+    resetCheck.current = check;
+    void check.then((available) => {
+      if (!controller.signal.aborted) setResetAvailable(available);
+    });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -39,6 +57,11 @@ const ForgotPassword = () => {
     setSending(true);
     setError(null);
     try {
+      // Never claim a link was sent when the server cannot send email.
+      if (resetCheck.current && !(await resetCheck.current)) {
+        setResetAvailable(false);
+        return;
+      }
       const result = await api.requestPasswordReset(address);
       rememberResetEmail(address);
       setMessage(result.message);
@@ -150,17 +173,30 @@ const ForgotPassword = () => {
           <Card className="w-full overflow-hidden rounded-3xl border-border/70 bg-card shadow-card">
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
               <h1 className="font-display text-2xl font-semibold tracking-tight text-card-foreground sm:text-3xl">
-                {message ? "Check your inbox" : "Reset your password"}
+                {!resetAvailable
+                  ? "Reset by email isn't available"
+                  : message
+                    ? "Check your inbox"
+                    : "Reset your password"}
               </h1>
               <CardDescription className="mx-auto max-w-xs text-sm leading-relaxed">
-                {message
-                  ? "The link is good for one hour. If it expires, you can ask for another."
-                  : "Enter the email you signed up with and we'll send a link to set a new password."}
+                {!resetAvailable
+                  ? "We can't send reset emails right now. Contact us and we'll help you get back in."
+                  : message
+                    ? "The link is good for one hour. If it expires, you can ask for another."
+                    : "Enter the email you signed up with and we'll send a link to set a new password."}
               </CardDescription>
             </CardHeader>
 
             <CardContent className="px-5 pb-5 sm:px-8 sm:pb-7">
-              {message ? (
+              {!resetAvailable ? (
+                <div className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/40 p-3.5 text-sm text-foreground">
+                  <MailX className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <p className="min-w-0 break-words">
+                    Email <SupportEmailLink /> from the address you signed up with.
+                  </p>
+                </div>
+              ) : message ? (
                 <div className="space-y-4">
                   <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/10 p-3.5 text-sm text-foreground">
                     <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -218,15 +254,6 @@ const ForgotPassword = () => {
                       Use a different email
                     </Button>
                   </div>
-
-                  <p className="text-center text-xs text-muted-foreground">
-                    <Link
-                      to="/auth"
-                      className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    >
-                      Back to sign in
-                    </Link>
-                  </p>
                 </div>
               ) : (
                 <form className="space-y-4" onSubmit={handleSubmit}>
