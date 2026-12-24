@@ -43,6 +43,7 @@ import {
   loadAssistantCardMemory,
   saveAssistantCardMemory,
 } from "@/lib/assistantCardState";
+import { errorMessage } from "@/lib/errorMessage";
 
 /**
  * The trip discussion surface (Milestone 6 §19.7 / §20, sprint F6b) — day-
@@ -482,10 +483,10 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
       setBusyId(row._id);
       await onApplyProposal(resolved);
       setAppliedProposals((prev) => new Set(prev).add(row._id));
-    } catch (err: any) {
+    } catch (err: unknown) {
       // A 409 already showed its own conflict medicine upstream — no duet.
       if (!isRevConflict(err)) {
-        toast.error(err?.message || "Could not apply this proposal. Please try again.");
+        toast.error(errorMessage(err, "Could not apply this proposal. Please try again."));
       }
     } finally {
       setBusyId(null);
@@ -726,15 +727,15 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
         if (replyRow && replyPayload.e2ee) {
           cryptoApi.rememberPlaintext(replyRow._id, bubble);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast.error(
-          err?.message || "waytowalk could not answer right now — try again in a moment."
+          errorMessage(err, "waytowalk could not answer right now — try again in a moment.")
         );
       } finally {
         setBotThinking(false);
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Could not send your message. Please try again.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not send your message. Please try again."));
     }
   };
 
@@ -760,8 +761,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
       if (payload.e2ee) cryptoApi.rememberPlaintext(editingId, plain);
       setEditingId(null);
       setEditDraft("");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not save the change.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not save the change."));
     } finally {
       setBusyId(null);
     }
@@ -778,8 +779,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     try {
       await controller.promoteComment(row._id);
       toast.success("Marked as a decision");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not mark this as a decision.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not mark this as a decision."));
     } finally {
       setBusyId(null);
     }
@@ -791,8 +792,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     try {
       await controller.removeDecision(row._id);
       toast.success("Decision unmarked");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not unmark this decision.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not unmark this decision."));
     } finally {
       setBusyDecisionId(null);
     }
@@ -830,8 +831,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     setPollBusyId(poll._id);
     try {
       await controller.votePoll(poll._id, await sealForPoll(index));
-    } catch (err: any) {
-      toast.error(err?.message || "Your vote could not be recorded.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Your vote could not be recorded."));
     } finally {
       setPollBusyId(null);
     }
@@ -843,8 +844,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     try {
       await controller.closePoll(poll._id);
       toast.success("Poll closed");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not close this poll.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not close this poll."));
     } finally {
       setPollBusyId(null);
     }
@@ -856,8 +857,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     try {
       await controller.removePoll(poll._id);
       toast.success("Poll removed");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not remove this poll.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not remove this poll."));
     } finally {
       setPollBusyId(null);
     }
@@ -871,8 +872,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
       await controller.createPoll(await sealForPoll({ q: question, o: options }));
       setPollComposerOpen(false);
       toast.success("Poll started");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not start the poll.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not start the poll."));
     } finally {
       setPollCreating(false);
     }
@@ -911,8 +912,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
     try {
       await controller.removeComment(target);
       toast.success(target.isYou ? "Your message was removed" : "Message removed");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not remove the message.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not remove the message."));
     } finally {
       setBusyId(null);
     }
@@ -929,8 +930,8 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
       await cryptoApi.resetChat();
       setResetChatOpen(false);
       toast.success("Chat is ready on this device. New messages and polls are protected.");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not start a new chat. Please try again.");
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, "Could not start a new chat. Please try again."));
     } finally {
       setResettingChat(false);
     }
@@ -1447,7 +1448,7 @@ export const CommentsTab: React.FC<CommentsTabProps> = ({
           const row = item.row;
           // F12b: bot rows may carry a proposal envelope; the card replaces
           // the raw JSON in the bubble text.
-          const botCard = Boolean(row.bot) ? parseBotCard(bodyOf(row)) : null;
+          const botCard = row.bot ? parseBotCard(bodyOf(row)) : null;
           return (
             <CommentRow
               key={row._id}

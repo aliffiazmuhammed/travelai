@@ -1,7 +1,15 @@
 // Run after npm run build. Use local Chrome or set PLAYWRIGHT_CHANNEL=chromium
 // with Playwright's Chromium installed. API requests are fulfilled in memory.
+// On failure a trace and a screenshot land in UI_ARTIFACTS_DIR (default
+// test-results/travellers) so CI can upload them.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const nodePath = require("node:path");
+
+const ARTIFACTS = nodePath.resolve(
+  process.env.UI_ARTIFACTS_DIR || "test-results/travellers",
+);
 
 const user = {
   _id: "123456789012345678901234",
@@ -89,118 +97,131 @@ async function run(base) {
       reducedMotion: "reduce",
       serviceWorkers: "block",
     });
+    await ctx.tracing.start({ screenshots: true, snapshots: true });
     const page = await ctx.newPage();
     page.setDefaultTimeout(9000);
     const failures = [],
       seen = new Set();
     let path, requests;
-    page.on("pageerror", (e) => failures.push([path, e.message]));
-    await ctx.route("**/*", (r) => {
-      const u = new URL(r.request().url()),
-        p = u.pathname;
-      if (!p.startsWith("/api/"))
-        return u.origin === base ? r.continue() : r.abort();
-      requests++;
-      const json = fixture(p);
-      return r.fulfill({
-        status: path === "/auth" && p === "/api/auth/me" ? 401 : 200,
-        json,
-      });
-    });
-    for (path of routes) {
-      requests = 0;
-      await page.setViewportSize({ width: 320, height: 800 });
-      await page.goto("about:blank");
-      await page.goto(base + path);
-      await page.locator("main").first().waitFor();
-      await page.locator("main h1").first().waitFor();
-      assert.equal(new URL(page.url()).pathname, new URL(base + path).pathname);
-      if (path.includes("view=expenses"))
-        await page.getByText("No expenses yet").waitFor();
-      if (path.includes("view=itinerary"))
-        await page.getByText("No days planned yet").waitFor();
-      if (path.endsWith("/chat"))
-        await page.getByLabel("Group conversation").waitFor();
-      if (path.endsWith("#travel-style"))
-        await page.locator("#travel-style").waitFor();
-      if (path === "/fellowships")
-        await page.locator(".partner-card").first().waitFor();
-      const skip = page.getByRole("link", { name: "Skip to main content" });
-      if (path === "/" || path === "/auth" || path === "/welcome") {
-        await page.keyboard.press("Tab");
-        assert(
-          await skip.evaluate((el) => el === document.activeElement),
-          path + " first tab",
-        );
-      }
-      await skip.press("Enter");
-      assert(
-        await page.evaluate(() => document.activeElement.id === "main-content"),
-        path + " skip focus",
-      );
-      assert.equal(page.url(), base + path);
-      if (path === "/" || path === "/welcome") {
-        const trigger = page.getByRole("button", {
-          name: path === "/" ? "Menu" : "Account menu",
-          exact: true,
+    try {
+      page.on("pageerror", (e) => failures.push([path, e.message]));
+      await ctx.route("**/*", (r) => {
+        const u = new URL(r.request().url()),
+          p = u.pathname;
+        if (!p.startsWith("/api/"))
+          return u.origin === base ? r.continue() : r.abort();
+        requests++;
+        const json = fixture(p);
+        return r.fulfill({
+          status: path === "/auth" && p === "/api/auth/me" ? 401 : 200,
+          json,
         });
-        await trigger.press("Enter");
-        await page.locator('[aria-expanded="true"]').first().waitFor();
-        await page.keyboard.press(path === "/" ? "Tab" : "ArrowDown");
-        await page.keyboard.press("Escape");
-        await page.waitForFunction(
-          () =>
-            document.activeElement?.getAttribute("aria-expanded") === "false",
+      });
+      for (path of routes) {
+        requests = 0;
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.goto("about:blank");
+        await page.goto(base + path);
+        await page.locator("main").first().waitFor();
+        await page.locator("main h1").first().waitFor();
+        assert.equal(new URL(page.url()).pathname, new URL(base + path).pathname);
+        if (path.includes("view=expenses"))
+          await page.getByText("No expenses yet").waitFor();
+        if (path.includes("view=itinerary"))
+          await page.getByText("No days planned yet").waitFor();
+        if (path.endsWith("/chat"))
+          await page.getByLabel("Group conversation").waitFor();
+        if (path.endsWith("#travel-style"))
+          await page.locator("#travel-style").waitFor();
+        if (path === "/fellowships")
+          await page.locator(".partner-card").first().waitFor();
+        const skip = page.getByRole("link", { name: "Skip to main content" });
+        if (path === "/" || path === "/auth" || path === "/welcome") {
+          await page.keyboard.press("Tab");
+          assert(
+            await skip.evaluate((el) => el === document.activeElement),
+            path + " first tab",
+          );
+        }
+        await skip.press("Enter");
+        assert(
+          await page.evaluate(() => document.activeElement.id === "main-content"),
+          path + " skip focus",
         );
-      }
-      await page.waitForTimeout(200);
-      await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-      for (const width of [320, 390, 768, 1024, 1360]) {
-        await page.setViewportSize({ width, height: 800 });
-        await page.waitForTimeout(100);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - innerWidth,
-        );
-        if (overflow > 0) failures.push([path, width, "overflow", overflow]);
-        if (width !== 320 && width !== 1360) continue;
-        const violations = await page.evaluate(async () =>
-          (
-            await window.axe.run({
-              runOnly: {
-                type: "tag",
-                values: [
-                  "wcag2a",
-                  "wcag2aa",
-                  "wcag21a",
-                  "wcag21aa",
-                  "wcag22aa",
-                ],
-              },
-            })
-          ).violations.map((v) => [
-            v.id,
-            v.nodes.map((n) => [
-              n.target.join(" "),
-              n.failureSummary.slice(0, 130),
+        assert.equal(page.url(), base + path);
+        if (path === "/" || path === "/welcome") {
+          const trigger = page.getByRole("button", {
+            name: path === "/" ? "Menu" : "Account menu",
+            exact: true,
+          });
+          await trigger.press("Enter");
+          await page.locator('[aria-expanded="true"]').first().waitFor();
+          await page.keyboard.press(path === "/" ? "Tab" : "ArrowDown");
+          await page.keyboard.press("Escape");
+          await page.waitForFunction(
+            () =>
+              document.activeElement?.getAttribute("aria-expanded") === "false",
+          );
+        }
+        await page.waitForTimeout(200);
+        await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+        for (const width of [320, 390, 768, 1024, 1360]) {
+          await page.setViewportSize({ width, height: 800 });
+          await page.waitForTimeout(100);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          );
+          if (overflow > 0) failures.push([path, width, "overflow", overflow]);
+          if (width !== 320 && width !== 1360) continue;
+          const violations = await page.evaluate(async () =>
+            (
+              await window.axe.run({
+                runOnly: {
+                  type: "tag",
+                  values: [
+                    "wcag2a",
+                    "wcag2aa",
+                    "wcag21a",
+                    "wcag21aa",
+                    "wcag22aa",
+                  ],
+                },
+              })
+            ).violations.map((v) => [
+              v.id,
+              v.nodes.map((n) => [
+                n.target.join(" "),
+                n.failureSummary.slice(0, 130),
+              ]),
             ]),
-          ]),
-        );
-        for (const [id, nodes] of violations)
-          for (const [target, msg] of nodes) {
-            const key = id + target;
-            if (!seen.has(key)) {
-              seen.add(key);
-              failures.push([path, width, id, target, msg]);
+          );
+          for (const [id, nodes] of violations)
+            for (const [target, msg] of nodes) {
+              const key = id + target;
+              if (!seen.has(key)) {
+                seen.add(key);
+                failures.push([path, width, id, target, msg]);
+              }
             }
-          }
+        }
+        if (path === "/" && requests)
+          failures.push([path, "homepage API requests", requests]);
+        console.log("checked", path, failures.length);
       }
-      if (path === "/" && requests)
-        failures.push([path, "homepage API requests", requests]);
-      console.log("checked", path, failures.length);
+      await freshPublish(browser, base, failures);
+      console.log(JSON.stringify(failures));
+      assert.equal(failures.length, 0);
+    } catch (error) {
+      fs.mkdirSync(ARTIFACTS, { recursive: true });
+      await page
+        .screenshot({ path: nodePath.join(ARTIFACTS, "failure.png"), fullPage: true })
+        .catch(() => {});
+      await ctx.tracing
+        .stop({ path: nodePath.join(ARTIFACTS, "trace.zip") })
+        .catch(() => {});
+      console.error("Failure artifacts written to", ARTIFACTS, "at", path);
+      throw error;
     }
-    await freshPublish(browser, base, failures);
-    console.log(JSON.stringify(failures));
-    assert.equal(failures.length, 0);
   } finally {
     await browser.close();
   }

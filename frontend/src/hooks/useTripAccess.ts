@@ -53,7 +53,7 @@ export function useTripAccess(trip?: Pick<Trip, 'role' | 'userId'> | null, viewe
       canManage: role === 'owner',
       atLeast,
     };
-  }, [trip?.role, (trip as any)?.userId, viewerId]);
+  }, [trip?.role, trip?.userId, viewerId]);
 }
 
 /** Human label for a role badge. */

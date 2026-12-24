@@ -5,7 +5,7 @@ import { AgencyLogoTile } from "@/components/directory/AgencyLogoTile";
 import LiveProposalDocument from "@/components/directory/LiveProposalDocument";
 import { ProposalDocumentFallback } from "@/components/directory/ProposalDocumentFallback";
 import { Button } from "@/components/ui/button";
-import { api } from "@/services/api";
+import { api, ApiError } from "@/services/api";
 import { applyPageMeta } from "@/lib/meta";
 import { formatMoney } from "@/lib/currency";
 import { formatDate, formatDateOnly } from "@/lib/date";
@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errorMessage";
 
 /**
  * Public proposal share (A7). No account, no session: the token in the URL is
@@ -53,16 +54,18 @@ const ProposalShare: React.FC = () => {
         setError(null);
         const data = await api.getAgencyProposal(token);
         setProposal(data.proposal);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load proposal:", err);
         // The backend answers every unusable token with the same generic 404,
         // so the client mirrors that: never reveal whether a link was revoked,
         // expired or never existed.
         setError(
-          err?.status === 404
+          err instanceof ApiError && err.status === 404
             ? "This proposal could not be found. The link may have expired or been withdrawn."
-            : err.message ||
+            : errorMessage(
+                err,
                 "This proposal could not be found. The link may have expired or been withdrawn."
+              )
         );
       } finally {
         setLoading(false);
@@ -102,11 +105,13 @@ const ProposalShare: React.FC = () => {
       .then((blob) => {
         if (!cancelled) setPdfBlob(blob);
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (!cancelled) {
           setPdfError(
-            err?.message ||
+            errorMessage(
+              err,
               "This proposal document could not be loaded. Download it instead."
+            )
           );
         }
       });
@@ -138,9 +143,9 @@ const ProposalShare: React.FC = () => {
           : current
       );
       setConfirming(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to accept proposal:", err);
-      setAcceptanceError(err.message || "The proposal could not be accepted right now.");
+      setAcceptanceError(errorMessage(err, "The proposal could not be accepted right now."));
       setConfirming(false);
     } finally {
       setAccepting(false);

@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Tests, types and builds
+    name: Tests, types, builds and UI checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     # The env schema validates at import time. These placeholders satisfy it
     # without connecting to MongoDB or calling any provider.
@@ -50,23 +50,96 @@ jobs:
       - name: Frontend typecheck
         run: npm run typecheck --workspace=frontend
 
+      # Zero errors is the bar; warnings are reported but do not fail.
+      - name: Frontend lint
+        run: npm run lint:frontend
+
       # Phase 6 gate: semantic tokens own colour and type. ESLint carries the
       # same rules for editors, but the scanners are the deterministic check.
       - name: Design token scan
         run: npm run ui:check --workspace=frontend
+
+      - name: Colour contrast
+        run: npm run ui:contrast --workspace=frontend
 
       # WebCrypto mirror of the mobile key-backup wire format; frozen vectors
       # prove that a code enrolled on one client opens on the other.
       - name: Frontend chat-key backup tests
         run: npm run test:key-backup --workspace=frontend
 
+      - name: Frontend auth policy tests
+        run: npm run test:auth-policy --workspace=frontend
+
+      - name: Frontend itinerary truth tests
+        run: npm run test:itinerary-truth --workspace=frontend
+
+      - name: Frontend fellowship tests
+        run: npm run test:fellowship --workspace=frontend
+
       # Builds the SPA without copying over backend/public; the mirror is a
       # deploy artifact, not something CI should mutate in the checkout.
       - name: Frontend build
         run: npm run build --workspace=frontend
 
+      - name: Bundle budget
+        run: npm run ui:budget --workspace=frontend
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # Every traveller route at five widths with a mocked API: overflow,
+      # skip link, keyboard menus and axe WCAG 2.2 AA.
+      - name: Traveller routes in the browser
+        run: npm run ui:travellers --workspace=frontend
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
+
+      - name: Upload Playwright trace and screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-travellers
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  fellowship:
+    name: Fellowship journey (real mongod)
+    # Pinned so the MongoDB apt suite below matches the runner's codename.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The journey test spawns its own isolated mongod on a free port with a
+      # temporary dbpath, so only the server binary is needed on PATH.
+      - name: Install MongoDB server
+        run: |
+          curl -fsSL --retry 3 https://www.mongodb.org/static/pgp/server-8.0.asc \
+            | sudo gpg --dearmor -o /usr/share/keyrings/mongodb-server-8.0.gpg
+          echo "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" \
+            | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
+          sudo apt-get update
+          sudo apt-get install -y mongodb-org-server
+          mongod --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fellowship journey test
+        run: npm run test:fellowship --workspace=backend
+
   mobile:
-    name: Mobile typecheck and chat recovery
+    name: Mobile typecheck, fellowship and chat recovery
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -90,6 +163,12 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Fellowship tests
+        run: npm run test:fellowship
+
+      - name: Auth policy tests
+        run: npm run test:auth-policy
 
       # Dependency-free crypto/session tests, including the frozen backup
       # vectors shared with the web implementation.

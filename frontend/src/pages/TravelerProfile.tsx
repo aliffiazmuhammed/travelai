@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { TripCover } from "@/components/gallery/TripCover";
 import { ReportDialog } from "@/components/gallery/ReportDialog";
 import { TravellerBreadcrumbs } from "@/components/traveller/TravellerBreadcrumbs";
-import { api } from "@/services/api";
+import { api, ApiError } from "@/services/api";
 import { useAuth } from "@/context/UserContext";
 import { avatarSrc, initialsFor } from "@/lib/avatar";
 import { applyPageMeta } from "@/lib/meta";
@@ -27,6 +27,7 @@ import {
   Tag,
 } from "lucide-react";
 import type { GalleryDates, GalleryTravelerProfile } from "@/types/gallery";
+import { errorMessage } from "@/lib/errorMessage";
 
 /**
  * Public traveler page (Milestone 8 G2). Everything rendered here arrives from
@@ -129,12 +130,12 @@ const TravelerProfile = () => {
         setError(null);
         const data = await api.getTravelerProfile(handle);
         setTraveler(data.traveler);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load traveler profile:", err);
         setError(
-          err?.status === 404
+          err instanceof ApiError && err.status === 404
             ? "We could not find a traveler with that handle."
-            : err?.message || "This profile could not be loaded right now."
+            : errorMessage(err, "This profile could not be loaded right now.")
         );
       } finally {
         setLoading(false);

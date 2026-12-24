@@ -56,8 +56,13 @@ const EMPTY_FOOTNOTES: ItineraryData["footnotes_safety_tips"] = {
 };
 
 /** Normalizes one day, tolerating both missing day rows and partial fields. */
-function normalizeDay(day: any, index: number): ItineraryData["day_by_day_itinerary"][number] {
-  const source = typeof day === "object" && day !== null ? day : {};
+type ItineraryDay = ItineraryData["day_by_day_itinerary"][number];
+
+function normalizeDay(day: unknown, index: number): ItineraryDay {
+  // Stored and AI-generated rows can be partial or malformed; every field
+  // below is re-checked before it is trusted.
+  const source: Partial<ItineraryDay> =
+    typeof day === "object" && day !== null ? (day as Partial<ItineraryDay>) : {};
   return {
     ...EMPTY_DAY,
     ...source,

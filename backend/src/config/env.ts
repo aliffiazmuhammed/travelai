@@ -12,7 +12,13 @@ const backendEnv = path.resolve(__dirname, '../../.env');
 const rootEnv = path.resolve(__dirname, '../../../.env');
 const cwdEnv = path.resolve(process.cwd(), '.env');
 
-if (fs.existsSync(backendEnv)) {
+// Tests never read a developer's `.env`: their result must not depend on the
+// machine. `scripts/run-tests.mjs` sets NODE_ENV=test plus inert placeholders.
+const skipDotenv = process.env.NODE_ENV === 'test';
+
+if (skipDotenv) {
+  // Configuration comes from the process environment only.
+} else if (fs.existsSync(backendEnv)) {
   dotenv.config({ path: backendEnv });
 } else if (fs.existsSync(rootEnv)) {
   dotenv.config({ path: rootEnv });

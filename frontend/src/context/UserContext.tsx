@@ -6,11 +6,30 @@ import { keyBackup } from '../lib/chatKeyBackup';
 import { api } from '../services/api';
 
 import type { User, AuthContextType, ProfileUpdateInput, SignupConsent } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function extractErrorMessage(data: any, status: number): string {
-  if (data?.details && Array.isArray(data.details) && data.details.length > 0) {
+/** The JSON body the auth endpoints answer with, success or failure. */
+interface AuthResponseBody {
+  user?: User;
+  details?: unknown;
+  error?: unknown;
+  message?: unknown;
+}
+
+async function readAuthBody(response: Response): Promise<AuthResponseBody> {
+  try {
+    const data: unknown = await response.json();
+    return typeof data === 'object' && data !== null ? (data as AuthResponseBody) : {};
+  } catch {
+    // Fallback for non-JSON
+    return {};
+  }
+}
+
+function extractErrorMessage(data: AuthResponseBody, status: number): string {
+  if (Array.isArray(data.details) && typeof data.details[0] === 'string' && data.details[0]) {
     return data.details[0];
   }
   if (data?.error && typeof data.error === 'string') {
@@ -141,12 +160,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         credentials: 'include',
       });
 
-      let data: any = {};
-      try {
-        data = await response.json();
-      } catch {
-        // Fallback for non-JSON
-      }
+      const data = await readAuthBody(response);
 
       if (!response.ok) {
         const errorMsg = extractErrorMessage(data, response.status);
@@ -159,8 +173,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // A new account starts with backup disabled; passing the password lets a
       // returning enrollment unlock immediately after sign-in.
       void keyBackup.begin(data.user._id, password).catch(() => undefined);
-    } catch (err: any) {
-      const friendlyMsg = err.message || 'Unable to create account. Please try again.';
+    } catch (err: unknown) {
+      const friendlyMsg = errorMessage(err, 'Unable to create account. Please try again.');
       setError(friendlyMsg);
       throw err;
     } finally {
@@ -179,12 +193,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         credentials: 'include',
       });
 
-      let data: any = {};
-      try {
-        data = await response.json();
-      } catch {
-        // Fallback for non-JSON
-      }
+      const data = await readAuthBody(response);
 
       if (!response.ok) {
         const errorMsg = extractErrorMessage(data, response.status);
@@ -197,8 +206,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // Signing in with the exact password unlocks an enrolled backup for this
       // session without asking for it twice. A locked/absent backup stays usable.
       void keyBackup.begin(data.user._id, password).catch(() => undefined);
-    } catch (err: any) {
-      const friendlyMsg = err.message || 'Unable to sign in. Please try again.';
+    } catch (err: unknown) {
+      const friendlyMsg = errorMessage(err, 'Unable to sign in. Please try again.');
       setError(friendlyMsg);
       throw err;
     } finally {
@@ -220,8 +229,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       queryClient.clear();
       setUser(null);
       rememberJourneys(false);
-    } catch (err: any) {
-      setError(err.message || 'Logout failed.');
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Logout failed.'));
     } finally {
       setLoading(false);
     }

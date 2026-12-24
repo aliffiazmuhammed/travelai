@@ -163,21 +163,49 @@ test('when the cap evicts a stream the transport ends it', () => {
   assert.equal(streamCount(channel), 0);
 });
 
-test('the personal stream answers an unknown-path 404 while the tier is dark', () => {
-  assert.equal(env.ENABLE_ENQUIRY_SSE, false, 'the default must stay off');
-  const res = fakeResponse();
-  subscribeMyEnquiryEvents(fakeRequest(), res as any);
+/**
+ * The dark-tier tests set the switch themselves instead of trusting the
+ * environment default, so a local `ENABLE_ENQUIRY_SSE=true` cannot flip them.
+ */
+function withEnquirySse(enabled: boolean, run: () => void) {
+  const previous = env.ENABLE_ENQUIRY_SSE;
+  env.ENABLE_ENQUIRY_SSE = enabled;
+  try {
+    run();
+  } finally {
+    env.ENABLE_ENQUIRY_SSE = previous;
+  }
+}
 
-  assert.equal(res.statusCode, 404);
-  assert.deepEqual(res.body, { success: false, error: 'Not found', message: 'Not found' });
-  assert.equal(res.chunks.length, 0);
+test('the personal stream answers an unknown-path 404 while the tier is dark', () => {
+  withEnquirySse(false, () => {
+    const res = fakeResponse();
+    subscribeMyEnquiryEvents(fakeRequest(), res as any);
+
+    assert.equal(res.statusCode, 404);
+    assert.deepEqual(res.body, { success: false, error: 'Not found', message: 'Not found' });
+    assert.equal(res.chunks.length, 0);
+  });
 });
 
 test('the agency stream is dark on the same switch', () => {
-  assert.equal(env.ENABLE_ENQUIRY_SSE, false);
-  const res = fakeResponse();
-  subscribeAgencyEnquiryEvents(fakeRequest(), res as any);
+  withEnquirySse(false, () => {
+    const res = fakeResponse();
+    subscribeAgencyEnquiryEvents(fakeRequest(), res as any);
 
-  assert.equal(res.statusCode, 404);
-  assert.deepEqual(res.body, { success: false, error: 'Not found', message: 'Not found' });
+    assert.equal(res.statusCode, 404);
+    assert.deepEqual(res.body, { success: false, error: 'Not found', message: 'Not found' });
+  });
+});
+
+test('the personal stream opens once the tier is switched on', () => {
+  withEnquirySse(true, () => {
+    const req = fakeRequest();
+    const res = fakeResponse();
+    subscribeMyEnquiryEvents(req, res as any);
+    res.closeHandlers.forEach((handler) => handler());
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['Content-Type'], 'text/event-stream');
+  });
 });

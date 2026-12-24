@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
+import animate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
@@ -149,7 +150,7 @@ export default {
     },
   },
   plugins: [
-    require("tailwindcss-animate"),
+    animate,
     // C-14: touch pointers get a 44px target without loosening fine-pointer density.
     plugin(({ addVariant }) => {
       addVariant("coarse", "@media (pointer: coarse)");

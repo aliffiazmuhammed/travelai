@@ -14,6 +14,7 @@ import { api } from "@/services/api";
 import { toast } from "sonner";
 import { AlertTriangle, Flag, Loader2 } from "lucide-react";
 import type { ReportReason, ReportTargetType } from "@/types/gallery";
+import { errorMessage } from "@/lib/errorMessage";
 
 interface ReportDialogProps {
   open: boolean;
@@ -109,9 +110,9 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
       );
       onReported?.(result.hidden);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
-        err?.message || "That report could not be sent. Please try again."
+        errorMessage(err, "That report could not be sent. Please try again.")
       );
     } finally {
       setSending(false);
