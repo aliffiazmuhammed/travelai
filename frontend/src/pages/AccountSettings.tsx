@@ -136,6 +136,12 @@ function AccountSettings() {
   const [deletionReason, setDeletionReason] = useState("");
   const [deletionBusy, setDeletionBusy] = useState(false);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  // The API returns the latest request (#38): only a pending one blocks a new
+  // request; a rejected one is shown so the traveller sees the outcome.
+  const pendingDeletion =
+    deletionRequest?.status === "pending" ? deletionRequest : null;
+  const rejectedDeletion =
+    deletionRequest?.status === "rejected" ? deletionRequest : null;
 
   // Block list (Milestone 8 G5) — who cannot request to join my trips.
   const [blocks, setBlocks] = useState<BlockedAccount[]>([]);
@@ -262,10 +268,14 @@ function AccountSettings() {
       setDeletionReason("");
       toast.success(result.message || "Your request is in.");
     } catch (error) {
-      setDeletionError(
+      // Keep the dialog open with the server's reason, and toast it too so the
+      // failure is visible even if the dialog is dismissed.
+      const message =
         (error instanceof Error && error.message) ||
-          "We couldn't record that request. Please try again.",
-      );
+        "We couldn't record that request. Please try again.";
+      setDeletionOpen(true);
+      setDeletionError(message);
+      toast.error(message);
     } finally {
       setDeletionBusy(false);
     }
@@ -457,11 +467,11 @@ function AccountSettings() {
                 <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
                   Delete account
                 </h2>
-                {deletionRequest ? (
+                {pendingDeletion ? (
                   <>
                     <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
                       Your request from{" "}
-                      {formatDate(deletionRequest.requestedAt)} is with our
+                      {formatDate(pendingDeletion.requestedAt)} is with our
                       support team. You keep full access until we reply by email
                       within two business days.
                     </p>
@@ -474,26 +484,39 @@ function AccountSettings() {
                     </p>
                   </>
                 ) : (
-                  <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                    This removes your profile, your trips and every page you've
-                    shared. It is handled by our support team, so nothing
-                    changes today — you keep full access until we reply by email
-                    within two business days.
-                  </p>
+                  <>
+                    {rejectedDeletion ? (
+                      <p className="max-w-2xl text-xs font-semibold leading-relaxed text-foreground">
+                        We declined your request from{" "}
+                        {formatDate(rejectedDeletion.requestedAt)}
+                        {rejectedDeletion.reviewedAt
+                          ? ` on ${formatDate(rejectedDeletion.reviewedAt)}`
+                          : ""}
+                        . Our email explains why. You can send a new request.
+                      </p>
+                    ) : null}
+                    <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                      This removes your profile, the trips only you are on and
+                      every page you've shared. Shared trips you own pass to
+                      another member. It is handled by our support team, so
+                      nothing changes today — you keep full access until we reply
+                      by email within two business days.
+                    </p>
+                  </>
                 )}
               </div>
             </div>
             <Button
               type="button"
               variant="outline"
-              disabled={Boolean(deletionRequest)}
+              disabled={Boolean(pendingDeletion)}
               onClick={() => {
                 setDeletionError(null);
                 setDeletionOpen(true);
               }}
               className="h-10 w-full shrink-0 rounded-xl border-destructive/40 text-xs font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive sm:w-auto disabled:text-muted-foreground"
             >
-              {deletionRequest ? "Request pending" : "Delete account"}
+              {pendingDeletion ? "Request pending" : "Delete account"}
             </Button>
           </div>
         </section>
@@ -514,8 +537,8 @@ function AccountSettings() {
           detail={
             <>
               The request covers{" "}
-              <span className="font-semibold">{user?.email}</span>, every trip
-              you own and every public page you've shared.
+              <span className="font-semibold">{user?.email}</span>, the trips
+              only you are on and every public page you've shared.
             </>
           }
           typedConfirmation={{

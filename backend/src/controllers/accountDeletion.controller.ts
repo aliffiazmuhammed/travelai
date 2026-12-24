@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { catchAsync } from '../utils/catchAsync.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import {
-  getOpenAccountDeletionRequest,
+  getLatestAccountDeletionRequest,
   requestAccountDeletion,
 } from '../services/auth/deletionRequests.js';
 
@@ -29,10 +29,10 @@ export const createAccountDeletionRequest = catchAsync(
   }
 );
 
-/** GET /api/auth/account-deletion-request — the caller's open request. */
+/** GET /api/auth/account-deletion-request — the caller's latest request. */
 export const getAccountDeletionRequest = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const request = await getOpenAccountDeletionRequest(String(req.userId));
+    const request = await getLatestAccountDeletionRequest(String(req.userId));
     res.status(200).json({ success: true, request });
   }
 );

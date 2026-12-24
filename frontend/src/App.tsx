@@ -44,6 +44,7 @@ const AdminAgencies = lazy(() => import("./pages/admin/AdminAgencies"));
 const AdminAgencyRecord = lazy(() => import("./pages/admin/AdminAgencyRecord"));
 const AdminApplications = lazy(() => import("./pages/admin/AdminApplications"));
 const AdminReports = lazy(() => import("./pages/admin/AdminReports"));
+const AdminDeletionRequests = lazy(() => import("./pages/admin/AdminDeletionRequests"));
 const AdminPlatformAdmins = lazy(() => import("./pages/admin/AdminPlatformAdmins"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -158,6 +159,7 @@ const App = () => (
                     />
                     <Route path="applications" element={<AdminApplications />} />
                     <Route path="reports" element={<AdminReports />} />
+                    <Route path="deletion-requests" element={<AdminDeletionRequests />} />
                     <Route
                       path="audit"
                       element={<AdminAudit />}

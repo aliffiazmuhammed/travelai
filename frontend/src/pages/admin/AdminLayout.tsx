@@ -12,6 +12,7 @@ import {
   LogOut,
   Search,
   ShieldCheck,
+  Trash2,
   UserRoundCog,
   Users,
 } from 'lucide-react';
@@ -90,6 +91,7 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
     label: 'Safety & access',
     items: [
       { to: '/admin/reports', label: 'Reported content', icon: Flag },
+      { to: '/admin/deletion-requests', label: 'Deletion requests', icon: Trash2 },
       { to: '/admin/platform-admins', label: 'Platform admins', icon: UserRoundCog },
     ],
   },

@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '@/config';
+import { buildAccountDeletionRequestBody } from '@/lib/accountDeletion';
 import type {
   AccountBackupState,
   PasswordWrap,
@@ -151,6 +152,9 @@ import type {
   PlatformAgencyStatus,
   PlatformAuditList,
   PlatformAuditQuery,
+  PlatformDeletionDecision,
+  PlatformDeletionRequestFilter,
+  PlatformDeletionRequestList,
   PlatformModerationAction,
   PlatformModerationList,
   PlatformModerationStatus,
@@ -526,10 +530,9 @@ class ApiClient {
     message: string;
     request: AccountDeletionRequest | null;
   }> {
-    const trimmed = reason?.trim();
     return this.request('/api/auth/account-deletion-request', {
       method: 'POST',
-      body: JSON.stringify(trimmed ? { reason: trimmed } : {}),
+      body: JSON.stringify(buildAccountDeletionRequestBody(reason)),
     });
   }
 
@@ -1055,6 +1058,31 @@ class ApiClient {
       `/api/admin/reports/${encodeURIComponent(targetType)}/${encodeURIComponent(targetId)}/dismiss`,
       { method: 'POST' }
     );
+  }
+
+  // #38 account deletion queue. Completing erases the personal account.
+  async listDeletionRequests(
+    status: PlatformDeletionRequestFilter = 'all',
+    page = 1,
+    limit = 25
+  ): Promise<PlatformDeletionRequestList> {
+    const query = new URLSearchParams({ status, page: String(page), limit: String(limit) });
+    return this.request(`/api/admin/deletion-requests?${query.toString()}`);
+  }
+
+  async completeDeletionRequest(id: string, note?: string): Promise<PlatformDeletionDecision> {
+    const trimmed = note?.trim();
+    return this.request(`/api/admin/deletion-requests/${encodeURIComponent(id)}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(trimmed ? { note: trimmed } : {}),
+    });
+  }
+
+  async rejectDeletionRequest(id: string, note: string): Promise<PlatformDeletionDecision> {
+    return this.request(`/api/admin/deletion-requests/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ note: note.trim() }),
+    });
   }
 
   // PA6 public agency applications. Approval provisions a real tenant, so the

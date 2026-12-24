@@ -18,6 +18,8 @@ export interface DeletionRequestView {
   status: AccountDeletionRequestStatus;
   requestedAt: Date;
   reason?: string;
+  /** Set once an operator has completed or rejected the request (#38). */
+  reviewedAt?: Date;
 }
 
 export interface RequestDeletionResult {
@@ -30,6 +32,8 @@ function project(request: any): DeletionRequestView {
     status: request.status,
     requestedAt: request.requestedAt,
     ...(request.reason ? { reason: String(request.reason) } : {}),
+    // The operator note is internal and never leaves the admin console.
+    ...(request.reviewedAt ? { reviewedAt: request.reviewedAt } : {}),
   };
 }
 
@@ -96,13 +100,16 @@ export async function requestAccountDeletion(
   return { request: project(created), alreadyRequested: false };
 }
 
-/** The open request, if any, so Profile can show the status instead of a button. */
-export async function getOpenAccountDeletionRequest(
+/**
+ * The latest request, if any. A pending one is always the latest (a new one
+ * can only be filed once the last is decided), so settings shows its status
+ * instead of the button; a decided one lets the traveller see the outcome.
+ */
+export async function getLatestAccountDeletionRequest(
   userId: string
 ): Promise<DeletionRequestView | null> {
-  const request = await AccountDeletionRequest.findOne({
-    userId,
-    status: 'pending',
-  }).lean();
+  const request = await AccountDeletionRequest.findOne({ userId })
+    .sort({ requestedAt: -1 })
+    .lean();
   return request ? project(request) : null;
 }

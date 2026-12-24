@@ -43,6 +43,11 @@ import {
   hideReportedContent,
   listReports,
 } from '../controllers/adminModeration.controller.js';
+import {
+  completeDeletionRequest,
+  listDeletionRequestQueue,
+  rejectDeletionRequest,
+} from '../controllers/adminDeletionRequests.controller.js';
 import { protectPlatform } from '../middleware/auth.middleware.js';
 import { requirePlatformAdmin } from '../middleware/platformAdmin.middleware.js';
 import {
@@ -63,6 +68,10 @@ import {
   agencyStatusSchema,
   createAgencyTenantSchema,
 } from '../schemas/platformAgencies.schema.js';
+import {
+  completeDeletionRequestSchema,
+  rejectDeletionRequestSchema,
+} from '../schemas/platformDeletionRequests.schema.js';
 
 /**
  * Platform directory and account management (PA2), mounted at `/api/admin`.
@@ -228,6 +237,23 @@ router.post(
   '/accounts/:id/reset-password',
   platformWriteLimiter,
   resetAccountPassword
+);
+
+// #38 account deletion queue. Pending requests first; completing erases the
+// personal account (docs/agency-operations-runbook.md) and rejecting keeps it.
+// Both decisions are one-way and written to the platform audit trail.
+router.get('/deletion-requests', listDeletionRequestQueue);
+router.post(
+  '/deletion-requests/:id/complete',
+  platformWriteLimiter,
+  validate(completeDeletionRequestSchema),
+  completeDeletionRequest
+);
+router.post(
+  '/deletion-requests/:id/reject',
+  platformWriteLimiter,
+  validate(rejectDeletionRequestSchema),
+  rejectDeletionRequest
 );
 
 router.get('/platform-accounts', listPlatformAccounts);
