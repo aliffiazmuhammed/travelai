@@ -1,0 +1,86 @@
+name: Factory
+
+# The project's only factory file. The logic lives in the agent-factory repo.
+# Tune the `with:` blocks; see the agent-factory README for every input.
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, closed]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Ticket number to build
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+  actions: write
+
+jobs:
+  decompose:
+    if: github.event_name == 'issues' && github.event.label.name == 'spec-approved'
+    uses: aliffiaz/agent-factory/.github/workflows/decompose.yml@v1
+    secrets: inherit
+    with:
+      issue: ${{ github.event.issue.number }}
+      factory_repo: aliffiaz/agent-factory
+      factory_ref: v1
+
+  implement:
+    if: (github.event_name == 'issues' && github.event.label.name == 'ready') || github.event_name == 'workflow_dispatch'
+    uses: aliffiaz/agent-factory/.github/workflows/implement.yml@v1
+    secrets: inherit
+    with:
+      issue: ${{ github.event.issue.number || inputs.issue }}
+      factory_repo: aliffiaz/agent-factory
+      factory_ref: v1
+      # Install the project's dependencies, and set any env its tests need.
+      setup: npm ci && npm --prefix mobile ci
+      node_version: "22"
+      # Placeholders the backend env schema needs at import time, as in ci.yml.
+      env: |
+        MONGODB_URI=mongodb://127.0.0.1:27017/travelai_factory
+        JWT_SECRET=factory-test-only-secret-not-used-outside-the-unit-suite
+        GEMINI_API_KEY=factory-test-placeholder
+
+  review:
+    if: >-
+      github.event_name == 'pull_request'
+      && contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !contains(github.event.pull_request.labels.*.name, 'no-factory')
+    uses: aliffiaz/agent-factory/.github/workflows/review.yml@v1
+    secrets: inherit
+    with:
+      pr: ${{ github.event.pull_request.number }}
+      factory_repo: aliffiaz/agent-factory
+      factory_ref: v1
+
+  rework:
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.action == 'labeled'
+      && github.event.label.name == 'review-failed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    uses: aliffiaz/agent-factory/.github/workflows/rework.yml@v1
+    secrets: inherit
+    with:
+      pr: ${{ github.event.pull_request.number }}
+      branch: ${{ github.event.pull_request.head.ref }}
+      factory_repo: aliffiaz/agent-factory
+      factory_ref: v1
+      setup: npm ci && npm --prefix mobile ci
+      node_version: "22"
+      # Placeholders the backend env schema needs at import time, as in ci.yml.
+      env: |
+        MONGODB_URI=mongodb://127.0.0.1:27017/travelai_factory
+        JWT_SECRET=factory-test-only-secret-not-used-outside-the-unit-suite
+        GEMINI_API_KEY=factory-test-placeholder
+
+  next:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
+    uses: aliffiaz/agent-factory/.github/workflows/next.yml@v1
