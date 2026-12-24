@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { JourneyIllustration } from "@/components/fellowship/JourneyEmpty";
 import { WorkspaceHeader } from "@/components/fellowship/WorkspaceHeader";
 import { useParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -255,13 +256,17 @@ function Conversation({
           ) : history.isPending ? (
             <p role="status">Loading messages…</p>
           ) : !rows.length ? (
-            <div className="rounded-xl bg-muted p-6 text-center">
-              <h2 className="font-display text-xl font-semibold">
-                Say hello to your fellowship
+            <div className="py-2 text-center">
+              <JourneyIllustration scene="fire" />
+              <h2 className="mt-2 font-display text-xl font-semibold">
+                {trip.role === "viewer"
+                  ? "No messages yet"
+                  : "Say hello to your fellowship"}
               </h2>
-              <p className="mt-2 text-sm">
-                What are you most excited about? Share one thing you’d like to
-                do together.
+              <p className="mt-2 text-sm text-muted-foreground">
+                {trip.role === "viewer"
+                  ? "The group’s conversation will appear here."
+                  : "What’s one thing you’d like to do together?"}
               </p>
             </div>
           ) : (

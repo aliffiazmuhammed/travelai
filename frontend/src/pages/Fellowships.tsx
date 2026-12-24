@@ -1,3 +1,4 @@
+import { JourneyEmpty } from "@/components/fellowship/JourneyEmpty";
 import Trail from "@/components/Trail";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -300,11 +301,16 @@ export default function Fellowships() {
                   Clear search
                 </Link>
               )}
-              {config.data?.enabled && (
-                <Link className="underline" to="/fellowships/new">
-                  Start a fellowship
-                </Link>
-              )}
+              {config.data?.enabled &&
+                (failed ||
+                  offline ||
+                  !results ||
+                  results.items.length > 0 ||
+                  page > 1) && (
+                  <Link className="underline" to="/fellowships/new">
+                    Start a fellowship
+                  </Link>
+                )}
               <Link className="underline" to="/explore?view=past">
                 Browse past trips
               </Link>
@@ -339,19 +345,23 @@ export default function Fellowships() {
             results && (
               <>
                 {!results.items.length && (
-                  <div
-                    role="status"
-                    className="mx-auto max-w-xl space-y-3 rounded-2xl border border-dashed bg-card p-6 text-center"
-                  >
-                    <p className="font-medium">
-                      {page > 1
+                  <JourneyEmpty
+                    scene="compass"
+                    title={
+                      page > 1
                         ? "No more groups on this page."
                         : q
                           ? "No open groups match “" + q + "”."
                           : filtered
                             ? "No groups match these filters yet."
-                            : "No open groups yet. Check back soon."}
-                    </p>
+                            : "No open groups yet"
+                    }
+                    description={
+                      page === 1 && !filtered
+                        ? "Check back soon for new invitations."
+                        : undefined
+                    }
+                  >
                     {page === 1 && !!results.alternatives?.length && (
                       <ul className="space-y-1 text-sm text-muted-foreground">
                         {results.alternatives.map((tip) => (
@@ -365,19 +375,28 @@ export default function Fellowships() {
                           <Link to="/fellowships">Reset filters</Link>
                         </Button>
                       )}
-                      {page === 1 && filtered && config.data?.enabled && (
-                        <Button asChild size="sm">
+                      {page === 1 && config.data?.enabled && (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-auto min-h-11 whitespace-normal"
+                        >
                           <Link
                             to={
-                              "/fellowships/new?" + new URLSearchParams(filters)
+                              filtered
+                                ? "/fellowships/new?" +
+                                  new URLSearchParams(filters)
+                                : "/fellowships/new"
                             }
                           >
-                            Start a fellowship with these preferences
+                            {filtered
+                              ? "Start with these preferences"
+                              : "Start a fellowship"}
                           </Link>
                         </Button>
                       )}
                     </div>
-                  </div>
+                  </JourneyEmpty>
                 )}
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {results.items.map((group) => (

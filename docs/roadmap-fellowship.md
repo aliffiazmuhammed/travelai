@@ -1,6 +1,10 @@
 # waytowalk | From a travel idea to a fellowship
 
-[Implementation checklist — 8 milestones and 32 proposed pull requests](fellowship-pr-plan.md)
+[Current product requirements](product-requirements.md) · [Design system](design-system.md) · [Implementation checklist](fellowship-pr-plan.md)
+
+This original proposal records the reasoning behind the fellowship redesign. Use the PRD for current priorities and launch criteria.
+
+
 
 Proposed product and engineering roadmap · 17 December 2026 · For review before implementation
 

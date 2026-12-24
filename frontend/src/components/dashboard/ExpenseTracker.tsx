@@ -38,7 +38,6 @@ import {
   Pencil,
   UserPlus,
   Users,
-  Receipt,
   Loader2,
   RefreshCw,
   ArrowRight,
@@ -46,6 +45,7 @@ import {
   FileText,
   Image as ImageIcon,
 } from "lucide-react";
+import { JourneyEmpty } from "@/components/fellowship/JourneyEmpty";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { formatDate } from "@/lib/date";
 import type {
@@ -379,17 +379,15 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
         </TabsList>
         <TabsContent value="activity" className="mt-4 space-y-3">
           {sortedItems.length === 0 ? (
-            <div className="text-center py-10 space-y-1">
-              <Receipt className="w-8 h-8 mx-auto text-muted-foreground/40" />
-              <p className="text-sm font-semibold text-foreground">
-                No expenses yet
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {canEdit
-                  ? "Add a cost here or set up travellers in Settings to split a bill."
-                  : "Expenses logged during the trip will appear here."}
-              </p>
-            </div>
+            <JourneyEmpty
+              scene="wallet"
+              title="No expenses yet"
+              description={
+                canEdit
+                  ? "Add a cost above or set up travellers in Settings to split a bill."
+                  : "Expenses logged during the trip will appear here."
+              }
+            />
           ) : (
             sortedItems.map((expense) => {
               const meta = getCategoryMeta(expense.category);

@@ -611,9 +611,16 @@ Checked items describe local implementation. Deployment is tracked separately.
 - [x] 51 · Separate traveller profiles from account settings.
   - Profile now focuses on the traveller’s name, photo, public introduction and travel style. The saved card only includes travel preferences marked public. Sign-in, chat backup, blocking and deletion requests live at /settings.
   - Verified profile edits, sharing controls, legacy account redirects, blocked-list retry and the deletion confirmation dialog in Chrome with mocked responses. No deletion request was submitted.
-- [ ] 52 · Add distinct illustrations and empty states.
-- [ ] 53 · Refine first-time onboarding.
-- [ ] 54 · Verify responsiveness, accessibility and performance across traveller pages.
+- [x] 52 · Add distinct illustrations and empty states.
+  - Seven original SVG illustrations accompany empty journeys, introductions, discovery, chat, itinerary and expense views. Prompts respect creation availability and read-only access.
+  - Verified desktop and 340px layouts in Chrome with mocked API responses, including filtered discovery links, disabled creation and viewer restrictions.
+- [x] 53 · Refine first-time onboarding.
+  - Direct sign-ups can find or start a fellowship, set travel preferences or go straight to My journeys. Users with a destination resume their original flow, including query parameters, fragments and draft state.
+  - Verified direct sign-up, returning sign-in, feature availability and guest draft recovery in Chrome with mocked API responses. The draft returned to review without saving or publishing.
+- [x] 54 · Verify responsiveness, accessibility and performance across traveller pages.
+  - Run `npm run build --workspace frontend` then `npm run ui:travellers --workspace frontend` with local Chrome installed. The check starts its own Vite preview with mocked API responses. It covers 13 views at 320, 390, 768, 1024 and 1360px, runs axe at both endpoints, checks keyboard navigation and verifies the homepage makes no API calls.
+  - All 65 layout checks passed. No automated axe violations were detected. This does not replace screen-reader or real-device testing.
+  - In local Chrome the no-WebGL fallback avoided a 492,218-byte decoded scene download. A 12-step scroll after the reduced-motion scene settled scheduled zero frames, down from 11. Normal scroll animation and live motion preference changes passed. All production bundle budgets passed.
 - [ ] 55 · Run visual and end-to-end workflow regression checks.
 
 **Phases 41 and 43 verification.** Frontend lint on the changed components, UI checks, type checking and the production build passed. Chrome checks at 320, 390, 768, 1024 and 1360 pixels found no horizontal overflow in the homepage sections. The homepage made no API calls. All six links carried the expected interest and selecting Photography opened discovery with that preference.

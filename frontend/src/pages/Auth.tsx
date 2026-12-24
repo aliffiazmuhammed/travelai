@@ -1,3 +1,4 @@
+import { SkipLink } from "@/components/a11y/SkipLink";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import {
   type PasswordPolicy,
 } from "@/lib/passwordPolicy";
 import { cn } from "@/lib/utils";
-import { safeAuthReturn } from "@/lib/safeAuthReturn";
+import { authDestination } from "@/lib/safeAuthReturn";
 
 type FieldErrors = {
   name?: string;
@@ -52,7 +53,7 @@ const Auth = () => {
   const { signup, signin, loading, error, clearError, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const showScene = useIsDesktop();
-  const from = safeAuthReturn(location.state?.from?.pathname);
+  const from = authDestination(location.state?.from, !isLogin);
   const fromState = location.state?.from?.state;
 
   useEffect(() => {
@@ -211,6 +212,7 @@ const Auth = () => {
 
   return (
     <div className="partner-auth grid min-h-screen w-full bg-background lg:grid-cols-[48fr_52fr]">
+      <SkipLink />
       {showScene && (
         <aside className="partner-welcome">
           <Link to="/" aria-label="waytowalk home">
@@ -223,7 +225,7 @@ const Auth = () => {
       )}
 
       {/* Auth floor — very light, softly tinted, card centred. */}
-      <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-5 sm:px-6 sm:py-10 lg:px-10 lg:py-12">
+      <main id="main-content" className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-5 sm:px-6 sm:py-10 lg:px-10 lg:py-12">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)/0.08),transparent_55%)]"
@@ -271,7 +273,7 @@ const Auth = () => {
               <CardDescription className="mx-auto max-w-xs text-sm leading-relaxed">
                 {isLogin
                   ? "Pick up your journeys and group chats where you left them."
-                  : "One account for your fellowships, plans and group chats."}
+                  : "Join a small group of travellers or invite others on your own trip."}
               </CardDescription>
             </CardHeader>
 

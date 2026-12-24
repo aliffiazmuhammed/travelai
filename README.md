@@ -1,4 +1,4 @@
-# TravelAI
+# waytowalk
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
@@ -9,9 +9,11 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini_2.5-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
 [![Groq](https://img.shields.io/badge/Groq_Fallback-F55036?style=for-the-badge)](https://groq.com/)
 
-TravelAI is a full-stack travel platform with three separate audiences: travellers who want to find real trips, plan together and keep their money straight; travel agencies that need a public profile, packages, enquiries, quotes and branded documents; and platform operators who provision and moderate the whole thing.
+waytowalk helps travellers find companions for a journey, introduce themselves privately and agree on a plan together. Start with a rough idea, form a small fellowship and decide dates, routes and expenses as a group.
 
-AI planning is still here, but it is no longer the centre of the product. The centre is discovery and the traveller-to-agency loop: browse what other people and agencies are actually running, ask to join or copy it, send an enquiry, get a quote, accept a proposal. The AI is supporting cast - it turns a short wizard into a day-by-day itinerary, proposes weather-safe alternatives, and answers questions inside a trip conversation.
+[Product requirements and launch criteria](docs/product-requirements.md) · [Traveller design system](docs/design-system.md) · [Brand guide](brand/waytowalk-brand-guidelines.md) · [Implementation checklist](docs/fellowship-pr-plan.md)
+
+TravelAI remains an internal project name. The technical inventory below includes legacy agency and AI capabilities. Agency onboarding is paused in the personal experience. The PRD defines current release scope.
 
 ---
 
@@ -44,10 +46,10 @@ AI planning is still here, but it is no longer the centre of the product. The ce
 
 | Audience | Entry point | What they get |
 |---|---|---|
-| Traveller | `/` (`/dashboard` once signed in) | Discovery, AI planning, collaborative editing, maps, money tracking, sharing |
-| Agency | `/agency/login` | A tenant workspace: trips, clients, enquiries, quotes, proposals, exports, events, team |
-| Platform operator | `/admin/login` | Provisioning, moderation, reports, audit, plan overrides |
-| Anonymous visitor | public routes | Explore trips, agency directory, agency and traveller profiles, events, shared trips, guest proposal pages and guest enquiry threads |
+| Traveller | `/fellowships` and `/dashboard` | Find companions, review introductions and manage journeys |
+| Visitor | `/` | Learn about fellowships, browse public invitations and begin a draft |
+| Platform operator | `/admin/login` | Moderation, reports and audit |
+| Legacy agency | `/agency/login` | Separate tenant tooling outside the traveller launch |
 
 The three signed-in realms are deliberately isolated. A personal session never opens the agency workspace, an agency session never opens the admin console, and the same email address may legitimately exist in more than one realm or tenant. See [Account realms](#account-realms).
 
@@ -55,19 +57,7 @@ The three signed-in realms are deliberately isolated. A personal session never o
 
 ## Why the product exists
 
-A raw LLM itinerary is useful but brittle. Left alone it packs ten far-apart sights into an afternoon, changes hotels every night, invents map coordinates, and ignores local transit, permits and payment reality. Earlier versions of this product wrapped a prompt; the current application wraps the *trip*.
-
-Every generated plan is normalised, scored and rendered against real geography. Travel legs get distances and travel times. Stays on consecutive nights at the same property collapse into one card. Weather is checked per day, and when a day looks rough the app proposes a concrete indoor alternative instead of silently keeping it. A budget is split into categories, then compared with what was actually logged and spent.
-
-The rest of the product exists because a plan is rarely a solo artefact:
-
-- Other people need to see it, comment on it, vote on it and edit it.
-- Some trips already happened, and are worth copying rather than inventing.
-- Some people want a professional to run the trip, which means agencies need a credible public shopfront and a private workspace.
-- An agency needs an accountable trail: who claimed the lead, who sent the quote, which template version produced the PDF.
-- An operator needs a way to review, suspend and audit tenants without reading their data.
-
-The result is a product that starts from real trips and real agencies, then uses AI to remove the blank page.
+Many people know where they would like to go before they know who could join them. waytowalk lets them compare pace, interests and availability before sharing private plans. A host can invite people without preparing a finished itinerary. Once a group forms, members can chat, choose dates and organise the journey. AI planning is optional.
 
 ---
 

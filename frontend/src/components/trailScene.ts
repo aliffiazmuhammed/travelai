@@ -307,7 +307,13 @@ export function mountTrail(
     renderer.render(scene, camera);
   }
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(render);
+    if (!frame && !(motion.matches && staticFrame)) {
+      frame = requestAnimationFrame(render);
+    }
+  }
+  function motionChanged() {
+    staticFrame = false;
+    schedule();
   }
   const resize = new ResizeObserver(() => {
     staticFrame = false;
@@ -318,12 +324,12 @@ export function mountTrail(
   resize.observe(canvas);
   if (middle) resize.observe(track);
   window.addEventListener("scroll", schedule, { passive: true });
-  motion.addEventListener("change", schedule);
+  motion.addEventListener("change", motionChanged);
   return () => {
     cancelAnimationFrame(frame);
     resize.disconnect();
     window.removeEventListener("scroll", schedule);
-    motion.removeEventListener("change", schedule);
+    motion.removeEventListener("change", motionChanged);
     gathering?.dispose();
     island.geometry.dispose();
     island.material.dispose();

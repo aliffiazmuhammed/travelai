@@ -10,6 +10,11 @@ export default function Trail({ compact = false }: { compact?: boolean }) {
     const track =
       el?.closest<HTMLElement>("[data-trail-track], main") ?? el?.parentElement;
     if (!el || !track) return;
+    // Probe the actual canvas so Three.js can reuse the same context.
+    if (!el.getContext("webgl2", { alpha: true, antialias: true })) {
+      setFallback(true);
+      return;
+    }
     let disposed = false;
     let cleanup: (() => void) | undefined;
     const fail = () => {

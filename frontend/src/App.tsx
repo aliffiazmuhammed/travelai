@@ -14,6 +14,7 @@ import { queryClient } from "./lib/queryClient";
 
 // Lazy-loaded route pages for production code-splitting
 const Landing = lazy(() => import("./pages/Landing"));
+const Welcome = lazy(() => import("./pages/Welcome"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -72,6 +73,7 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Landing />} />
                   <Route path="/auth" element={<Auth />} />
+                  <Route path="/welcome" element={<ProtectedRoute><Welcome /></ProtectedRoute>} />
                   <Route path="/fellowships" element={<Fellowships />} />
                   <Route path="/fellowships/:id" element={<Invitation />} />
                   <Route path="/fellowships/new" element={<FellowshipDraft />} />

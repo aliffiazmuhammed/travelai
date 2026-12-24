@@ -1,3 +1,4 @@
+import { JourneyEmpty } from "@/components/fellowship/JourneyEmpty";
 import { journeyOverview } from "@/lib/journeyOverview";
 import Trail from "@/components/Trail";
 import { useState } from "react";
@@ -6,6 +7,36 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
+
+const emptyJourneys = {
+  all: {
+    scene: "tent",
+    title: "Where would you like to go?",
+    description:
+      "Find travellers heading your way. Your next journey together will appear here.",
+  },
+  hosting: {
+    scene: "fire",
+    title: "You aren’t hosting a group yet",
+    description:
+      "Fellowships you host and requests to join them will appear here.",
+  },
+  joined: {
+    scene: "compass",
+    title: "Find your travel companions",
+    description: "Browse open invitations and introduce yourself to a group.",
+  },
+  plans: {
+    scene: "map",
+    title: "No private plans yet",
+    description: "Start with a destination and add the details as you go.",
+  },
+  past: {
+    scene: "photo",
+    title: "No past journeys yet",
+    description: "Completed and cancelled trips will appear here.",
+  },
+} as const;
 
 const monthLabel = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -86,12 +117,23 @@ function Sent({ userId, trips }: { userId: string; trips: Trip[] }) {
   return (
     <>
       {!query.data.items.length && (
-        <p>
-          No introductions here.{" "}
-          <Link className="underline" to="/fellowships">
-            Find a fellowship
-          </Link>
-        </p>
+        <JourneyEmpty
+          scene="letter"
+          title={
+            page === 1 ? "No introductions sent yet" : "No more introductions"
+          }
+          description={
+            page === 1
+              ? "Introduce yourself to a host. You can follow their reply here."
+              : undefined
+          }
+        >
+          {page === 1 && (
+            <Button asChild className="rounded-full">
+              <Link to="/fellowships">Find a fellowship</Link>
+            </Button>
+          )}
+        </JourneyEmpty>
       )}
       {query.data.items.map(({ tripId, request, isMember }) => {
         const member =
@@ -165,9 +207,15 @@ function Messages({ trips, userId }: { trips: Trip[]; userId: string }) {
   );
   if (!groups.length)
     return (
-      <p>
-        Your group chats will appear here when you start or join a fellowship.
-      </p>
+      <JourneyEmpty
+        scene="fire"
+        title="No group chats yet"
+        description="When you join a fellowship, you can meet the group and decide on dates here."
+      >
+        <Button asChild className="rounded-full">
+          <Link to="/fellowships">Find a fellowship</Link>
+        </Button>
+      </JourneyEmpty>
     );
   return (
     <>
@@ -263,7 +311,7 @@ export function Journeys({
         >
           Manage trips
         </Link>
-        {canStart && !inbox && (
+        {canStart && !inbox && (tab !== "hosting" || visible.length > 0) && (
           <Button className="rounded-full sm:ml-auto" asChild>
             <Link to="/fellowships/new">Start a fellowship</Link>
           </Button>
@@ -327,29 +375,25 @@ export function Journeys({
           })}
         </ul>
       ) : (
-        <div
-          role="status"
-          className="space-y-4 rounded-2xl border border-dashed p-8 text-center"
-        >
-          <p>
-            {tab === "past"
-              ? "Your past trips will appear here."
-              : tab === "plans"
-                ? "No private plans yet."
-                : tab === "hosting"
-                  ? "You aren’t hosting a group yet."
-                  : tab === "joined"
-                    ? "You haven’t joined a group yet."
-                    : "No current journeys yet."}
-          </p>
-          {tab !== "past" && (
-            <Button asChild variant="outline">
-              <Link to={tab === "plans" ? "/plan" : "/fellowships"}>
-                {tab === "plans" ? "Plan a trip" : "Find a fellowship"}
-              </Link>
+        <JourneyEmpty {...emptyJourneys[tab]}>
+          {tab === "hosting" && canStart ? (
+            <Button asChild className="rounded-full">
+              <Link to="/fellowships/new">Start a fellowship</Link>
+            </Button>
+          ) : tab === "plans" ? (
+            <Button asChild className="rounded-full">
+              <Link to="/plan">Plan a trip</Link>
+            </Button>
+          ) : tab === "past" ? (
+            <Button asChild variant="outline" className="rounded-full">
+              <Link to="/dashboard">Current journeys</Link>
+            </Button>
+          ) : (
+            <Button asChild className="rounded-full">
+              <Link to="/fellowships">Find a fellowship</Link>
             </Button>
           )}
-        </div>
+        </JourneyEmpty>
       )}
     </div>
   );

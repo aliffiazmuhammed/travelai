@@ -1,3 +1,4 @@
+import { JourneyIllustration } from "@/components/fellowship/JourneyEmpty";
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export function WorkspacePanel({
   if (trip.isIdeaDraft)
     return (
       <section className="mx-auto max-w-2xl space-y-4 rounded-3xl border bg-card p-6 text-center">
+        <JourneyIllustration scene={section==="expenses"?"wallet":"map"}/>
         <h2 className="font-display text-2xl">
           {section === "expenses"
             ? "Expenses open with the itinerary"

@@ -1,8 +1,8 @@
 # waytowalk Brand Guidelines & Rebranding Rollout
 
-**Version:** 1.0  
-**Date:** 2026-11-08  
-**Status:** Standalone identity package; application integration has not been performed.
+**Version 2.0 · Traveller experience through Phase 54**
+
+Use this guide for identity and assets. The [traveller design system](../docs/design-system.md) governs implemented web colours, type, responsive layouts, components and motion. The [PRD](../docs/product-requirements.md) defines release scope.
 
 ---
 
@@ -22,27 +22,25 @@ Use the exact wording and punctuation. The tagline expresses the two sides of th
 
 ### Purpose
 
-waytowalk helps travellers discover real trips, turn them into practical day-by-day plans, adapt them to geography and weather, plan with other people, manage trip money, and work with travel agencies. AI removes the blank page and supports decisions; it is not the brand’s hero.
+Help people who would otherwise travel alone find companions and shape a journey together.
 
-### Positioning statement
+### Positioning
 
-**waytowalk is the collaborative travel platform where real trips become your own—planned with people, grounded in place, and supported by AI when it helps.**
+A fellowship starts with a shared idea. Travellers get to know one another, decide who joins and make plans together. Travel partners are peers. Professional services sit outside the first release.
 
 ### Brand attributes
 
-- **Grounded:** real geography, realistic pacing, practical details, and accountable agency interactions.
-- **Human:** warm, collaborative, inclusive, and never defined by automation alone.
-- **Open:** discovery, shared plans, adaptable routes, and multiple ways to travel.
-- **Clear:** plain language, calm interfaces, and honest constraints.
-- **Curious:** forward movement and exploration without clichés or exaggeration.
+- Welcoming. Make the first introduction easy.
+- Honest. Show what is decided, what is flexible and who can see it.
+- Collaborative. Give every member a clear way to participate.
 
 ### Short boilerplate
 
-**Discover real trips, plan together, and make every journey your own with waytowalk.**
+waytowalk helps travellers meet companions, form small groups and plan journeys together.
 
 ### Long boilerplate
 
-**waytowalk brings trip discovery, collaborative planning, maps, weather-aware itineraries, budgets, and travel-agency proposals into one place. Start from a real journey or a blank page, adapt the route with your group, and keep the plan practical from first idea to final export.**
+Start with a place you would love to visit. Find people who share your pace and interests, introduce yourself privately and choose dates together. Your fellowship can keep the conversation, itinerary and shared costs in one place.
 
 ---
 
@@ -160,7 +158,11 @@ Verified contrast ratios:
 **Coral:** decorative accents and large graphical elements, not small text or standard text-bearing buttons.  
 **Focus indicators:** Forest on light surfaces and Warm Ivory on dark surfaces; do not rely on colour alone for state.
 
-### Suggested light-theme token direction
+### Base identity tokens
+
+The following palette is the base reference. Apply the [personal theme overrides](../docs/design-system.md#semantic-tokens) for traveller screens.
+
+
 
 These values are a specification for implementation, not an applied code change:
 
@@ -200,14 +202,7 @@ Keep the licence with any redistributed font files.
 
 ### Product and communication fonts
 
-| Role | Typeface | Weight | Guidance |
-|---|---|---|---|
-| Display and editorial headings | **Newsreader** | 500–600 | Warm, confident, concise; use italics only for occasional emphasis |
-| UI, body, labels, buttons | **Manrope** | 400–600 | Default product typeface |
-| Data-dense emphasis | **Manrope** | 600–700 | Use 700 sparingly for metrics and key totals |
-| Logo | **Manrope** | 600 | Supplied artwork only |
-
-Both typefaces are already referenced by the current application. Do not add another display or body family during the rebrand.
+Manrope carries body copy, controls and bold traveller page titles up to weight 800. Newsreader carries editorial display headings and short italic accents. Use the supplied Manrope 600 wordmark artwork. For exact local variable font names and fluid screen sizes see [web typography](../docs/design-system.md#typography).
 
 ### Fallback stacks
 
@@ -218,7 +213,9 @@ font-family: "Newsreader", ui-serif, Georgia, serif;
 
 Email clients may replace web fonts. Use the supplied system stack for email body copy while retaining the logo as an image.
 
-### Recommended type scale
+### Recommended communication type scale
+
+Use these sizes for standalone communication layouts. Product screens follow the web typography reference above.
 
 | Style | Desktop size / line height | Mobile guidance | Weight |
 |---|---|---|---|
@@ -275,17 +272,19 @@ An agency’s identity leads on its own public profile, package, quote, and prop
 
 ### Preferred language
 
-Use **trip**, **journey**, **route**, **plan together**, **discover**, **adapt**, **real places**, and **travel agency**. Use **AI planner** or **assistant** only when describing the relevant capability.
+Use **journey**, **fellowship**, **travel partner**, **host**, **introduce yourself** and **plan together**. Explain a fellowship as a small group of travellers on first use. Mention AI only where someone can use it.
+
+
 
 Avoid **revolutionary**, **magical**, **flawless**, **instant dream vacation**, **AI-powered everything**, and unsupported promises about price, availability, safety, or bookings.
 
 ### Example homepage copy
 
-**Eyebrow:** REAL TRIPS, READY TO MAKE YOUR OWN  
-**Headline:** Find a journey. Walk it your way.  
-**Body:** Discover trips from travellers and agencies, adapt the route with your group, and keep the plan, map, weather, and budget together.  
-**Primary CTA:** Start planning  
-**Secondary CTA:** Explore trips
+**Find people to travel with.**
+
+Have a place in mind? Meet travellers who share your pace and interests, then decide the details together.
+
+**Find a fellowship** · **Start a fellowship**
 
 ### Tagline placement
 
@@ -319,7 +318,7 @@ Use the name-only logo for platform-authored exports. Preserve agency-owned bran
 
 ## 8. Rebranding implementation steps
 
-These are instructions for a later implementation pass. No application changes are included in this package.
+Historical migration reference. Preserve existing assets and internal identifiers. Use the current PRD to decide which surfaces ship.
 
 ### Phase 1 — Approve and prepare
 
@@ -400,6 +399,8 @@ These are instructions for a later implementation pass. No application changes a
 ---
 
 ## 9. Release acceptance checklist
+
+This identity audit includes legacy surfaces. Track traveller launch readiness separately in the [PRD](../docs/product-requirements.md#what-must-happen-before-release).
 
 ### Identity
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { JourneyEmpty } from "@/components/fellowship/JourneyEmpty";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ConfirmDestructive } from "@/components/ui/confirm-destructive";
@@ -278,22 +279,14 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
 
   if (itinerary.length === 0) {
     return (
-      <Card className="rounded-2xl border border-dashed border-border bg-card/60">
-        <CardContent className="flex flex-col items-center justify-center gap-3 p-8 text-center">
-          <p className="font-display text-xl font-semibold text-foreground">
-            No days planned yet
-          </p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            {canEdit ? "Start with the first day and add stops as you go." : "The group’s plan will appear here."}
-          </p>
+      <JourneyEmpty scene="map" title="No days planned yet" description={canEdit && onAddFirstDay ? "Start with the first day and add stops as you go." : "The group’s plan will appear here."}>
           {canEdit && onAddFirstDay && (
             <Button type="button" onClick={onAddFirstDay} className="gap-2">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add Day 1
             </Button>
           )}
-        </CardContent>
-      </Card>
+      </JourneyEmpty>
     );
   }
 
