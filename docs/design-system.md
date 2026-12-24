@@ -50,10 +50,29 @@ Light input outlines use 145 14% 75%. Pair primary and status backgrounds with t
 | Display | Newsreader Variable, Georgia, ui-serif, serif. Use for editorial headings and selected card titles around 20–24 px. |
 | Homepage hero | Manrope with italic emphasis. Size `clamp(4rem, 7.45vw, 7.75rem)`, changing to `clamp(3.2rem, 14vw, 5rem)` at 760 px and below. Emphasis scales to 1.1em. |
 | Homepage introduction | `clamp(1rem, 1.32vw, 1.23rem)`. Eyebrows use 0.72rem, weight 800, uppercase and 0.16em tracking. |
-| Traveller page title | `--walk-title` uses `clamp(2.35rem, 5vw, 4.5rem)`. Manrope 800, line height 1.08, tracking −0.055em. A short green phrase can use Newsreader italic 480. |
+| Traveller page title | `--walk-title` uses `clamp(2.35rem, 5vw, 4.5rem)`, stepping to `--walk-title-compact` (`clamp(2rem, 7vw, 3rem)`) at 760 px and below. Manrope 800, line height 1.08, tracking −0.055em. A short green phrase can use Newsreader italic 480. |
 | Technical text | `--font-mono` uses the system monospace stack. Reserve for codes and technical values. |
 
 Use sentence case. Allow long names, currencies and translated labels to wrap. Keep body copy short enough to scan, with full details available when needed.
+
+### Type roles
+
+Pick a role, not a size. The [role classes](../frontend/src/styles/typography.css) sit in Tailwind's components layer, so colour, margin and alignment utilities still apply on top.
+
+| Class | Use | Treatment |
+| --- | --- | --- |
+| `type-page-title` | The one h1 on a traveller page, including auth and error pages | Page-title row above; `em` gives the Newsreader italic phrase |
+| `type-section-title` | Major sections of a page, and titles of state cards (not found, unavailable) | Newsreader 600, 1.5rem (1.25rem below 640 px), line height 1.2, tracking −0.025em |
+| `type-card-title` | Titles of cards and panels inside a section | Newsreader 600, 1.25rem |
+| `type-subhead` | A Manrope label that heads a figure or small group | Manrope 700, 1rem |
+| `type-eyebrow` | Short uppercase line above a title | 0.72rem, 800, uppercase, 0.16em tracking, rust (peach in dark) |
+| `type-lead` / `type-body` / `type-meta` | Intro paragraph / reading copy / supporting metadata | 16 px / 14 px / 12 px |
+
+`text-overline` shares the eyebrow's size and tracking for small uppercase labels such as table headers; weight and colour stay with the caller. Use the shadcn `Label` and `Button` sizes as they are, without text-size or weight overrides.
+
+[PageHeader](../frontend/src/components/layout/PageHeader.tsx) renders eyebrow, title, lead and actions with these roles. Its ref reaches the heading, so a page can move focus there after a step change. Use the role classes directly when a header layout is bespoke (auth cards, the trip hero). Admin and agency consoles and the homepage keep their own type.
+
+`npm run ui:check` fails when an h1 or h2 in traveller UI sets `font-display` or a raw `text-xl`…`text-7xl` size instead of a role.
 
 ## Layout and components
 

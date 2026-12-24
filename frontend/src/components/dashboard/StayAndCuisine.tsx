@@ -545,14 +545,14 @@ export const StayAndCuisine: React.FC<StayAndCuisineProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                Where To Stay
+                Where to stay
               </span>
               <Badge variant="outline" className="text-xs">
                 {groupedStays.length} {groupedStays.length === 1 ? "Stay" : "Stays"}
               </Badge>
             </div>
             <h3 className="text-xl sm:text-2xl font-extrabold text-foreground">
-              Recommended Accommodations
+              Recommended accommodations
             </h3>
           </div>
           {canEdit && (
@@ -699,7 +699,7 @@ export const StayAndCuisine: React.FC<StayAndCuisineProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-warning-ink">
-                Culinary Hotspots
+                Culinary hotspots
               </span>
               <Badge variant="outline" className="text-xs">
                 {foodSpots.length} {foodSpots.length === 1 ? "Spot" : "Spots"}

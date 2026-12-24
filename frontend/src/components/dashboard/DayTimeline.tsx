@@ -312,7 +312,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
               : "border-border/80 hover:bg-muted/80 text-foreground"
           )}
         >
-          All Days ({itinerary.length})
+          All days ({itinerary.length})
         </Button>
 
         {itinerary.map((d) => (

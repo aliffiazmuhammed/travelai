@@ -117,7 +117,7 @@ export const TripVersions: React.FC<TripVersionsProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-primary">
-              Version Control
+              Version control
             </span>
             <Badge variant="outline" className="text-xs">
               <GitBranch className="w-3 h-3 mr-1" />
@@ -130,7 +130,7 @@ export const TripVersions: React.FC<TripVersionsProps> = ({
             )}
           </div>
           <h3 className="text-xl sm:text-2xl font-extrabold text-foreground">
-            Itinerary History
+            Itinerary history
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             {canRestore
