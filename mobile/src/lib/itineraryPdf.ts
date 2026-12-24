@@ -314,7 +314,7 @@ export function buildItineraryHtml(itinerary: TripItinerary, overrideTitle?: str
   .act-desc { font-size: 9pt; color: #52665f; margin-top: 1px; }
   .act-loc { font-size: 8.5pt; font-weight: 700; color: #173f35; margin-top: 1px; }
   .logistics {
-    background: #f7f3ea;
+    background: #eff2e8;
     border: 1px solid #e2e3da;
     border-radius: 6px;
     padding: 8px 10px;

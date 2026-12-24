@@ -14,7 +14,7 @@
     "android": {
       "package": "com.waytowalk.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F7F3EA",
+        "backgroundColor": "#EFF2E8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -33,7 +33,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
-          "backgroundColor": "#F7F3EA",
+          "backgroundColor": "#EFF2E8",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#102D26"

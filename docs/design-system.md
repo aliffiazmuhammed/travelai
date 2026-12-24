@@ -10,15 +10,15 @@ This guide documents the personal web experience. Native, administration, legacy
 
 ## Colour and surfaces
 
-Use the [identity palette](../brand/waytowalk-brand-guidelines.md#3-colour-palette) for supplied artwork. Forest `#173F35`, Trail Coral `#E87656`, Warm Ivory `#F7F3EA` and Soft Sage `#9DBCB4` carry the brand. Preserve the winding W and coral waypoint. Use approved reversed artwork on dark surfaces.
+Use the [identity palette](../brand/waytowalk-brand-guidelines.md#3-colour-palette) for supplied artwork. Forest `#173F35`, Trail Coral `#E87656`, Warm Ivory `#F7F3EA` and Soft Sage `#9DBCB4` carry the brand. In the product UI, Lichen `#EFF2E8` (`78 28% 93%`) is the light canvas; Warm Ivory stays for reversed logo text and type on Forest. Preserve the winding W and coral waypoint. Use approved reversed artwork on dark surfaces.
 
 The traveller web theme uses related shades for different jobs. Keep these layers separate when implementing a new screen.
 
 | Layer | Values | Use |
 | --- | --- | --- |
-| [Traveller variables](../frontend/src/styles/partners.css) | `--walk-ink #112f2a`, `--walk-green #17604f`, `--walk-paper #fbf9f1`, `--walk-rust #96401c` | Headlines, emphasis, canvas and warm details |
-| Inner page glow | `#f6b86220` fading to transparent | One soft radial wash near the top of the page |
-| [Homepage](../frontend/src/pages/landing.css) | `#fff1d8` glow, `#455954` supporting text, `#ab411c` focus | Static editorial surface. Keep text readable independently of the scene. |
+| [Traveller variables](../frontend/src/styles/partners.css) | `--walk-ink #112f2a`, `--walk-green #17604f`, `--walk-paper #eff2e8`, `--walk-rust #96401c` | Headlines, emphasis, canvas and warm details |
+| Inner page glow | `#ffffffa6` fading to transparent | One soft radial wash near the top of the page |
+| [Homepage](../frontend/src/pages/landing.css) | `#fafcf5` glow, `#455954` supporting text, `#ab411c` focus | Static editorial surface. Keep text readable independently of the scene. |
 | [Empty state artwork](../frontend/src/components/fellowship/JourneyEmpty.tsx) | Ink `#183f38`, cream `#fff3d4`, gold `#f5b857`, rust `#c25330`, teal `#4d9788` | Decorative fills and strokes. Never infer status from illustration colours. |
 
 ### Semantic tokens
@@ -27,12 +27,12 @@ Values are HSL channels. Use semantic utilities such as `bg-card` and `text-mute
 
 | Token | Personal light | Base dark |
 | --- | --- | --- |
-| background | 48 56% 96% | 165.5 47.5% 12% |
-| card | 48 65% 99% | 164 34% 16% |
+| background | 78 28% 93% | 165.5 47.5% 12% |
+| card | 0 0% 100% | 164 34% 16% |
 | foreground | 166 47% 13% | 41.5 44.8% 94.3% |
 | primary | 166 47% 16% | 41.5 44.8% 94.3% |
 | muted-foreground | 166 14% 34% | 164.5 18.8% 72% |
-| border | 145 14% 84% | 162 22% 26% |
+| border | 79 24% 82% | 162 22% 26% |
 | ring | 165 46.5% 16.9% | 41.5 44.8% 94.3% |
 | success | 163 94% 24% | 160 84% 39% |
 | warning | 32 95% 44% | 38 92% 50% |
