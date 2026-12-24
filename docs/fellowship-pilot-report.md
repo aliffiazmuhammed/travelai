@@ -35,7 +35,7 @@ All 9 checks exited `0` (see [fellowship-regression-matrix.md](fellowship-regres
 ## Known gaps before wider pilot
 
 1. **Manual browser & Expo walkthroughs pending** for Phases 20–32 and [fellowship-mobile-web-continuity.md](fellowship-mobile-web-continuity.md) (no physical devices attached in automated sessions).
-2. **Playwright browser E2E not installed yet:** Multi-user host/applicant/outsider regression currently runs via the isolated MongoDB HTTP test suite and dependency-free CI checks.
+2. **No multi-user browser E2E yet:** Playwright is a frontend dev dependency used only by the single-user `ui:travellers` route check. Host/applicant/outsider regression runs via the isolated MongoDB HTTP test suite and dependency-free CI checks.
 3. **Web-only editing surfaces:** Encrypted date-poll confirmation UI and first-time manual/AI itinerary creation remain web-only (mobile provides credential-free handoff links and refreshes on foreground).
 4. **Live cohort not yet observed:** No external travellers have been recruited yet; metrics schema is ready with 90-day retention in [fellowship-metrics.md](fellowship-metrics.md).
 5. **Conditional partner work (M7 · Phases 30–32):** Implemented and verified on stacked branches, but **do not enable/roll out** until live pilot evidence confirms demand.

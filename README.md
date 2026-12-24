@@ -49,7 +49,7 @@ TravelAI remains an internal project name. The technical inventory below include
 | Traveller | `/fellowships` and `/dashboard` | Find companions, review introductions and manage journeys |
 | Visitor | `/` | Learn about fellowships, browse public invitations and begin a draft |
 | Platform operator | `/admin/login` | Moderation, reports and audit |
-| Legacy agency | `/agency/login` | Separate tenant tooling outside the traveller launch |
+| Legacy agency | `/agency/login` (paused) | Separate tenant tooling outside the traveller launch. The web router redirects `/agency/*` to `/fellowships` |
 
 The three signed-in realms are deliberately isolated. A personal session never opens the agency workspace, an agency session never opens the admin console, and the same email address may legitimately exist in more than one realm or tenant. See [Account realms](#account-realms).
 
@@ -74,6 +74,7 @@ Many people know where they would like to go before they know who could join the
 - **Copy a published trip** creates an editable draft in the visitor's own account. The original owner is never modified.
 - **Ask to join** is available only on live trips. A request is queued for the owner; approval grants commenter access, not edit rights.
 - **Traveler profiles** (`/travelers/:handle`) show a handle, bio and that person's published trips, including finished ones. Handles are unique and availability-checked while typing.
+- **Agency directory, profiles and events are paused on the web.** `frontend/src/App.tsx` redirects `/agencies/*`, `/explore/events/*`, `/enquiries/*`, `/enquiry/*`, `/proposal(s)/*` and `/conversation/*` to `/fellowships`. The public APIs (`/api/agencies`, `/api/events`) stay mounted and the mobile app still calls them. The bullets below describe the built behaviour.
 - **Agency directory** (`/agencies`) lists published agency profiles with cursor pagination, search and facets for base city, destination, specialty and language. The navigation entry appears only once at least five agencies have published a profile; the pages stay reachable by URL.
 - **Agency profile** (`/agencies/:slug`) shows the agency's story, base city, destinations, specialties, services, languages, trust signals, upcoming events, package cards and an enquiry form.
 - **Events** (`/explore/events/:eventId`) are dated camps, group trips and retreats run by agencies. The public page shows dates, venue, capacity, price, highlights and a cover, plus an "I'm interested" form with duplicate and capacity guards.
@@ -144,6 +145,8 @@ Many people know where they would like to go before they know who could join the
 ---
 
 ## Agency features
+
+> **Paused.** The web router redirects every `/agency/*` page, including `/agency/login`, to `/fellowships`, and `render.yaml` sets `AGENCY_WORKSPACE_ENABLED=false`, so `/api/agency` answers 404. This section documents the code that exists.
 
 An agency is a tenant, not a personal account with extra buttons. Its workspace has its own login, session, roles, data boundaries and audit trail.
 
@@ -463,7 +466,7 @@ Generated or local-only directories (`backend/public`, `backend/dist`, `backend/
 | Storage | Cloudinary (receipts and tenant bytes), local disk fallback |
 | PDF rendering | Local Chrome or remote Gotenberg |
 | Email | Resend via an outbox, dark by default |
-| Deployment | Render single free web service; Vercel config retained but not the maintained path |
+| Deployment | Render single web service (starter plan); Vercel config retained but not the maintained path |
 
 ---
 
@@ -519,11 +522,52 @@ FRONTEND_URL=http://localhost:8080
 
 `MONGODB_URI`, `JWT_SECRET` and `GEMINI_API_KEY` are mandatory; the process exits at boot if any is missing. Everything else has a safe default or is optional.
 
+### Run locally with a demo database
+
+Use this to try the app without touching a shared database.
+
+1. Start a local MongoDB server. Any empty data directory works:
+
+   ```bash
+   mkdir -p ~/waytowalk-demo-db
+   mongod --dbpath ~/waytowalk-demo-db --port 27017
+   ```
+
+2. Create `backend/.env` from `backend/.env.example` and change these values:
+
+   ```env
+   MONGODB_URI=mongodb://127.0.0.1:27017/waytowalk_demo
+   JWT_SECRET=any-long-random-local-string
+   GEMINI_API_KEY=placeholder-not-a-real-key
+   GROQ_API_KEY=
+   CLOUDINARY_CLOUD_NAME=
+   CLOUDINARY_API_KEY=
+   CLOUDINARY_API_SECRET=
+   PLATFORM_ADMIN_ENABLED=true
+   ```
+
+   The server only checks that `GEMINI_API_KEY` is non-empty at boot, so a placeholder starts the app. AI generation fails until you add a real key; manual planning and fellowships work without one. Blank Cloudinary values keep uploads on local disk.
+
+3. Seed the gallery and create a platform admin:
+
+   ```bash
+   npm run seed:gallery --workspace=backend
+   npm run bootstrap:platform-admin --workspace=backend -- --email admin@example.com
+   ```
+
+   The bootstrap prints a one-time temporary password. Sign in at `/admin/login` and set a new one.
+
+4. Run `npm run dev` and open `http://localhost:8080`.
+
+The seed creates curator accounts and published gallery trips for `/explore`. It does **not** create fellowships: sign up as a traveller and start one at `/fellowships/new`. Re-running the seed replaces its own trips, and `npm run seed:gallery --workspace=backend -- --cleanup` removes them.
+
+**Never run `seed:*` scripts against production.** They write to whatever database `MONGODB_URI` points at.
+
 ---
 
 ## Environment variables
 
-The server validates its environment with Zod at boot. Feature tiers are dark by default unless explicitly enabled.
+The server validates its environment with Zod at boot. Feature tiers are dark by default unless explicitly enabled. The three fellowship switches are the exception: they default on (`backend/src/config/features.ts`).
 
 ### Core
 
@@ -558,6 +602,10 @@ The server validates its environment with Zod at boot. Feature tiers are dark by
 | `AGENCY_WORKSPACE_ENABLED` | off | `/api/agency/*` answers 404; no agency navigation |
 | `PLATFORM_ADMIN_ENABLED` | off | `/api/admin/*` answers 404; `/admin` renders unavailable |
 | `EMAIL_ENABLED` | off | No outbox rows and no delivery |
+| `AUTH_LEGAL_CONSENT_REQUIRED` | off | Sign-up records consent when sent but does not require it |
+| `ENABLE_FELLOWSHIP_CREATION` | on | Creating and editing fellowship ideas answers 404 |
+| `ENABLE_FELLOWSHIP_RECRUITMENT` | on | Discovery, publishing and introductions answer 404 |
+| `ENABLE_FELLOWSHIP_NAVIGATION` | on | My Journeys and Explore promotion are hidden |
 | `AGENCY_PROPOSAL_TTL_DAYS` | `30` | Proposal link lifetime (capped at 90) |
 | `AGENCY_PLAN_TIERS` | starter/pro defaults | JSON tier overrides |
 | `AGENCY_PLAN_DEFAULT` | `starter` | Tier for agencies without an override |
@@ -704,19 +752,19 @@ When adding a backend test file, register it in `backend/package.json`; the runn
 
 The maintained deployment is the single-service Render blueprint in [`render.yaml`](render.yaml):
 
-- One free `travelai-app` web service running `npm install --include=dev && npm run build`, started with `npm start`.
+- One `travelai-app` web service on the paid `starter` plan, running `npm install --include=dev && npm run build`, started with `npm start`.
 - Express serves both `/api` and the built SPA from `backend/public`, so auth cookies are first-party and CORS is not involved.
 - Health check: `/api/health`.
-- The blueprint enables the agency workspace and both SSE tiers. It does **not** enable platform admin or email; set `PLATFORM_ADMIN_ENABLED=true` and `EMAIL_ENABLED=true` (plus a Resend key) when those are needed.
-- `JWT_SECRET` is generated by Render. `MONGODB_URI`, `GEMINI_API_KEY`, `GROQ_API_KEY`, Cloudinary and renderer credentials are supplied in the dashboard.
-- PDF exports use a separate Gotenberg service (`AGENCY_PDF_RENDERER_URL`), because the free Node runtime has no browser.
-- Cloudinary is strongly recommended. Without it, uploads and export PDFs live on ephemeral disk and vanish on redeploy.
+- The blueprint enables platform admin, email, sign-up consent enforcement and both SSE tiers, and pauses the agency workspace (`AGENCY_WORKSPACE_ENABLED=false`).
+- `JWT_SECRET` is generated by Render. `MONGODB_URI`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `FRONTEND_URL`, `CLOUDINARY_URL`, `RESEND_API_KEY`, `EMAIL_FROM` and renderer credentials are supplied in the dashboard.
+- Operator launch steps (domain, migrations, admin bootstrap, health check) are in the [production launch checklist](docs/fellowship-release.md#production-launch-checklist).
+- PDF exports use a separate Gotenberg service (`AGENCY_PDF_RENDERER_URL`), because the Node runtime has no browser.
+- Cloudinary is required for launch. Without it, uploads and export PDFs live on ephemeral disk and vanish on redeploy.
 
-Operational notes for the pilot:
+Operational notes:
 
-- Free instances sleep. The first request after a sleep is slow, and the external renderer may sleep too. Export jobs are recovered and retried rather than left spinning forever.
+- The external renderer may sleep on a free plan. Export jobs are recovered and retried rather than left spinning forever.
 - There is no cron. Email delivery and lifecycle sweeps run inside the web process and catch up at boot.
-- The pilot is not a production SLA. A paid instance and a durable renderer are the next infrastructure step.
 
 `backend/vercel.json` remains from an earlier deployment path, but the documented and tested deployment is Render.
 
@@ -765,7 +813,7 @@ Operational notes for the pilot:
 - **No server-side chat export.** Chat is end-to-end encrypted, so the server cannot read it.
 - **The @TravelAI assistant is answer-only.** It does not edit the itinerary, send messages as a member, or act autonomously.
 - **The events nav badge updates on route change**, not live; the pending count is refreshed when navigating.
-- **Free-tier hosting is a pilot environment.** Instances sleep, the renderer cold-starts, and there is no SLA.
+- **No uptime commitment.** The blueprint targets a paid Render plan, but no SLA is offered to users.
 - **Vercel configuration is stale.** Render is the maintained deployment.
 
 ---

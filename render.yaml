@@ -2,14 +2,16 @@ services:
   # ==========================================================
   # OPTION 1 (RECOMMENDED): UNIFIED SINGLE WEB SERVICE
   # Serves both Express API & React Frontend on 1 Render Instance
-  # - 100% Free Tier Friendly (Uses 1 instance slot)
+  # - Uses 1 instance slot
   # - Zero CORS issues (same origin / domain)
   # - First-party secure auth cookies across all browsers
   # ==========================================================
   - type: web
     name: travelai-app
     runtime: node
-    plan: free
+    # Paid plan for launch: free instances sleep when idle (cold starts drop
+    # SSE streams and pause the mail outbox) and carry no SLA.
+    plan: starter
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -28,12 +30,19 @@ services:
         sync: false # Set in Render Dashboard
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
+      # AI fallback when Gemini fails or is rate-limited. Set in Render Dashboard.
       - key: GROQ_API_KEY
-        sync: false # Optional: Set in Render Dashboard
+        sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
       - key: SERVE_STATIC
         value: "true"
+      # Public origin of the deployed site, e.g. https://example.com (no
+      # trailing slash). Drives CORS, invite links and email links. Add
+      # ALLOWED_EXTRA_ORIGINS (comma-separated exact origins) only if a second
+      # domain serves the SPA.
+      - key: FRONTEND_URL
+        sync: false
       # Live collaboration tier. Safe to leave off (the SPA falls back to a
       # 20s poll for comments, polls and decisions), but production wants it on.
       - key: ENABLE_TRIP_SSE
@@ -43,11 +52,30 @@ services:
       # leave off — but production wants it on.
       - key: ENABLE_ENQUIRY_SSE
         value: "true"
-      # Agency workspace (A1-A9). Enabled after local hardening and the
-      # simulated pilot; set to "false" as the emergency kill switch.
+      # Agency workspace (A1-A9). Paused for launch to match the web router,
+      # which redirects /agency to /fellowships. Off makes /api/agency and
+      # /api/agency/auth answer 404. The public directory, events and traveller
+      # enquiry routes are not gated by this flag.
       - key: AGENCY_WORKSPACE_ENABLED
+        value: "false"
+      # Platform admin console. Required for /admin/reports: without it the
+      # /api/admin namespace answers 404 and safety reports cannot be moderated.
+      - key: PLATFORM_ADMIN_ENABLED
         value: "true"
-      # Optional but strongly recommended: without Cloudinary, uploaded avatars,
+      # Enforce Terms/Privacy acceptance on personal sign-up. The web and mobile
+      # sign-up forms both send the consent versions with every new account.
+      # Mobile builds older than Phase 1B would be refused at sign-up.
+      - key: AUTH_LEGAL_CONSENT_REQUIRED
+        value: "true"
+      # Transactional email via Resend (services/mail/). EMAIL_FROM must use a
+      # sending domain verified in Resend.
+      - key: EMAIL_ENABLED
+        value: "true"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false # e.g. waytowalk <hello@your-verified-domain>
+      # Required for launch: without Cloudinary, uploaded avatars,
       # receipts, agency brand assets, template sources and rendered export
       # PDFs live on Render's ephemeral disk and vanish on redeploy.
       # Accepts the single CLOUDINARY_URL form (cloudinary://key:secret@cloud).
