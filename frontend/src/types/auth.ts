@@ -25,6 +25,8 @@ export interface AccountDeletionRequest {
   status: "pending" | "approved" | "rejected" | "completed";
   requestedAt: string;
   reason?: string;
+  /** Set once support has completed or rejected the request (#38). */
+  reviewedAt?: string;
 }
 
 /** Phase 1B consent evidence sent with a new account. */

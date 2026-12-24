@@ -298,8 +298,9 @@ userSchema.pre('validate', function (next) {
 });
 
 // Support processes personal deletions by account id. A pending request alone
-// does not end membership or publish a change to the group.
-async function closeHostedInvitations(id: unknown) {
+// does not end membership or publish a change to the group. Completing a
+// deletion request (#38) anonymises rather than deletes, so it calls this too.
+export async function closeHostedInvitations(id: unknown) {
   if (!id || !mongoose.isObjectIdOrHexString(id)) return;
   const { default: Trip } = await import('./Trip.js');
   const { closeIntroductions } = await import('../services/invitationWindow.js');

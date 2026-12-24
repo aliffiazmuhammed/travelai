@@ -537,3 +537,36 @@ export interface PlatformModerationAction {
   resolved: number;
   changed: boolean;
 }
+
+/** #38 account deletion queue. `all` lists pending first, then decided. */
+export type PlatformDeletionRequestFilter = 'all' | 'pending' | 'completed' | 'rejected';
+
+export interface PlatformDeletionRequest {
+  _id: string;
+  userId: string;
+  /** Snapshot taken when the request was filed: the address to reply to. */
+  email: string;
+  name?: string;
+  reason?: string;
+  status: 'pending' | 'approved' | 'completed' | 'rejected';
+  requestedAt: string;
+  reviewedAt?: string;
+  /** Internal operator note; never shown to the traveller. */
+  note?: string;
+}
+
+export interface PlatformDeletionRequestList {
+  requests: PlatformDeletionRequest[];
+  status: PlatformDeletionRequestFilter;
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  totals: { pending: number; completed: number; rejected: number };
+}
+
+export interface PlatformDeletionDecision {
+  success: boolean;
+  request: PlatformDeletionRequest;
+  erasure?: { tripsDeleted: number; tripsTransferred: number; tripsKept: number };
+}

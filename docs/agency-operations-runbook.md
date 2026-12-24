@@ -354,6 +354,63 @@ It checks three things and exits `1` while any fails:
 Re-run it after the last delisting or verification change. It writes nothing, so
 it is safe against production.
 
+### 3A.7 Traveller account deletion requests
+
+Travellers ask for deletion from **Settings → Delete account**. The settings
+page promises an email reply within **two business days**, so check the queue
+every working day. Nothing is deleted when the traveller clicks; an operator
+decides on **Deletion requests** (`/admin/deletion-requests`,
+`GET /api/admin/deletion-requests`). Pending requests are listed first, oldest
+first. Each request shows the email captured when it was filed: reply to that
+address.
+
+**Before you decide**
+
+1. Open the account from the request (it links to **Accounts**) and confirm it
+   is the traveller's personal account.
+2. Reply from the support mailbox if anything needs confirming. Reject rather
+   than complete if the person cannot be confirmed as the account owner.
+
+**Reject** (`POST /api/admin/deletion-requests/:id/reject`, note required).
+The account is not changed. The request closes as `rejected` with your note,
+which is internal and never shown to the traveller. Their settings page says the
+request was declined and lets them send a new one. Email them the reason.
+
+**Complete** (`POST /api/admin/deletion-requests/:id/complete`, note
+optional). The console asks you to type the email first. This cannot be undone.
+In order:
+
+1. **Trips only they are on** are deleted permanently with their comments,
+   polls, decisions, invites, chat keys, receipts and photos (the same cascade
+   as a purge from Recently deleted). Trips already in their trash are included.
+2. **Shared trips they own** pass to the next member: the highest role first,
+   then whoever joined earliest. The trip leaves the gallery and its share link
+   stops working (`visibility: private`); the new owner can publish it again.
+3. **Shared trips they joined** stay as they are. On every shared trip they stay
+   on the roster as a viewer, so expenses, settlements, comments and decisions
+   still add up. They show as "Deleted traveller".
+4. **The account** keeps its id but is disabled and signed out on every device.
+   Its name becomes "Deleted traveller", its email becomes
+   `deleted-<id>@deleted.invalid` (so the real address can sign up again) and
+   its password is replaced with an unknown one. The avatar file, handle, bio,
+   travel style, Google link, chat keys, key backup and marketing permission are
+   removed.
+5. Their password reset links, pending join requests, block list entries (both
+   directions) and per-trip chat key backups are deleted.
+6. The request closes as `completed`.
+
+Agency workspace trips are agency records and are never touched. Completion is
+safe to retry: if it fails part way, run it again on the same pending request.
+
+Every decision writes `account.deletion_completed` or
+`account.deletion_rejected` to the platform audit trail with the request id and
+note; a completion also records how many trips were deleted, transferred and
+kept. After completing, email the traveller to confirm.
+
+**What is kept**: the request row (the email captured when it was filed, the
+reason and the decision) and the audit rows, as the record that the request was
+handled. Database backups age out on the normal backup schedule (§5).
+
 ---
 
 ## 4. Support checklist
@@ -434,6 +491,8 @@ Run this when an agency reports trouble, in order.
 
 - Owner/admin "Recently deleted" (A2) soft-deletes trips; purge is permanent
   and owner-only.
+- Traveller account deletion goes through the operator queue; §3A.7 lists
+  exactly what completing a request removes and what it keeps.
 - Asset/template deletion removes the row **and** its private file. Export
   deletion removes the row and file; a deleted export's signed URL 404s.
 - Agency deletion (product roadmap): deletes members, scoped rows and the

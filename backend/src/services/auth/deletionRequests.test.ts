@@ -4,7 +4,7 @@ import AccountDeletionRequest from '../../models/AccountDeletionRequest.js';
 import User from '../../models/User.js';
 import PlatformAudit from '../../models/PlatformAudit.js';
 import {
-  getOpenAccountDeletionRequest,
+  getLatestAccountDeletionRequest,
   requestAccountDeletion,
 } from './deletionRequests.js';
 
@@ -17,7 +17,7 @@ import {
  */
 
 const query = (value: any): any => Object.assign(Promise.resolve(value), {
-  select: () => query(value), lean: () => Promise.resolve(value),
+  select: () => query(value), lean: () => Promise.resolve(value), sort: () => query(value),
 });
 
 const originals = {
@@ -149,11 +149,37 @@ test('the open request projection exposes status, date and reason only', async (
     userId: 'user-1',
   });
 
-  const request = await getOpenAccountDeletionRequest('user-1');
+  const request = await getLatestAccountDeletionRequest('user-1');
 
   assert.deepEqual(Object.keys(request ?? {}).sort(), ['reason', 'requestedAt', 'status']);
 });
 
-test('no open request answers null, so Profile can show the button', async () => {
-  assert.equal(await getOpenAccountDeletionRequest('user-1'), null);
+test('no request at all answers null, so Profile can show the button', async () => {
+  assert.equal(await getLatestAccountDeletionRequest('user-1'), null);
+});
+
+test('a decided request is still returned, with its review date but never the internal note (#38)', async () => {
+  let sorted: any;
+  (AccountDeletionRequest as any).findOne = () => {
+    const row = {
+      status: 'rejected',
+      requestedAt: new Date('2026-11-18T10:00:00.000Z'),
+      reviewedAt: new Date('2026-11-19T09:00:00.000Z'),
+      note: 'Internal: owns a shared trip',
+      userId: 'user-1',
+    };
+    return Object.assign(query(row), {
+      sort: (spec: any) => {
+        sorted = spec;
+        return query(row);
+      },
+    });
+  };
+
+  const request = await getLatestAccountDeletionRequest('user-1');
+
+  assert.deepEqual(sorted, { requestedAt: -1 });
+  assert.equal(request?.status, 'rejected');
+  assert.equal(request?.reviewedAt?.toISOString(), '2026-11-19T09:00:00.000Z');
+  assert.equal('note' in (request ?? {}), false);
 });
