@@ -4,12 +4,15 @@ import AgencyEvent from '../../models/AgencyEvent.js';
 import AgencyEventInterest from '../../models/AgencyEventInterest.js';
 import AgencyProposalLink from '../../models/AgencyProposalLink.js';
 import AgencyQuote from '../../models/AgencyQuote.js';
+import Trip from '../../models/Trip.js';
 import { env } from '../../config/env.js';
+import { eligibleInvitation } from '../invitations.js';
 import { mailIsConfigured } from './mailer.js';
 import { enqueueEmail } from './outbox.js';
 import {
   agencyBillingRecipients,
   agencyTeamRecipients,
+  personalAccountRecipient,
   recipientForAddress,
 } from './recipients.js';
 import {
@@ -18,12 +21,13 @@ import {
   planLabel,
   renderAgencyRenewalReminder,
   renderAgencyWeeklyDigest,
+  renderInvitationRenewalReminder,
   renderTravellerEventReminder,
 } from './templates.js';
 
 /**
- * Lifecycle email (P2): event reminders, renewal heads-ups and the weekly
- * digest.
+ * Lifecycle email (P2): event reminders, renewal heads-ups, fellowship
+ * invitation reminders and the weekly digest.
  *
  * None of these are triggered by a user action, and the free host has no cron.
  * A small sweep runs at boot and on an interval inside the web process, which
@@ -188,6 +192,50 @@ export async function sendRenewalReminders(now: Date = new Date()): Promise<numb
 }
 
 /**
+ * Reminds a host once their open invitation reaches its renewal date
+ * (`FELLOWSHIP_REMINDER_DAYS` after publishing), while it still takes
+ * introductions. Paused, closed or lapsed invitations are skipped. Renewing
+ * moves the date, so the next reminder gets a fresh key.
+ */
+export async function sendInvitationRenewalReminders(now: Date = new Date()): Promise<number> {
+  if (!mailIsConfigured()) return 0;
+  const invitations = (await Trip.find({
+    ...eligibleInvitation,
+    recruitment: 'open',
+    renewalReminderAt: { $lte: now },
+    invitationExpiresAt: { $gt: now },
+  })
+    .select('title members renewalReminderAt invitationExpiresAt')
+    .lean()) as any[];
+
+  let queued = 0;
+  for (const trip of invitations) {
+    const owner = (Array.isArray(trip.members) ? trip.members : []).find(
+      (member: any) => member?.role === 'owner'
+    );
+    const host = await personalAccountRecipient(owner?.userId);
+    if (!host) continue;
+
+    const rendered = renderInvitationRenewalReminder({
+      hostName: host.name,
+      tripTitle: String(trip.title ?? '').trim() || 'your trip',
+      expiresOn: formatDateRange(trip.invitationExpiresAt),
+      dashboardUrl: appUrl('/dashboard'),
+    });
+
+    const created = await enqueueEmail({
+      kind: 'fellowship.renewal_reminder',
+      to: host.email,
+      toName: host.name,
+      ...rendered,
+      dedupeKey: `fellowship-renewal:${trip._id}:${dateKey(trip.renewalReminderAt)}:${host.email}`,
+    });
+    if (created) queued += 1;
+  }
+  return queued;
+}
+
+/**
  * One summary per active agency per ISO week, and only when the week contains
  * something to report. A quiet agency gets silence, not a zero-filled email.
  */
@@ -271,6 +319,7 @@ export async function sendWeeklyDigests(now: Date = new Date()): Promise<number>
 export interface LifecycleResult {
   eventReminders: number;
   renewalReminders: number;
+  invitationReminders: number;
   digests: number;
 }
 
@@ -278,7 +327,12 @@ let sweeping = false;
 
 /** Runs every sweep; one failing sweep never stops the others. */
 export async function runEmailLifecycle(now: Date = new Date()): Promise<LifecycleResult> {
-  const result: LifecycleResult = { eventReminders: 0, renewalReminders: 0, digests: 0 };
+  const result: LifecycleResult = {
+    eventReminders: 0,
+    renewalReminders: 0,
+    invitationReminders: 0,
+    digests: 0,
+  };
   if (!mailIsConfigured() || sweeping) return result;
 
   sweeping = true;
@@ -292,6 +346,11 @@ export async function runEmailLifecycle(now: Date = new Date()): Promise<Lifecyc
       result.renewalReminders = await sendRenewalReminders(now);
     } catch (error) {
       console.warn('Renewal reminder sweep failed:', error);
+    }
+    try {
+      result.invitationReminders = await sendInvitationRenewalReminders(now);
+    } catch (error) {
+      console.warn('Invitation reminder sweep failed:', error);
     }
     try {
       result.digests = await sendWeeklyDigests(now);
