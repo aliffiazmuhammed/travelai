@@ -16,10 +16,12 @@ import {
 } from '@/components/admin/AdminSegmented';
 import { api } from '@/services/api';
 import { cn } from '@/lib/utils';
+import { errorMessage } from '@/lib/errorMessage';
 import type {
   PlatformDeletionRequest,
   PlatformDeletionRequestFilter,
   PlatformDeletionRequestList,
+  PlatformDeletionRequestStatus,
 } from '@/types';
 import { formatAdminDate } from './accountMeta';
 
@@ -42,13 +44,14 @@ const TABS: Array<{ value: PlatformDeletionRequestFilter; label: string }> = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
-const STATUS_CHIP: Record<string, string> = {
+const STATUS_CHIP: Record<PlatformDeletionRequestStatus, string> = {
   pending: 'border-warning/40 bg-warning/10 text-warning-ink',
+  approved: 'border-warning/40 bg-warning/10 text-warning-ink',
   completed: 'border-success/40 bg-success/10 text-success-ink',
   rejected: 'border-border bg-muted/60 text-muted-foreground',
 };
 
-const STATUS_LABEL: Record<string, string> = {
+const STATUS_LABEL: Record<PlatformDeletionRequestStatus, string> = {
   pending: 'Pending',
   completed: 'Completed',
   rejected: 'Rejected',
@@ -89,7 +92,7 @@ const AdminDeletionRequests: React.FC = () => {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not load deletion requests.');
+          setError(errorMessage(err, 'Could not load deletion requests.'));
         }
       })
       .finally(() => {
@@ -142,7 +145,7 @@ const AdminDeletionRequests: React.FC = () => {
       setTarget(null);
       reload();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'That decision could not be saved.');
+      setActionError(errorMessage(err, 'That decision could not be saved.'));
     } finally {
       setBusy(false);
     }
@@ -244,10 +247,10 @@ const AdminDeletionRequests: React.FC = () => {
                     <span
                       className={cn(
                         'inline-flex items-center rounded-full border px-2 py-0.5 text-overline font-semibold',
-                        STATUS_CHIP[request.status] ?? STATUS_CHIP.rejected
+                        STATUS_CHIP[request.status]
                       )}
                     >
-                      {STATUS_LABEL[request.status] ?? request.status}
+                      {STATUS_LABEL[request.status]}
                     </span>
                     <h2 className="truncate text-sm font-semibold text-foreground">
                       {request.email}

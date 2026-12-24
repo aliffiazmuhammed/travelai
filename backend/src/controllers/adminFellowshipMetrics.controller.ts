@@ -1,5 +1,7 @@
 import { Response } from 'express';
 import { catchAsync } from '../utils/catchAsync.js';
+import { parseQuery } from '../utils/parseQuery.js';
+import { fellowshipMetricsQuerySchema } from '../schemas/platformFellowshipMetrics.schema.js';
 import { AuthenticatedRequest } from '../types/index.js';
 import {
   loadFellowshipFunnelReport,
@@ -16,7 +18,8 @@ import {
  */
 export const fellowshipFunnelReport = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const range = parseFellowshipReportRange({ from: req.query.from, to: req.query.to });
+    const query = parseQuery(fellowshipMetricsQuerySchema, req.query);
+    const range = parseFellowshipReportRange(query);
     const report = await loadFellowshipFunnelReport(range);
     res.status(200).json({ success: true, report });
   }

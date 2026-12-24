@@ -124,12 +124,16 @@ function Conversation({
     (member) => member.role === "owner",
   )?.label;
   const askedForKey = useRef(false);
+  const [hostEmailed, setHostEmailed] = useState(false);
   useEffect(() => {
     if (!keyless || isHost || askedForKey.current) return;
     askedForKey.current = true;
-    void api.requestChatKeyShare(id, true).catch(() => {
-      askedForKey.current = false;
-    });
+    api
+      .requestChatKeyShare(id, true)
+      .then((result) => setHostEmailed(result.hostEmailed === true))
+      .catch(() => {
+        askedForKey.current = false;
+      });
   }, [keyless, isHost, id]);
   useTripEvents(id, {
     idea: true,
@@ -261,7 +265,7 @@ function Conversation({
             <div role="status" className="space-y-2 text-sm">
               <p>
                 {keyless
-                  ? waitingForKeyCopy(isHost, hostName)
+                  ? waitingForKeyCopy(isHost, hostName, hostEmailed)
                   : crypto.error || "This device can’t open secure chat yet."}
               </p>
               <Button variant="outline" onClick={retry}>
@@ -402,9 +406,13 @@ function Conversation({
  * The chat is end-to-end encrypted, so a new member's device needs a browser
  * that already holds the key to share it. Usually that is the host's.
  */
-function waitingForKeyCopy(isHost: boolean, hostName?: string): string {
+function waitingForKeyCopy(
+  isHost: boolean,
+  hostName?: string,
+  hostEmailed = false,
+): string {
   if (isHost)
     return "Messages will appear once you open this chat on a device that can already read it, or another member opens it. This page checks again on its own.";
   const host = hostName ? `${hostName}, the host,` : "the host";
-  return `Messages will appear here once ${host} next opens the chat. We’ve let them know. This page checks again on its own.`;
+  return `Messages will appear here once ${host} next opens the chat. ${hostEmailed ? "We’ve emailed them, and they" : "They"}’ll see a reminder when they next visit. This page checks again on its own.`;
 }

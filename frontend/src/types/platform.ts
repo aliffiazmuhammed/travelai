@@ -541,6 +541,9 @@ export interface PlatformModerationAction {
 /** #38 account deletion queue. `all` lists pending first, then decided. */
 export type PlatformDeletionRequestFilter = 'all' | 'pending' | 'completed' | 'rejected';
 
+/** Mirrors AccountDeletionRequestStatus on the server. */
+export type PlatformDeletionRequestStatus = 'pending' | 'approved' | 'completed' | 'rejected';
+
 export interface PlatformDeletionRequest {
   _id: string;
   userId: string;

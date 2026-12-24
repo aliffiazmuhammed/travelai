@@ -239,6 +239,15 @@ export async function eraseTravellerAccount(
     summary.tripsTransferred += 1;
   }
 
+  // Expense ledgers on the shared trips they stay on (#43) carry their real
+  // name. Keep the row and its link so balances still add up; drop the name.
+  const erasedId = new mongoose.Types.ObjectId(userId);
+  await Trip.updateMany(
+    { 'participants.userId': erasedId, workspace: { $ne: 'agency' } },
+    { $set: { 'participants.$[erased].name': ERASED_DISPLAY_NAME } },
+    { arrayFilters: [{ 'erased.userId': erasedId }] }
+  );
+
   // A random bcrypt hash nobody knows: the field stays well-formed, and a
   // password sign-in can never match it.
   const password = await bcrypt.hash(randomBytes(32).toString('hex'), 12);

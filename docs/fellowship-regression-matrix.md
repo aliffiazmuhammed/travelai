@@ -11,7 +11,7 @@
 | Isolated MongoDB multi-user journey | `npm run test:fellowship --workspace=backend` | Separate HTTP sessions for **host**, **applicant**, and **outsider**: discovery, ranking, empty alternatives, introductions, approval, private chat, blocking, cancellation, journey confirmation, repeat idea, and metric payload sanitization |
 | Frontend fellowship unit tests | `npm run test:fellowship --workspace=frontend` | Draft prefill, resume isolation, manual/AI plan payloads |
 | Frontend typecheck, build & budgets | `npm run typecheck --workspace=frontend`, `build`, `ui:budget` | Type safety & bundle ceiling (`dashboard JS <= 960 KiB`) |
-| Frontend traveller route check | `npm run ui:travellers --workspace=frontend` (after `build`) | Playwright, one signed-in browser with mocked API responses: each traveller route renders a heading at 320 px without page errors. Not run in CI |
+| Frontend traveller route check | `npm run ui:travellers --workspace=frontend` (after `build`) | Playwright, one signed-in browser with mocked API responses: each traveller route renders a heading without page errors and without horizontal overflow at 320, 390, 768, 1024 and 1360 px, with axe checks at 320 and 1360 px, plus a fresh-account publish flow. Runs in CI (`verify` job), uploading a trace and screenshot on failure |
 | Mobile typecheck & unit tests | `npm run typecheck:mobile`, `npm --prefix mobile run test:fellowship` | Query pairing, receipts, credential-free handoff URLs, agreed-date labels, UTC trip days |
 
 ## 2. Flag-On / Flag-Off Safety & Rollback Rehearsal

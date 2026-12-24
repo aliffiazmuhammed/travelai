@@ -832,7 +832,7 @@ interface IntroductionInput {
 }
 
 /** A block in either direction silences fellowship mail between the pair. */
-async function blockedPair(a: string, b: string): Promise<boolean> {
+export async function blockedPair(a: string, b: string): Promise<boolean> {
   return Boolean(
     await UserBlock.exists({
       $or: [

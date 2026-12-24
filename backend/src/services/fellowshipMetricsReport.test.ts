@@ -210,3 +210,14 @@ test('the text summary shows each target with its counts, verdict and the manual
   assert.match(text, /Groups confirming a next step\s+NOT COMPUTABLE\s+target ≥2/);
   assert.match(text, /2026-12-01T00:00:00\.000Z → 2026-12-15T00:00:00\.000Z/);
 });
+
+test('the admin query accepts only from and to, as strings', async () => {
+  const { fellowshipMetricsQuerySchema } = await import('../schemas/platformFellowshipMetrics.schema.js');
+  assert.deepEqual(fellowshipMetricsQuerySchema.parse({ from: ' 2026-12-01 ', to: '2026-12-31' }), {
+    from: '2026-12-01',
+    to: '2026-12-31',
+  });
+  assert.deepEqual(fellowshipMetricsQuerySchema.parse({}), {});
+  assert.equal(fellowshipMetricsQuerySchema.safeParse({ from: ['2026-12-01', '2026-12-02'] }).success, false);
+  assert.equal(fellowshipMetricsQuerySchema.safeParse({ userId: 'x' }).success, false);
+});

@@ -389,7 +389,7 @@ test('a member waiting for the group key nudges the host by email', async (t) =>
   const result = await requestChatKeyShare(groupTrip, APPLICANT_ID);
   await tick();
 
-  assert.deepEqual(result, { waiting: true });
+  assert.deepEqual(result, { waiting: true, hostEmailed: true });
   assert.equal(created.length, 1);
   const [row] = created;
   assert.equal(row.kind, 'fellowship.chat_key_waiting');
@@ -406,20 +406,20 @@ test('a member who can already read the chat sends no nudge', async (t) => {
   const result = await requestChatKeyShare(groupTrip, APPLICANT_ID);
   await tick();
 
-  assert.deepEqual(result, { waiting: false });
+  assert.deepEqual(result, { waiting: false, hostEmailed: false });
   assert.equal(created.length, 0);
 });
 
 test('the key nudge is silent when email is off or the pair is blocked', async (t) => {
   reset(false);
   stubKeys(t);
-  assert.deepEqual(await requestChatKeyShare(groupTrip, APPLICANT_ID), { waiting: true });
+  assert.deepEqual(await requestChatKeyShare(groupTrip, APPLICANT_ID), { waiting: true, hostEmailed: false });
   await tick();
   assert.equal(created.length, 0);
 
   reset();
   blocked = true;
-  await requestChatKeyShare(groupTrip, APPLICANT_ID);
+  assert.deepEqual(await requestChatKeyShare(groupTrip, APPLICANT_ID), { waiting: true, hostEmailed: false });
   await tick();
   assert.equal(created.length, 0);
 });

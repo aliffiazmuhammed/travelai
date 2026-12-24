@@ -76,6 +76,9 @@ jobs:
       - name: Frontend fellowship tests
         run: npm run test:fellowship --workspace=frontend
 
+      - name: Frontend legal content tests
+        run: npm run test:legal --workspace=frontend
+
       # Builds the SPA without copying over backend/public; the mirror is a
       # deploy artifact, not something CI should mutate in the checkout.
       - name: Frontend build

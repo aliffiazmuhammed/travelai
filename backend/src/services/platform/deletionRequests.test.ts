@@ -45,6 +45,7 @@ const models: Array<[any, string]> = [
   [User, 'updateOne'],
   [Trip, 'find'],
   [Trip, 'updateOne'],
+  [Trip, 'updateMany'],
   [PasswordResetToken, 'deleteMany'],
   [TripJoinRequest, 'deleteMany'],
   [UserBlock, 'deleteMany'],
@@ -92,6 +93,7 @@ test.beforeEach(() => {
   (User as any).updateOne = record('userUpdate');
   (Trip as any).find = () => query([]);
   (Trip as any).updateOne = record('tripUpdate');
+  (Trip as any).updateMany = record('ledgerRename');
   (PasswordResetToken as any).deleteMany = record('resetTokens');
   (TripJoinRequest as any).deleteMany = record('joinRequests');
   (UserBlock as any).deleteMany = record('blocks');
@@ -265,6 +267,16 @@ test('erasure anonymises the account, signs it out and frees the email', async (
   assert.equal(calls.joinRequests.length, 1);
   assert.equal(calls.blocks.length, 1);
   assert.equal(calls.keyBackups.length, 1);
+});
+
+test('erasure renames the traveller in every shared expense ledger', async () => {
+  await eraseTravellerAccount(USER_ID, noFiles);
+
+  const [filter, update, options] = calls.ledgerRename[0];
+  assert.equal(String(filter['participants.userId']), USER_ID);
+  assert.deepEqual(filter.workspace, { $ne: 'agency' });
+  assert.equal(update.$set['participants.$[erased].name'], ERASED_DISPLAY_NAME);
+  assert.equal(String(options.arrayFilters[0]['erased.userId']), USER_ID);
 });
 
 test('erasure deletes solo trips and hands shared trips to the next member', async () => {

@@ -3650,7 +3650,7 @@ class ApiClient {
    * POST /:id/chat/key-request (#40) — this member cannot read the chat yet.
    * The server emails the host once per key epoch. Safe to repeat.
    */
-  async requestChatKeyShare(tripId: string, idea = false): Promise<{ success: boolean; waiting: boolean }> {
+  async requestChatKeyShare(tripId: string, idea = false): Promise<{ success: boolean; waiting: boolean; hostEmailed: boolean }> {
     return this.request(`/api/itinerary/${tripId}/chat/key-request` + (idea ? "?ideas=1" : ""), {
       method: 'POST',
     });

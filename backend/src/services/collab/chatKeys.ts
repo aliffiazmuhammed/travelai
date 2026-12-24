@@ -3,7 +3,8 @@ import { AppError } from '../../utils/AppError.js';
 import TripChatKey from '../../models/TripChatKey.js';
 import User from '../../models/User.js';
 import { isObjectId, userLabel } from './comments.js';
-import { notifyChatKeyWaiting } from '../mail/notify.js';
+import { blockedPair, notifyChatKeyWaiting } from '../mail/notify.js';
+import { mailIsConfigured } from '../mail/mailer.js';
 
 /**
  * End-to-end chat keys (Milestone 7, F10) — the blind-carrier key service.
@@ -467,11 +468,14 @@ function ownerOf(trip: any): string | undefined {
 export async function requestChatKeyShare(
   trip: any,
   callerId: string
-): Promise<{ waiting: boolean }> {
+): Promise<{ waiting: boolean; hostEmailed: boolean }> {
   const state = await getTripChatKeyState(trip, callerId);
   const waiting = membersWaitingForKey(state).includes(String(callerId));
   const hostId = ownerOf(trip);
+  // The host always gets the in-app prompt; only claim an email when one can go.
+  let hostEmailed = false;
   if (waiting && hostId && hostId !== String(callerId) && (trip.isIdeaDraft || trip.fellowship)) {
+    hostEmailed = mailIsConfigured() && !(await blockedPair(hostId, String(callerId)));
     void notifyChatKeyWaiting({
       tripId: String(trip._id),
       hostId,
@@ -479,7 +483,7 @@ export async function requestChatKeyShare(
       epoch: state.epoch!,
     });
   }
-  return { waiting };
+  return { waiting, hostEmailed };
 }
 
 /** How many members wait for the key, for the host's in-app prompt. */
