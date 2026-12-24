@@ -1,3 +1,5 @@
+import { formatBudget } from './format';
+
 export type FellowshipPace = 'relaxed' | 'balanced' | 'active';
 export type FellowshipCurrency = 'INR' | 'USD' | 'EUR' | 'GBP';
 
@@ -40,7 +42,7 @@ export function buildFellowshipQuery(filters: FellowshipFilters): string {
 
 export function formatFellowshipBudget(budget?: FellowshipBudget | null): string {
   if (!budget) return 'Budget undecided';
-  return `${budget.currency} ${budget.min.toLocaleString('en-IN')}–${budget.max.toLocaleString('en-IN')} pp`;
+  return `${formatBudget(budget)} pp`;
 }
 
 export function formatFellowshipOccupancy(occupancy: number, capacity: number): string {

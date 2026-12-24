@@ -14,6 +14,7 @@ import {
 } from '@/api/fellowships';
 import { fetchMyTrip } from '@/api/trips';
 import { type FellowshipCurrency, type FellowshipPace } from '@/lib/fellowship';
+import { formatMonth } from '@/lib/format';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import { AppText, Button, Card, InlineError, Screen, TextField } from '@/ui';
@@ -279,7 +280,7 @@ export default function NewFellowshipScreen() {
             </AppText>
             <AppText variant="heading">{title}</AppText>
             <AppText variant="caption" tone="muted">
-              {destination} · {month.trim() || 'Flexible dates'} · Up to {capacity} travellers
+              {destination} · {month.trim() ? formatMonth(month.trim()) : 'Flexible dates'} · Up to {capacity} travellers
             </AppText>
             <AppText variant="body">{introduction}</AppText>
             <AppText variant="caption" tone="muted">

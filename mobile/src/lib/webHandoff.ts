@@ -1,3 +1,5 @@
+import { formatDateRange } from './format';
+
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 /**
@@ -30,13 +32,9 @@ export function formatAgreedDateLabel(trip: {
   endDate?: string;
   confirmedDatePolls?: string[];
 }): string {
-  const start = trip.startDate ? String(trip.startDate).slice(0, 10) : '';
-  const end = trip.endDate ? String(trip.endDate).slice(0, 10) : '';
-  if (trip.confirmedDatePolls?.length && start && end) {
-    return `Agreed dates: ${start} to ${end}`;
-  }
-  if (start && end) {
-    return `Planned dates: ${start} to ${end}`;
+  if (trip.startDate && trip.endDate) {
+    const range = formatDateRange(trip.startDate, trip.endDate);
+    return trip.confirmedDatePolls?.length ? `Agreed dates: ${range}` : `Planned dates: ${range}`;
   }
   return 'Travel dates still to decide';
 }

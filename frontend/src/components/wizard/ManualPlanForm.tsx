@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/services/api";
 import { isRevConflict } from "@/lib/conflicts";
+import { formatPace } from "@/lib/format";
 import { AiPlanPreview } from "./AiPlanPreview";
 import {
   buildEmptyDays,
@@ -274,9 +275,11 @@ export function ManualPlanForm({
                     onChange={(e) => updateField("pace", e.target.value as TravelPace)}
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <option value="relaxed">Relaxed</option>
-                    <option value="balanced">Balanced</option>
-                    <option value="packed">Action-packed</option>
+                    {(["relaxed", "balanced", "packed"] as const).map((pace) => (
+                      <option key={pace} value={pace}>
+                        {formatPace(pace)}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

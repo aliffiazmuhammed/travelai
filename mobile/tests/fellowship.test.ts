@@ -37,7 +37,7 @@ test('formatFellowshipBudget and formatFellowshipOccupancy never fabricate free 
   assert.equal(formatFellowshipBudget(undefined), 'Budget undecided');
   assert.equal(
     formatFellowshipBudget({ min: 4000, max: 6000, currency: 'INR' }),
-    'INR 4,000–6,000 pp'
+    '₹4,000 – ₹6,000 pp'
   );
   assert.equal(formatFellowshipOccupancy(2, 4), '2/4 · 2 spots open');
   assert.equal(formatFellowshipOccupancy(3, 4), '3/4 · 1 spot open');
@@ -91,7 +91,7 @@ test('formatAgreedDateLabel distinguishes confirmed dates from undecided dates',
   assert.equal(formatAgreedDateLabel({}), 'Travel dates still to decide');
   assert.equal(
     formatAgreedDateLabel({ startDate: '2027-04-02T00:00:00Z', endDate: '2027-04-04T00:00:00Z' }),
-    'Planned dates: 2027-04-02 to 2027-04-04'
+    'Planned dates: 2 Apr 2027 – 4 Apr 2027'
   );
   assert.equal(
     formatAgreedDateLabel({
@@ -99,7 +99,7 @@ test('formatAgreedDateLabel distinguishes confirmed dates from undecided dates',
       endDate: '2027-04-04T00:00:00Z',
       confirmedDatePolls: ['poll-1'],
     }),
-    'Agreed dates: 2027-04-02 to 2027-04-04'
+    'Agreed dates: 2 Apr 2027 – 4 Apr 2027'
   );
 });
 

@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test:chat-recovery": "tsx --test tests/chatKeyBackup.test.ts tests/keyBackupSession.test.ts",
     "test:auth-policy": "tsx --test tests/passwordPolicy.test.ts",
-    "test:fellowship": "tsx --test tests/fellowship.test.ts"
+    "test:fellowship": "tsx --test tests/fellowship.test.ts tests/format.test.ts"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",

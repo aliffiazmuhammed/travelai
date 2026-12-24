@@ -17,6 +17,7 @@ import {
   type IdeaForm,
   type IdeaSession,
 } from "@/lib/fellowshipDraft";
+import { formatBudget, formatMonth, formatPace } from "@/lib/format";
 import { api } from "@/services/api";
 import { PublishHandleField } from "@/components/fellowship/PublishHandleField";
 import { useHandleAvailability } from "@/hooks/useHandleAvailability";
@@ -356,7 +357,7 @@ function IdeaEditor({
                 {[
                   values.origin && "From " + values.origin,
                   values.destination,
-                  values.month || "Flexible dates",
+                  values.month ? formatMonth(values.month) : "Flexible dates",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -369,11 +370,15 @@ function IdeaEditor({
               </p>
               <p>
                 {values.min && values.max
-                  ? `${values.currency} ${values.min}–${values.max} per person`
+                  ? `${formatBudget({
+                      min: Number(values.min),
+                      max: Number(values.max),
+                      currency: values.currency,
+                    })} per person`
                   : "Budget undecided"}
               </p>
               <p className="break-words">
-                {[values.pace, values.interests, values.languages]
+                {[formatPace(values.pace), values.interests, values.languages]
                   .filter(Boolean)
                   .join(" · ")}
               </p>

@@ -1,4 +1,5 @@
 import type { TripPoll } from "@/types/trip";
+import { formatDateRange } from "./format";
 
 type Poll = Pick<TripPoll, "_id" | "closedAt" | "deletedAt" | "votes">;
 
@@ -25,13 +26,7 @@ export function groupDecisions<T extends Poll>(
   };
 }
 
-const date = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
+/** A date-poll option ("2027-03-01 to 2027-03-04") in the shared range format. */
 export function travelRange(value: string) {
   const [start, end] = value.split(" to ");
   if (
@@ -43,7 +38,5 @@ export function travelRange(value: string) {
     )
   )
     return value;
-  return start === end
-    ? date.format(Date.parse(start))
-    : date.format(Date.parse(start)) + " – " + date.format(Date.parse(end));
+  return formatDateRange(start, end);
 }

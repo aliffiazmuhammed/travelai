@@ -11,6 +11,7 @@ import {
   type FellowshipCurrency,
   type FellowshipPace,
 } from '@/lib/fellowship';
+import { formatMonth } from '@/lib/format';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import {
@@ -213,7 +214,7 @@ export function FellowshipDiscoverSection() {
               <Card style={styles.card}>
                 <View style={styles.cardHeader}>
                   <AppText variant="caption" tone="primary">
-                    {item.destination} · {item.month || 'Flexible dates'}
+                    {item.destination} · {item.month ? formatMonth(item.month) : 'Flexible dates'}
                   </AppText>
                   <AppText variant="caption" tone="muted">
                     {formatFellowshipOccupancy(item.occupancy, item.capacity)}
