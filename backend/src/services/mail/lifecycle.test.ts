@@ -419,7 +419,12 @@ test('the digest waits for Monday morning and does nothing while email is off', 
 
   setMailOn(false);
   const off = await runEmailLifecycle(NOW);
-  assert.deepEqual(off, { eventReminders: 0, renewalReminders: 0, digests: 0 });
+  assert.deepEqual(off, {
+    eventReminders: 0,
+    renewalReminders: 0,
+    invitationReminders: 0,
+    digests: 0,
+  });
   assert.equal(created.length, 0);
 
   resetMail();

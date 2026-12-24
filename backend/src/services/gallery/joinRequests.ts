@@ -15,6 +15,7 @@ import { env } from '../../config/env.js';
 import { isTripLive, publicTripClauses } from './explore.js';
 import { eligibleInvitation, invitationForRequest } from '../invitations.js';
 import { emitTripUpdated } from '../collab/presence.js';
+import { notifyIntroductionDecided, notifyIntroductionReceived } from '../mail/notify.js';
 
 /**
  * Join requests and blocks (Milestone 8 G5).
@@ -255,6 +256,7 @@ async function submitEligibleRequest(
         throw new AppError('This invitation is no longer available.', 409);
       }
       void recordIntroductionSubmitted({ tripId, requestId: String(request._id) }).catch(() => undefined);
+      void notifyIntroductionReceived({ tripId, requestId: String(request._id), hostId: ownerId, requesterId });
     }
     return projectRequest(request);
   } catch (error: any) {
@@ -527,6 +529,13 @@ export async function approveJoinRequest(
         decision: 'approved',
         submittedAt: claimed.createdAt,
       }).catch(() => undefined);
+      void notifyIntroductionDecided({
+        tripId: String(trip._id),
+        requestId: String(claimed._id),
+        hostId: ownerId,
+        requesterId,
+        decision: 'approved',
+      });
     }
   }
 
@@ -541,7 +550,10 @@ export async function approveJoinRequest(
   };
 }
 
-/** Decline is silent to the requester — the row is simply no longer pending. */
+/**
+ * Gallery declines are silent to the requester. A fellowship applicant gets a
+ * short email, unless the pair is blocked (the notifier checks).
+ */
 export async function declineJoinRequest(
   trip: any,
   requestId: string,
@@ -563,6 +575,13 @@ export async function declineJoinRequest(
       decision: 'declined',
       submittedAt: declined.createdAt,
     }).catch(() => undefined);
+    void notifyIntroductionDecided({
+      tripId: String(declined.tripId),
+      requestId: String(declined._id),
+      hostId: ownerId,
+      requesterId: String(declined.requesterId),
+      decision: 'declined',
+    });
   }
   return projectRequest(declined);
 }

@@ -1,5 +1,8 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/context/UserContext";
+import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
 import {
   workspaceLink,
@@ -14,6 +17,21 @@ export function WorkspaceHeader({
   trip: Trip;
   active: WorkspaceSection;
 }) {
+  const { user } = useAuth();
+  const isHost =
+    trip.role === "owner" ||
+    !!trip.members?.some(
+      (member) => member.role === "owner" && member.userId === user?._id,
+    );
+  // Opening the chat shares the key, so there is nothing to prompt there.
+  const waiting = useQuery({
+    queryKey: ["chat-key-waiting", user?._id, trip._id],
+    queryFn: () => api.getChatKeyWaiting(trip._id, true),
+    enabled: isHost && active !== "chat" && !!user,
+    retry: false,
+    staleTime: 60000,
+  });
+  const count = waiting.data?.waiting ?? 0;
   return (
     <header className="mx-auto w-full max-w-5xl space-y-4">
       <Link
@@ -51,6 +69,23 @@ export function WorkspaceHeader({
           </Link>
         ))}
       </nav>
+      {count > 0 && active !== "chat" && (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm"
+        >
+          <LockKeyhole aria-hidden className="size-4 text-primary" />
+          {count === 1
+            ? "1 member is waiting to read the group chat."
+            : `${count} members are waiting to read the group chat.`}{" "}
+          <Link
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+            to={workspaceLink(trip._id, "chat")}
+          >
+            Open chat to let them in
+          </Link>
+        </p>
+      )}
     </header>
   );
 }

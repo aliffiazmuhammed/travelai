@@ -3601,6 +3601,21 @@ class ApiClient {
   }
 
   /**
+   * POST /:id/chat/key-request (#40) — this member cannot read the chat yet.
+   * The server emails the host once per key epoch. Safe to repeat.
+   */
+  async requestChatKeyShare(tripId: string, idea = false): Promise<{ success: boolean; waiting: boolean }> {
+    return this.request(`/api/itinerary/${tripId}/chat/key-request` + (idea ? "?ideas=1" : ""), {
+      method: 'POST',
+    });
+  }
+
+  /** GET /:id/chat/waiting (#40) — owner only: members waiting for the chat key. */
+  async getChatKeyWaiting(tripId: string, idea = false): Promise<{ success: boolean; waiting: number }> {
+    return this.request(`/api/itinerary/${tripId}/chat/waiting` + (idea ? "?ideas=1" : ""));
+  }
+
+  /**
    * POST /:id/chat/assistant (F12a) — one @TravelAI ask with client-fed
    * grounding. The reply comes back PLAINTEXT to this caller's browser ONLY;
    * the caller then encrypts it with the trip conversation key and posts it

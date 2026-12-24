@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import TripChatKey from '../../models/TripChatKey.js';
 import User from '../../models/User.js';
 import { isObjectId, userLabel } from './comments.js';
+import { notifyChatKeyWaiting } from '../mail/notify.js';
 
 /**
  * End-to-end chat keys (Milestone 7, F10) — the blind-carrier key service.
@@ -436,4 +437,53 @@ export async function addTripChatEnvelopes(
   if (result.matchedCount !== 1) throw new AppError('The chat key epoch changed. Fetch the current key.', 409);
 
   return getTripChatKeyState(trip, callerId);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Waiting for the key (#40)                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Members who opened the chat (they published a device key) but hold no
+ * envelope for the current epoch. They see the "waiting" state until a
+ * keyholder's browser wraps the key for them.
+ */
+export function membersWaitingForKey(state: ChatKeyState): string[] {
+  if (!state.epoch || state.rotationRequired) return [];
+  return state.members
+    .filter((member) => member.pubKeys.length > 0 && !member.hasEnvelope)
+    .map((member) => member.userId);
+}
+
+function ownerOf(trip: any): string | undefined {
+  const owner = ((trip as any).members || []).find((m: any) => String(m.role) === 'owner');
+  return owner?.userId ? String(owner.userId) : undefined;
+}
+
+/**
+ * A waiting member asks for the key (`POST /:id/chat/key-request`). The host
+ * is emailed once per member per epoch; the request itself changes nothing.
+ */
+export async function requestChatKeyShare(
+  trip: any,
+  callerId: string
+): Promise<{ waiting: boolean }> {
+  const state = await getTripChatKeyState(trip, callerId);
+  const waiting = membersWaitingForKey(state).includes(String(callerId));
+  const hostId = ownerOf(trip);
+  if (waiting && hostId && hostId !== String(callerId) && (trip.isIdeaDraft || trip.fellowship)) {
+    void notifyChatKeyWaiting({
+      tripId: String(trip._id),
+      hostId,
+      memberId: String(callerId),
+      epoch: state.epoch!,
+    });
+  }
+  return { waiting };
+}
+
+/** How many members wait for the key, for the host's in-app prompt. */
+export async function chatKeyWaitingCount(trip: any, viewerId: string): Promise<number> {
+  const state = await getTripChatKeyState(trip, viewerId);
+  return membersWaitingForKey(state).filter((id) => id !== String(viewerId)).length;
 }

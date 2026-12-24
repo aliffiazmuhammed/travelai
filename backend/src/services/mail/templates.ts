@@ -825,3 +825,113 @@ export function renderAgencyWeeklyDigest(data: AgencyWeeklyDigestData): Rendered
     `${data.agencyName}: your week on waytowalk`
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Fellowship                                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Fellowship mail names the trip and links back to the app. It never carries
+ * the introduction note or anything about the other traveller: those stay
+ * behind sign-in.
+ */
+export interface IntroductionReceivedData {
+  hostName?: string;
+  tripTitle: string;
+  reviewUrl: string;
+}
+
+export function renderIntroductionReceived(data: IntroductionReceivedData): RenderedEmail {
+  return render(
+    {
+      heading: `Someone introduced themselves for ${data.tripTitle}`,
+      paragraphs: [
+        `Hi ${data.hostName || 'there'},`,
+        'A traveller would like to join your trip. Sign in to read their introduction and accept or decline it.',
+        'A reply within two days keeps the group moving.',
+      ],
+      cta: { label: 'Review introductions', url: data.reviewUrl },
+      footnote: 'You are getting this because you host this trip on waytowalk. Introductions are only shown inside the app.',
+    },
+    `New introduction for ${data.tripTitle}`
+  );
+}
+
+export interface IntroductionDecidedData {
+  travellerName?: string;
+  tripTitle: string;
+  decision: 'approved' | 'declined';
+  url: string;
+}
+
+export function renderIntroductionDecided(data: IntroductionDecidedData): RenderedEmail {
+  const approved = data.decision === 'approved';
+  return render(
+    {
+      heading: approved
+        ? `You're in: ${data.tripTitle}`
+        : `Your introduction for ${data.tripTitle}`,
+      paragraphs: [
+        `Hi ${data.travellerName || 'there'},`,
+        approved
+          ? 'The host accepted your introduction. Open the group chat to say hello and start planning together.'
+          : 'The host has not accepted your introduction this time. Other trips are still looking for travellers.',
+      ],
+      cta: approved
+        ? { label: 'Open the group chat', url: data.url }
+        : { label: 'Find another trip', url: data.url },
+      footnote: 'You are getting this because you introduced yourself for a trip on waytowalk.',
+    },
+    approved
+      ? `You've joined ${data.tripTitle}`
+      : `An update on ${data.tripTitle}`
+  );
+}
+
+export interface InvitationRenewalReminderData {
+  hostName?: string;
+  tripTitle: string;
+  expiresOn: string;
+  dashboardUrl: string;
+}
+
+export function renderInvitationRenewalReminder(
+  data: InvitationRenewalReminderData
+): RenderedEmail {
+  return render(
+    {
+      heading: `Your invitation for ${data.tripTitle} ends soon`,
+      paragraphs: [
+        `Hi ${data.hostName || 'there'},`,
+        'Your trip invitation will stop taking introductions on the date below. Renew it from My trips to keep it open.',
+        'If your group is complete, you can let it end.',
+      ],
+      facts: [{ label: 'Invitation ends', value: data.expiresOn }],
+      cta: { label: 'Renew from My trips', url: data.dashboardUrl },
+      footnote: 'You are getting this because you host this trip on waytowalk.',
+    },
+    `Renew your invitation for ${data.tripTitle}`
+  );
+}
+
+export interface ChatKeyWaitingData {
+  hostName?: string;
+  tripTitle: string;
+  chatUrl: string;
+}
+
+export function renderChatKeyWaiting(data: ChatKeyWaitingData): RenderedEmail {
+  return render(
+    {
+      heading: `Someone is waiting to read the ${data.tripTitle} chat`,
+      paragraphs: [
+        `Hi ${data.hostName || 'there'},`,
+        'A member of your group cannot read the chat yet. The chat is end-to-end encrypted, and your browser holds the key they need.',
+        'Open the group chat once and the messages will unlock for them. You do not need to do anything else.',
+      ],
+      cta: { label: 'Open the group chat', url: data.chatUrl },
+      footnote: 'You are getting this because you host this trip on waytowalk.',
+    },
+    `A member is waiting to read the ${data.tripTitle} chat`
+  );
+}

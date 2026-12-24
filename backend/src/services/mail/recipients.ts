@@ -1,4 +1,5 @@
 import AgencyMember from '../../models/AgencyMember.js';
+import mongoose from 'mongoose';
 import User from '../../models/User.js';
 import { agencyCan, isAgencyRole, type AgencyRole } from '../agency/access.js';
 
@@ -136,4 +137,17 @@ export async function platformAdminRecipients(): Promise<EmailRecipient[]> {
     .lean()) as any[];
 
   return dedupeRecipients(admins.map((admin) => cleanRecipient(admin?.email, admin?.name)));
+}
+
+/** An active personal account, as used by fellowship mail. */
+export async function personalAccountRecipient(userId: unknown): Promise<EmailRecipient | null> {
+  if (!mongoose.isValidObjectId(String(userId ?? ''))) return null;
+  const user = (await User.findOne({
+    _id: userId,
+    accountType: 'personal',
+    status: 'active',
+  })
+    .select('email name')
+    .lean()) as any;
+  return user ? cleanRecipient(user.email, user.name) : null;
 }

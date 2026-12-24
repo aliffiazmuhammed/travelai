@@ -3,6 +3,7 @@ import Agency from '../../models/Agency.js';
 import AgencyEnquiry from '../../models/AgencyEnquiry.js';
 import Trip from '../../models/Trip.js';
 import User from '../../models/User.js';
+import UserBlock from '../../models/UserBlock.js';
 import { mailIsConfigured } from './mailer.js';
 import { enqueueEmail, replyDedupeKey } from './outbox.js';
 import {
@@ -12,6 +13,7 @@ import {
   recipientForAddress,
   recipientForEventInterest,
   recipientForQuoteClient,
+  personalAccountRecipient,
   travellerRecipientForEnquiry,
 } from './recipients.js';
 import {
@@ -30,6 +32,9 @@ import {
   renderAgencyProposalDeclined,
   renderAgencyStatusChanged,
   renderAgencyTravellerReply,
+  renderChatKeyWaiting,
+  renderIntroductionDecided,
+  renderIntroductionReceived,
   renderPasswordReset,
   renderPlatformApplicationReceived,
   renderTravellerAgencyReply,
@@ -812,5 +817,133 @@ export function notifyAgencyPlanChanged(input: {
         agencyId: input.agencyId,
       });
     }
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Fellowship                                                                */
+/* -------------------------------------------------------------------------- */
+
+interface IntroductionInput {
+  tripId: string;
+  requestId: string;
+  hostId: string;
+  requesterId: string;
+}
+
+/** A block in either direction silences fellowship mail between the pair. */
+async function blockedPair(a: string, b: string): Promise<boolean> {
+  return Boolean(
+    await UserBlock.exists({
+      $or: [
+        { blockerId: a, blockedId: b },
+        { blockerId: b, blockedId: a },
+      ],
+    })
+  );
+}
+
+async function loadFellowshipTrip(tripId: string): Promise<any | null> {
+  if (!mongoose.isValidObjectId(tripId)) return null;
+  return Trip.findById(tripId).select('title recruitment').lean();
+}
+
+function fellowshipTitle(trip: any): string {
+  return String(trip?.title ?? '').trim() || 'your trip';
+}
+
+/**
+ * Tells the host that someone introduced themselves. Only while recruitment
+ * is open and the pair has no block; the note itself stays in the app.
+ */
+export function notifyIntroductionReceived(input: IntroductionInput): Promise<void> {
+  return safely('introduction-received', async () => {
+    if (!mailIsConfigured()) return;
+    const trip = await loadFellowshipTrip(input.tripId);
+    if (!trip || trip.recruitment !== 'open') return;
+    if (await blockedPair(input.hostId, input.requesterId)) return;
+    const host = await personalAccountRecipient(input.hostId);
+    if (!host) return;
+
+    const rendered = renderIntroductionReceived({
+      hostName: host.name,
+      tripTitle: fellowshipTitle(trip),
+      reviewUrl: appUrl('/dashboard'),
+    });
+
+    await enqueueEmail({
+      kind: 'fellowship.introduction_received',
+      to: host.email,
+      toName: host.name,
+      ...rendered,
+      dedupeKey: `introduction:${input.requestId}:received:${host.email}`,
+    });
+  });
+}
+
+/**
+ * Tells the applicant how the host answered. Closures from a paused or ended
+ * invitation are not decisions and never reach here; a block silences it.
+ */
+export function notifyIntroductionDecided(
+  input: IntroductionInput & { decision: 'approved' | 'declined' }
+): Promise<void> {
+  return safely(`introduction-${input.decision}`, async () => {
+    if (!mailIsConfigured()) return;
+    const trip = await loadFellowshipTrip(input.tripId);
+    if (!trip) return;
+    if (await blockedPair(input.hostId, input.requesterId)) return;
+    const applicant = await personalAccountRecipient(input.requesterId);
+    if (!applicant) return;
+
+    const approved = input.decision === 'approved';
+    const rendered = renderIntroductionDecided({
+      travellerName: applicant.name,
+      tripTitle: fellowshipTitle(trip),
+      decision: input.decision,
+      url: appUrl(approved ? `/fellowships/${input.tripId}/chat` : '/fellowships'),
+    });
+
+    await enqueueEmail({
+      kind: `fellowship.introduction_${input.decision}`,
+      to: applicant.email,
+      toName: applicant.name,
+      ...rendered,
+      dedupeKey: `introduction:${input.requestId}:${input.decision}:${applicant.email}`,
+    });
+  });
+}
+
+/**
+ * Asks the host to open the chat so their browser can share the group key
+ * with a member who cannot read it yet. One email per member per key epoch.
+ */
+export function notifyChatKeyWaiting(input: {
+  tripId: string;
+  hostId: string;
+  memberId: string;
+  epoch: number;
+}): Promise<void> {
+  return safely('chat-key-waiting', async () => {
+    if (!mailIsConfigured()) return;
+    const trip = await loadFellowshipTrip(input.tripId);
+    if (!trip) return;
+    if (await blockedPair(input.hostId, input.memberId)) return;
+    const host = await personalAccountRecipient(input.hostId);
+    if (!host) return;
+
+    const rendered = renderChatKeyWaiting({
+      hostName: host.name,
+      tripTitle: fellowshipTitle(trip),
+      chatUrl: appUrl(`/fellowships/${input.tripId}/chat`),
+    });
+
+    await enqueueEmail({
+      kind: 'fellowship.chat_key_waiting',
+      to: host.email,
+      toName: host.name,
+      ...rendered,
+      dedupeKey: `chat-key:${input.tripId}:${input.epoch}:${input.memberId}:${host.email}`,
+    });
   });
 }
