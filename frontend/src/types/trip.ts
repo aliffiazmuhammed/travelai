@@ -184,6 +184,10 @@ export interface TripParticipant {
   _id: string;
   name: string;
   isMe?: boolean;
+  /** Set when the traveller is a trip member, added automatically on acceptance. */
+  userId?: string;
+  /** Set when that member left or was removed; their past spends stay on the ledger. */
+  departedAt?: string;
 }
 
 export interface TripFinance {

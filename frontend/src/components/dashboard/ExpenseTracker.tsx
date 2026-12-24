@@ -650,7 +650,8 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                   Travellers
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Add companions to track who paid and enable bill splitting.
+                  Trip members are added automatically. Add other companions to
+                  track who paid and enable bill splitting.
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-0 space-y-3">
@@ -672,15 +673,27 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                           you
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveParticipant(person._id)}
-                        disabled={savingPeople}
-                        className="text-muted-foreground hover:text-destructive"
-                        aria-label={`Remove ${person.name}`}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      {person.departedAt ? (
+                        <span className="text-xs text-muted-foreground font-semibold">
+                          left the trip
+                        </span>
+                      ) : person.userId ? (
+                        <span className="text-xs text-muted-foreground font-semibold">
+                          member
+                        </span>
+                      ) : null}
+                      {/* Members join and leave the ledger with the trip itself. */}
+                      {!person.userId && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveParticipant(person._id)}
+                          disabled={savingPeople}
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={`Remove ${person.name}`}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </Badge>
                   ))}
                 </div>

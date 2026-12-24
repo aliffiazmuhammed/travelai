@@ -25,7 +25,7 @@ import {
   performTransfer,
   projectMembers,
   resolveTransfer,
-  unlinkParticipant,
+  markParticipantDeparted,
 } from '../services/collab/members.js';
 import {
   broadcastPresence,
@@ -106,7 +106,7 @@ export const leaveTrip = catchAsync(
     }
     (trip.members as any[]).splice(index, 1);
     trip.markModified('members');
-    unlinkParticipant(trip, userId);
+    markParticipantDeparted(trip, userId);
     await trip.save();
 
     res.status(200).json({ success: true, message: 'You have left this trip.' });
@@ -152,7 +152,7 @@ export const removeMember = catchAsync(
     );
     (trip.members as any[]).splice(index, 1);
     trip.markModified('members');
-    unlinkParticipant(trip, targetUserId);
+    markParticipantDeparted(trip, targetUserId);
     await trip.save();
 
     res.status(200).json({

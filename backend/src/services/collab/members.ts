@@ -5,6 +5,7 @@ import User from '../../models/User.js';
 import { userLabel } from './comments.js';
 import Trip from '../../models/Trip.js';
 import { Types } from 'mongoose';
+import { markTravellerDeparted } from '../finance/travellers.js';
 
 /**
  * Member management rules (Milestone 6 §1.3 / §3.9, sprint E2).
@@ -128,9 +129,10 @@ export async function departFellowship(trip: any, userId: string) {
     members: { $elemMatch: { userId, role: { $ne: 'owner' } } },
   }, {
     $pull: { members: { userId } },
-    $unset: { 'participants.$[person].userId': '' },
+    // #43: keep the ledger row and its link; only mark the traveller departed.
+    $set: { 'participants.$[person].departedAt': new Date() },
     $inc: { chatGeneration: 1 },
-  }, { new: true, arrayFilters: [{ 'person.userId': new Types.ObjectId(userId) }] });
+  }, { new: true, arrayFilters: [{ 'person.userId': new Types.ObjectId(userId), 'person.departedAt': { $exists: false } }] });
   if (!updated) throw new AppError('Membership changed. Refresh the group and try again.', 409);
   emitTripUpdated(String(trip._id));
   return updated;
@@ -203,10 +205,16 @@ export function emailLocalPart(email?: string): string {
  */
 export function linkParticipant(trip: any, userId: string, emailHint?: string): boolean {
   if (!userId) return false;
-  const alreadyLinked = (trip.participants || []).some(
+  const own = (trip.participants || []).find(
     (participant: any) => participant?.userId && String(participant.userId) === String(userId)
   );
-  if (alreadyLinked) return false;
+  if (own) {
+    // #43: a returning member picks their old row back up.
+    if (!own.departedAt) return false;
+    own.departedAt = undefined;
+    trip.markModified('participants');
+    return true;
+  }
 
   const candidates = [emailLocalPart(emailHint)].map((s) => s.toLowerCase()).filter(Boolean);
   const target = (trip.participants || []).find(
@@ -223,20 +231,14 @@ export function linkParticipant(trip: any, userId: string, emailHint?: string): 
 }
 
 function attendeeIsUnlinked(participant: any): boolean {
-  return participant && !participant.userId;
+  return participant && !participant.userId && !participant.departedAt;
 }
 
 /**
- * Member removal **unlinks** the participant (keeps the row) so the historical
- * expenses and settlement stay valid.
+ * Leaving or removal marks the participant **departed** (#43): the row and its
+ * account link stay, so historical expenses and settlement remain valid and a
+ * returning member reuses the same row.
  */
-export function unlinkParticipant(trip: any, userId: string): void {
-  let changed = false;
-  for (const participant of trip.participants || []) {
-    if (participant?.userId && String(participant.userId) === String(userId)) {
-      participant.userId = undefined;
-      changed = true;
-    }
-  }
-  if (changed) trip.markModified('participants');
+export function markParticipantDeparted(trip: any, userId: string): void {
+  if (markTravellerDeparted(trip.participants, userId)) trip.markModified('participants');
 }
