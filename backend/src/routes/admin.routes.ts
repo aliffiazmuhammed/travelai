@@ -37,6 +37,7 @@ import {
   requestCorrection,
   resendActivation,
 } from '../controllers/adminAgencyApplications.controller.js';
+import { fellowshipFunnelReport } from '../controllers/adminFellowshipMetrics.controller.js';
 import {
   dismissReportedContent,
   hideReportedContent,
@@ -210,6 +211,10 @@ router.post(
 // PA4 audit viewer. Platform action history only; tenant audit rows stay in the
 // tenant's own viewer and are never a back door to tenant content.
 router.get('/audit', platformAudit);
+
+// #41 fellowship pilot funnel. Aggregate counts against the PRD targets only;
+// no user, trip or request identifiers leave this route.
+router.get('/fellowship-metrics', fellowshipFunnelReport);
 
 router.get('/accounts', listAccounts);
 router.get('/accounts/:id', accountDetail);
