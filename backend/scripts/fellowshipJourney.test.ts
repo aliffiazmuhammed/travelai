@@ -1103,7 +1103,9 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal((await fetch(groupUrl + '/comments?ideas=1', signed(third))).status, 404);
   const ledger = await Trip.findById(groupTrip._id).orFail();
   assert.equal(ledger.members.length, 1);
-  assert.equal(ledger.participants[0].userId, undefined);
+  // #43: a departed member keeps their ledger row and account link, marked departed.
+  assert.equal(String(ledger.participants[0].userId), String(reporters[1]));
+  assert.ok(ledger.participants[0].departedAt instanceof Date);
   assert.equal(String(ledger.participants[0]._id), String(payer));
   assert.equal(ledger.expenses[0].paidBy, String(payer));
   assert.equal(ledger.expenses[0].amount, 50);
