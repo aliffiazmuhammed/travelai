@@ -53,10 +53,13 @@ export interface ITripParticipant {
   isMe?: boolean;
   /**
    * Set when the participant corresponds to an authenticated collaborator
-   * (Milestone 6 §3.9). Participants must survive member removal, so removal
-   * *unlinks* (clears `userId`) rather than deleting the row.
+   * (Milestone 6 §3.9). Accepted members are added or linked automatically
+   * (#43). Participants must survive member removal, so leaving keeps the row
+   * and its link and only sets `departedAt`.
    */
   userId?: Types.ObjectId;
+  /** When the linked member left or was removed (#43). Past expenses keep the row. */
+  departedAt?: Date;
 }
 
 export interface ITripFinance {
@@ -325,6 +328,7 @@ const participantSchema = new Schema<ITripParticipant>({
   name: { type: String, required: true, trim: true, maxlength: 60 },
   isMe: { type: Boolean, default: false },
   userId: { type: Schema.Types.ObjectId, ref: 'User' },
+  departedAt: { type: Date },
 });
 
 const financeSchema = new Schema<ITripFinance>(

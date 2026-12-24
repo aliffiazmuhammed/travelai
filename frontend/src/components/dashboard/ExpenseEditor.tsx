@@ -105,7 +105,7 @@ export const ExpenseEditor: React.FC<ExpenseEditorProps> = ({
   open,
   onOpenChange,
   expense,
-  participants,
+  participants: ledger,
   baseCurrency,
   exchangeRates,
   days,
@@ -121,6 +121,18 @@ export const ExpenseEditor: React.FC<ExpenseEditorProps> = ({
   const [removeReceipt, setRemoveReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Travellers who left stay on past spends they paid for or shared, but are
+  // not offered for new ones.
+  const participants = useMemo(
+    () =>
+      ledger.filter(
+        (participant) =>
+          !participant.departedAt ||
+          expense?.paidBy === participant._id ||
+          (expense?.shares || []).some((share) => share.participantId === participant._id)
+      ),
+    [ledger, expense]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -481,6 +493,7 @@ export const ExpenseEditor: React.FC<ExpenseEditorProps> = ({
                       {participants.map((participant) => (
                         <SelectItem key={participant._id} value={participant._id}>
                           {participant.name}
+                          {participant.departedAt ? " (left the trip)" : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -516,6 +529,7 @@ export const ExpenseEditor: React.FC<ExpenseEditorProps> = ({
                     <div key={participant._id} className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold text-foreground truncate">
                         {participant.name}
+                        {participant.departedAt ? " (left the trip)" : ""}
                       </span>
                       <Input
                         type="number"

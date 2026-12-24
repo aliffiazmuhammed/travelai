@@ -16,6 +16,7 @@ import { isTripLive, publicTripClauses } from './explore.js';
 import { eligibleInvitation, invitationForRequest } from '../invitations.js';
 import { emitTripUpdated } from '../collab/presence.js';
 import { notifyIntroductionDecided, notifyIntroductionReceived } from '../mail/notify.js';
+import { planMemberTraveller } from '../finance/travellers.js';
 
 /**
  * Join requests and blocks (Milestone 8 G5).
@@ -403,6 +404,64 @@ export async function listJoinRequests(trip: any): Promise<JoinRequestView[]> {
   }));
 }
 
+/**
+ * The expense-ledger writes for an approval (#43): each person (the new member,
+ * and the host when they are not on the ledger yet) is linked to the row the
+ * host already typed for them, re-activated from an earlier stay, or added as
+ * a new row linked to their account. MongoDB refuses a `$push` and a positional
+ * update of the same array in one write, so positional changes and additions
+ * are separate writes; additions are guarded against a concurrent duplicate.
+ */
+function ledgerWritesFor(
+  trip: any,
+  people: { userId: string; label: string; claimIsMe?: boolean }[]
+): { filter: Record<string, unknown>; update: Record<string, unknown>; options?: Record<string, unknown> }[] {
+  const oid = (id: string) => (Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id);
+  // Plan against a working copy so two people never claim the same row.
+  const rows: any[] = (Array.isArray(trip?.participants) ? trip.participants : []).map((row: any) => ({
+    _id: row?._id, name: row?.name, isMe: row?.isMe, userId: row?.userId, departedAt: row?.departedAt,
+  }));
+  const $set: Record<string, unknown> = {};
+  const $unset: Record<string, ''> = {};
+  const arrayFilters: Record<string, unknown>[] = [];
+  const additions: { name: string; userId: unknown }[] = [];
+
+  people.forEach((person, index) => {
+    const plan = planMemberTraveller(rows, person.userId, person.label, { claimIsMe: person.claimIsMe });
+    const slot = `p${index}`;
+    if (plan.kind === 'add') {
+      additions.push({ name: plan.row.name, userId: oid(person.userId) });
+      rows.push({ name: plan.row.name, userId: person.userId });
+    } else if (plan.kind === 'link' || plan.kind === 'rejoin') {
+      const row = rows.find((entry) => String(entry._id) === plan.participantId);
+      if (plan.kind === 'link') {
+        $set[`participants.$[${slot}].userId`] = oid(person.userId);
+        row.userId = person.userId;
+      } else {
+        $unset[`participants.$[${slot}].departedAt`] = '';
+        row.departedAt = undefined;
+      }
+      arrayFilters.push({ [`${slot}._id`]: oid(plan.participantId) });
+    }
+  });
+
+  const writes: ReturnType<typeof ledgerWritesFor> = [];
+  if (arrayFilters.length > 0) {
+    writes.push({
+      filter: { _id: trip._id },
+      update: { ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) },
+      options: { arrayFilters },
+    });
+  }
+  if (additions.length > 0) {
+    writes.push({
+      filter: { _id: trip._id, 'participants.userId': { $nin: additions.map((row) => row.userId) } },
+      update: { $push: { participants: { $each: additions } } },
+    });
+  }
+  return writes;
+}
+
 /** Loads one request for this trip or throws 404 (owner routes only). */
 async function loadRequest(
   trip: any,
@@ -539,11 +598,25 @@ export async function approveJoinRequest(
     }
   }
 
+  // #43: put the new member (and the host, if missing) on the expense ledger so
+  // "who paid" and splits list them without anyone typing a name. Best effort:
+  // the membership already stands, and the backfill repairs a missed write.
+  const people = await requesterMap([requesterId, ownerId]);
+  try {
+    for (const write of ledgerWritesFor(trip, [
+      { userId: ownerId, label: people.get(ownerId)?.label ?? '', claimIsMe: true },
+      { userId: requesterId, label: people.get(requesterId)?.label ?? '' },
+    ])) {
+      await Trip.updateOne(write.filter, write.update, write.options);
+    }
+  } catch (error) {
+    console.warn('Could not add the new member to the expense ledger:', error);
+  }
+
   // `Trip.updateOne` skips Mongoose post hooks, so the live-tier refresh is
   // emitted explicitly (same rule as the invite redemption path).
   emitTripUpdated(String(trip._id));
 
-  const people = await requesterMap([requesterId]);
   return {
     ...projectRequest(claimed),
     ...(people.get(requesterId) ? { requester: people.get(requesterId) } : {}),

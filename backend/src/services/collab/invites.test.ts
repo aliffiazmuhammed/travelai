@@ -21,7 +21,7 @@ import {
   emailLocalPart,
   linkParticipant,
   resolveTransfer,
-  unlinkParticipant,
+  markParticipantDeparted,
 } from './members.js';
 import { AppError } from '../../utils/AppError.js';
 import { env } from '../../config/env.js';
@@ -295,16 +295,27 @@ test('join links an unlinked participant by email local-part and never invents r
   assert.equal(linkParticipant(trip, 'member-9', 'alex@example.com'), false, 'idempotent when already linked');
 });
 
-test('member removal unlinks but never deletes the ledger row', () => {
+test('member removal marks the ledger row departed and never deletes it (#43)', () => {
   const trip = fakeTrip();
   trip.participants = [
     { _id: 'p1', name: 'Alex', userId: 'member-9' },
     { _id: 'p2', name: 'Sam' },
   ];
 
-  unlinkParticipant(trip, 'member-9');
+  markParticipantDeparted(trip, 'member-9');
   assert.equal(trip.participants.length, 2, 'the row survives');
-  assert.equal(trip.participants[0].userId, undefined, 'only the link is cleared');
+  assert.equal(trip.participants[0].userId, 'member-9', 'the account link is kept');
+  assert.ok(trip.participants[0].departedAt instanceof Date);
+  assert.equal(trip.participants[1].departedAt, undefined);
+});
+
+test('a departed member who rejoins by invite gets their old row back (#43)', () => {
+  const trip = fakeTrip();
+  trip.participants = [{ _id: 'p1', name: 'Alex', userId: 'member-9', departedAt: new Date() }];
+
+  assert.equal(linkParticipant(trip, 'member-9', 'alex@example.com'), true);
+  assert.equal(trip.participants.length, 1);
+  assert.equal(trip.participants[0].departedAt, undefined);
 });
 
 /* -------------------------------------------------------------------------- */

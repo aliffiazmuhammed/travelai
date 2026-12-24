@@ -53,6 +53,7 @@ let blockRows: any[] = [];
 let blockTarget: any = null;
 let blockUpserts: any[] = [];
 let membershipPushes: any[] = [];
+let membershipOptions: any[] = [];
 let membershipModified = 1;
 let declinedMany: any[] = [];
 let ownedTrips: any[] = [];
@@ -111,7 +112,8 @@ function matching(filter: any): any {
   return thenable(tripRow);
 };
 (Trip as any).find = () => thenable(ownedTrips);
-(Trip as any).updateOne = async (_filter: any, update: any) => {
+(Trip as any).updateOne = async (_filter: any, update: any, options?: any) => {
+  membershipOptions.push(options);
   membershipPushes.push(update);
   return { modifiedCount: membershipModified };
 };
@@ -192,6 +194,7 @@ function reset(): void {
   blockTarget = { _id: REQUESTER_ID, name: 'Sam', profile: { handle: 'sam' } };
   blockUpserts = [];
   membershipPushes = [];
+  membershipOptions = [];
   membershipModified = 1;
   declinedMany = [];
   ownedTrips = [{ _id: TRIP_ID }];
@@ -357,11 +360,75 @@ test('approval adds a commenter membership — never editor', async () => {
   const view = await approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
 
   assert.equal(view.status, 'approved');
-  assert.equal(membershipPushes.length, 1);
+  assert.equal(membershipPushes.filter((update) => update.$push?.members).length, 1);
   const member = membershipPushes[0].$push.members;
   assert.equal(member.role, 'commenter');
   assert.equal(String(member.userId), REQUESTER_ID);
   assert.equal(String(member.invitedBy), OWNER_ID);
+});
+
+/** Writes after the membership push: the expense-ledger follow-ups (#43). */
+const ledgerWrites = () =>
+  membershipPushes.slice(1).map((update, index) => ({ update, options: membershipOptions[index + 1] }));
+
+test('approval puts the new member on the expense ledger, linked to their account (#43)', async () => {
+  reset();
+  requests = [pendingRequest()];
+  const hostRow = new Types.ObjectId();
+  tripRow.participants = [{ _id: hostRow, name: 'Me', isMe: true }];
+
+  await approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
+
+  assert.equal(String(membershipPushes[0].$push.members.userId), REQUESTER_ID);
+  const added = ledgerWrites().flatMap((write) => write.update.$push?.participants.$each ?? []);
+  assert.deepEqual(added.map((row: any) => [row.name, String(row.userId)]), [['Sam', REQUESTER_ID]]);
+  const linked = ledgerWrites().find((write) => write.update.$set);
+  assert.equal(String(linked?.update.$set['participants.$[p0].userId']), OWNER_ID, 'the host claims their "you" row');
+  assert.equal(String(linked?.options.arrayFilters[0]['p0._id']), String(hostRow));
+});
+
+test('approval links a traveller the host already typed instead of adding a duplicate (#43)', async () => {
+  reset();
+  requests = [pendingRequest()];
+  const typedId = new Types.ObjectId();
+  tripRow.participants = [
+    { _id: new Types.ObjectId(), name: 'Host', isMe: true, userId: new Types.ObjectId(OWNER_ID) },
+    { _id: typedId, name: 'sam' },
+  ];
+
+  await approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
+
+  const writes = ledgerWrites();
+  assert.equal(writes.some((write) => write.update.$push), false, 'no second Sam on the ledger');
+  assert.equal(writes.length, 1);
+  assert.equal(String(writes[0].update.$set['participants.$[p1].userId']), REQUESTER_ID);
+  assert.equal(String(writes[0].options.arrayFilters[0]['p1._id']), String(typedId));
+});
+
+test('a member who left and is approved again gets their old ledger row back (#43)', async () => {
+  reset();
+  requests = [pendingRequest()];
+  const ownRow = new Types.ObjectId();
+  tripRow.participants = [
+    { _id: new Types.ObjectId(), name: 'Host', userId: new Types.ObjectId(OWNER_ID) },
+    { _id: ownRow, name: 'Sam', userId: new Types.ObjectId(REQUESTER_ID), departedAt: new Date() },
+  ];
+
+  await approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID);
+
+  const writes = ledgerWrites();
+  assert.equal(writes.length, 1);
+  assert.ok('participants.$[p1].departedAt' in writes[0].update.$unset);
+  assert.equal(String(writes[0].options.arrayFilters[0]['p1._id']), String(ownRow));
+});
+
+test('a lost membership race writes nothing to the ledger (#43)', async () => {
+  reset();
+  membershipModified = 0;
+  requests = [pendingRequest()];
+
+  await assert.rejects(() => approveJoinRequest(tripRow, REQUEST_ID, OWNER_ID), /could not be added/);
+  assert.equal(membershipPushes.length, 1, 'only the refused membership write');
 });
 
 test('approval refuses a full trip and rolls nothing forward', async () => {

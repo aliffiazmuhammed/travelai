@@ -21,14 +21,16 @@ import {
   deleteReceiptFile,
   saveReceiptFile,
 } from '../services/finance/receipt.js';
+import { keepLinkedTravellers, splitTravellerIds } from '../services/finance/travellers.js';
 
 const round2 = (n: number): number => Math.round((Number(n) || 0) * 100) / 100;
 
 const baseCurrencyOf = (trip: any): string =>
   String(trip.finance?.baseCurrency || DEFAULT_BASE_CURRENCY).toUpperCase();
 
-const participantIdsOf = (trip: any): string[] =>
-  (trip.participants || []).map((participant: any) => String(participant._id));
+// #43: departed travellers drop out of new equal splits but keep the spends they shared.
+const participantIdsOf = (trip: any, previousShares: any[] = []): string[] =>
+  splitTravellerIds(trip.participants, previousShares);
 
 /**
  * Resolves the base-per-unit exchange rate for a currency: an explicitly
@@ -78,7 +80,7 @@ function deriveAmountAndShares(
   expense.amountInBase = nextAmountInBase;
 
   if (expense.splitMode === 'equal') {
-    expense.shares = computeEqualShares(nextAmountInBase, participantIdsOf(trip));
+    expense.shares = computeEqualShares(nextAmountInBase, participantIdsOf(trip, expense.shares));
     return;
   }
 
@@ -313,7 +315,10 @@ export const updateTripParticipants = catchAsync(
       isMe?: boolean;
     }>;
 
-    trip.participants = reconcileParticipants(trip, incoming) as any;
+    trip.participants = keepLinkedTravellers(
+      trip.participants,
+      reconcileParticipants(trip, incoming)
+    ) as any;
     // E4: a participants re-save must count as a write even when the reconciled
     // list is content-identical (mongoose then skips the save and `rev`
     // would never move — the pre-save bump keys off `isModified`).
@@ -326,7 +331,7 @@ export const updateTripParticipants = catchAsync(
         expense.currency = String(expense.currency || base).toUpperCase();
         expense.shares = computeEqualShares(
           Number(expense.amountInBase) || 0,
-          participantIdsOf(trip)
+          participantIdsOf(trip, expense.shares)
         );
       }
     }
@@ -349,7 +354,8 @@ export const updateTripParticipants = catchAsync(
  * 2. a client row with the same trimmed `name` rescues an existing participant
  *    that has not been claimed yet (covers clients that never send `_id`).
  * Rows matching neither are new participants and get fresh ids. Existing
- * participants that no row claims are removed — preserving the historical
+ * participants that no row claims are removed (account-linked rows are put
+ * back afterwards by `keepLinkedTravellers`, #43) — preserving the historical
  * behaviour — and equal-splits are re-derived afterwards.
  *
  * A matched participant's member link (`userId`, Milestone 6 §3.9) also
@@ -442,7 +448,7 @@ export const updateTripFinance = catchAsync(
       expense.amountInBase = next;
 
       if (expense.splitMode === 'equal') {
-        expense.shares = computeEqualShares(next, participantIdsOf(trip));
+        expense.shares = computeEqualShares(next, participantIdsOf(trip, expense.shares));
       } else if (expense.splitMode === 'custom') {
         const ratio = previous > 0 ? next / previous : 1;
         expense.shares = rescaleShares(expense.shares || [], ratio);
