@@ -173,7 +173,7 @@ const ResetPassword = () => {
 
           <Card className="w-full overflow-hidden rounded-3xl border-border/70 bg-card shadow-card">
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
-              <h1 className="type-page-title text-card-foreground">
+              <h1 className="type-page-title type-page-title--card text-card-foreground">
                 {linkState === "invalid"
                   ? "This link has expired"
                   : linkState === "retry"

@@ -267,7 +267,7 @@ const Auth = () => {
             </div>
 
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
-              <h1 className="type-page-title text-card-foreground">
+              <h1 className="type-page-title type-page-title--card text-card-foreground">
                 {isLogin ? "Welcome back" : "Create your account"}
               </h1>
               <CardDescription className="mx-auto max-w-xs text-sm leading-relaxed">

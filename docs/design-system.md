@@ -61,7 +61,7 @@ Pick a role, not a size. The [role classes](../frontend/src/styles/typography.cs
 
 | Class | Use | Treatment |
 | --- | --- | --- |
-| `type-page-title` | The one h1 on a traveller page, including auth and error pages | Page-title row above; `em` gives the Newsreader italic phrase |
+| `type-page-title` | The one h1 on a traveller page, including auth and error pages | Page-title row above; `em` gives the Newsreader italic phrase. Add `type-page-title--card` (`--walk-title-card`, `clamp(1.75rem, 3vw, 2.25rem)`) when the title sits inside a narrow card, such as sign-in and password reset |
 | `type-section-title` | Major sections of a page, and titles of state cards (not found, unavailable) | Newsreader 600, 1.5rem (1.25rem below 640 px), line height 1.2, tracking −0.025em |
 | `type-card-title` | Titles of cards and panels inside a section | Newsreader 600, 1.25rem |
 | `type-subhead` | A Manrope label that heads a figure or small group | Manrope 700, 1rem |

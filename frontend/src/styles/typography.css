@@ -32,6 +32,7 @@
      two lines beside the trail art. */
   --walk-title: clamp(2.35rem, 5vw, 4.5rem);
   --walk-title-compact: clamp(2rem, 7vw, 3rem);
+  --walk-title-card: clamp(1.75rem, 3vw, 2.25rem);
   --type-eyebrow-size: 0.72rem;
   --type-eyebrow-tracking: 0.16em;
 }
@@ -105,5 +106,10 @@
     .type-section-title {
       font-size: 1.25rem;
     }
+  }
+  /* A page title inside a narrow card (sign-in, password reset) keeps the
+     page-title voice at a size the card can hold on one or two lines. */
+  .type-page-title.type-page-title--card {
+    font-size: var(--walk-title-card);
   }
 }
