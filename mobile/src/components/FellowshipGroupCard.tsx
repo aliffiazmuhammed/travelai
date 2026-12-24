@@ -22,6 +22,7 @@ import { useSession } from '@/auth/SessionProvider';
 import { WEB_URL } from '@/config';
 import { formatFellowshipBudget, formatFellowshipOccupancy } from '@/lib/fellowship';
 import { buildFellowshipWebUrl, formatAgreedDateLabel } from '@/lib/webHandoff';
+import { formatMonth } from '@/lib/format';
 import { goToFellowshipChat } from '@/navigation/tabs';
 import { space } from '@/theme/tokens';
 import { AppText, Button, Card, InlineError } from '@/ui';
@@ -162,7 +163,7 @@ export function FellowshipGroupCard({ trip, compact = false }: { trip: MyTripDet
         {idea && expanded ? (
           <View style={styles.meta}>
             <AppText variant="caption" tone="muted">
-              {idea.destination} · {idea.month || 'Flexible dates'}
+              {idea.destination} · {idea.month ? formatMonth(idea.month) : 'Flexible dates'}
             </AppText>
             <AppText variant="body">{idea.introduction}</AppText>
             <AppText variant="caption" tone="muted">

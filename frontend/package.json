@@ -17,7 +17,7 @@
     "test:auth-policy": "tsx --test src/lib/passwordPolicy.test.ts src/lib/authRecovery.test.ts",
     "test:legal": "tsx --test src/content/legal.test.ts",
     "test:itinerary-truth": "tsx --test src/lib/itineraryTruth.test.ts",
-    "test:fellowship": "tsx --test src/lib/fellowshipDraft.test.ts src/lib/manualPlan.test.ts src/lib/travellerNavigation.test.ts src/lib/trailStory.test.ts src/lib/journeyOverview.test.ts src/lib/fellowshipWorkspace.test.ts src/lib/groupDecisions.test.ts src/lib/travellerHandle.test.ts src/lib/accessDenied.test.ts",
+    "test:fellowship": "tsx --test src/lib/fellowshipDraft.test.ts src/lib/manualPlan.test.ts src/lib/travellerNavigation.test.ts src/lib/trailStory.test.ts src/lib/journeyOverview.test.ts src/lib/fellowshipWorkspace.test.ts src/lib/groupDecisions.test.ts src/lib/travellerHandle.test.ts src/lib/accessDenied.test.ts src/lib/format.test.ts",
     "ui:contrast": "node scripts/ui-baseline/contrast.mjs",
     "ui:scan-type": "node scripts/ui-baseline/scan-type.mjs",
     "ui:scan-palette": "node scripts/ui-baseline/scan-palette.mjs",

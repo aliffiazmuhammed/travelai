@@ -15,13 +15,8 @@ import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
+import { formatBudget, formatMonth, formatPace } from "@/lib/format";
 import { api } from "@/services/api";
-
-const monthLabel = new Intl.DateTimeFormat("en", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 function availability(count: number) {
   return count <= 0
@@ -29,25 +24,6 @@ function availability(count: number) {
     : count === 1
       ? "1 spot left"
       : count + " spots left";
-}
-
-function budgetLabel({
-  currency,
-  min,
-  max,
-}: {
-  currency: string;
-  min: number;
-  max: number;
-}) {
-  const money = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  });
-  return min === max
-    ? money.format(min)
-    : money.format(min) + " – " + money.format(max);
 }
 
 export default function Fellowships() {
@@ -62,8 +38,8 @@ export default function Fellowships() {
     {
       keys: ["from", "to"],
       label: [
-        filters.from && "From " + filters.from,
-        filters.to && "Through " + filters.to,
+        filters.from && "From " + formatMonth(filters.from),
+        filters.to && "Through " + formatMonth(filters.to),
       ]
         .filter(Boolean)
         .join(" "),
@@ -71,15 +47,17 @@ export default function Fellowships() {
     {
       keys: ["min", "max", "currency"],
       label:
-        filters.min || filters.max
-          ? (filters.currency || "INR") +
-            " " +
-            (filters.min || "0") +
-            (filters.max ? " – " + filters.max : "+")
+        (filters.min || filters.max) &&
+        [filters.min, filters.max].every((v) => !v || /^\d{1,9}$/.test(v))
+          ? formatBudget({
+              min: Number(filters.min || 0),
+              max: filters.max ? Number(filters.max) : undefined,
+              currency: filters.currency || "INR",
+            })
           : "",
     },
     { keys: ["origin"], label: filters.origin && "Leaving " + filters.origin },
-    { keys: ["pace"], label: filters.pace && filters.pace + " pace" },
+    { keys: ["pace"], label: formatPace(filters.pace) && formatPace(filters.pace) + " pace" },
     {
       keys: ["interests"],
       label: filters.interests && "Prefer " + filters.interests,
@@ -441,9 +419,7 @@ export default function Fellowships() {
                         <p className="flex items-center gap-2">
                           <CalendarDays aria-hidden="true" className="size-4" />
                           {group.month
-                            ? monthLabel.format(
-                                new Date(group.month + "-01T00:00:00Z"),
-                              )
+                            ? formatMonth(group.month)
                             : "Flexible dates"}
                         </p>
                         <p className="flex items-center gap-2">
@@ -452,15 +428,15 @@ export default function Fellowships() {
                             className="size-4 shrink-0"
                           />
                           {group.budget
-                            ? budgetLabel(group.budget)
+                            ? formatBudget(group.budget)
                             : "Budget undecided"}
                         </p>
                       </div>
                       {(group.pace || group.interests) && (
                         <div className="flex flex-wrap gap-2 text-xs font-semibold">
                           {group.pace && (
-                            <span className="rounded-full bg-primary/10 px-3 py-1.5 capitalize">
-                              {group.pace} pace
+                            <span className="rounded-full bg-primary/10 px-3 py-1.5">
+                              {formatPace(group.pace)} pace
                             </span>
                           )}
                           {group.interests

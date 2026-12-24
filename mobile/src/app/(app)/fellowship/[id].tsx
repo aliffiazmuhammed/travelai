@@ -22,6 +22,7 @@ import {
   formatFellowshipOccupancy,
   resolveJoinReceipt,
 } from '@/lib/fellowship';
+import { formatMonth, formatPace } from '@/lib/format';
 import { radius, space } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 import {
@@ -213,7 +214,7 @@ export default function FellowshipDetailScreen() {
         <AppText variant="body">{detail.introduction}</AppText>
         <View style={styles.metaGrid}>
           <AppText variant="caption" tone="muted">
-            Dates: {detail.month || 'Flexible dates'}
+            Dates: {detail.month ? formatMonth(detail.month) : 'Flexible dates'}
           </AppText>
           <AppText variant="caption" tone="muted">
             {formatFellowshipBudget(detail.budget)}
@@ -222,7 +223,7 @@ export default function FellowshipDetailScreen() {
             <AppText variant="caption" tone="muted">From: {detail.origin}</AppText>
           ) : null}
           {detail.pace ? (
-            <AppText variant="caption" tone="muted">Pace: {detail.pace}</AppText>
+            <AppText variant="caption" tone="muted">Pace: {formatPace(detail.pace)}</AppText>
           ) : null}
           {detail.interests ? (
             <AppText variant="caption" tone="muted">Interests: {detail.interests}</AppText>

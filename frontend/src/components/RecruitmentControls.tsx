@@ -6,6 +6,7 @@ import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
 import { Button } from "@/components/ui/button";
 import { handleReturnState, isHandleRequired } from "@/lib/travellerHandle";
+import { formatDateTime, formatPace } from "@/lib/format";
 
 export function RecruitmentControls({ trip, enabled, onChange }: {
   trip: Trip;
@@ -66,11 +67,11 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
       <p className="text-sm">Anyone with the link can see the details above, group count,
         your <Link to="/profile" className="underline">traveller handle</Link> and any preferences below.
         Remove contact details and exact meeting points before publishing.</p>
-      <p className="break-words">{[idea.origin, idea.pace, idea.interests, idea.languages, idea.flexibleDetails].filter(Boolean).join(" · ")}</p>
+      <p className="break-words">{[idea.origin, formatPace(idea.pace), idea.interests, idea.languages, idea.flexibleDetails].filter(Boolean).join(" · ")}</p>
     </>}
     {open && !expired && trip.invitationExpiresAt && <p className="text-sm" role="status">
       {due && "Still looking for travellers? Renew before the invitation expires. "}
-      Recruitment ends {new Date(trip.invitationExpiresAt).toLocaleString()}.
+      Recruitment ends {formatDateTime(trip.invitationExpiresAt)}.
     </p>}
     {paused && <p className="text-sm">Publishing again closes pending introductions.</p>}
     <fieldset disabled={busy || !trip.rev} className="flex flex-wrap gap-2">

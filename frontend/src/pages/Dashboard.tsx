@@ -22,6 +22,7 @@ import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import { isRevConflict, toastConflict } from "@/lib/conflicts";
 import { PRIVATE_JOURNEY_COPY } from "@/lib/accessDenied";
 import { accessFailureOf } from "@/lib/asyncError";
+import { formatBudget, formatDateRange, formatMonth } from "@/lib/format";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
 
@@ -576,15 +577,15 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
               <section className="mx-auto max-w-5xl space-y-4 rounded-2xl border bg-card p-6" aria-label="Journey overview">
                 <p className="text-sm text-muted-foreground">Private trip · Only members can see the plan</p>
                 {!selectedTrip.fellowship && <h1 className="font-display text-3xl">{selectedTrip.title}</h1>}
-                <p className="font-medium">{selectedTrip.confirmedDatePolls?.length
-                  ? "Agreed dates: " + selectedTrip.startDate?.slice(0, 10) + " to " + selectedTrip.endDate?.slice(0, 10)
+                <p className="font-medium">{selectedTrip.confirmedDatePolls?.length && selectedTrip.startDate && selectedTrip.endDate
+                  ? "Agreed dates: " + formatDateRange(selectedTrip.startDate, selectedTrip.endDate)
                   : "Still to decide: travel dates"}</p>
                 {selectedTrip.fellowship ? (
                   <div className="space-y-3 break-words">
-                    <p>{selectedTrip.fellowship.destination} · {selectedTrip.fellowship.month || "Flexible dates"} · Up to {selectedTrip.fellowship.capacity} travellers</p>
+                    <p>{selectedTrip.fellowship.destination} · {selectedTrip.fellowship.month ? formatMonth(selectedTrip.fellowship.month) : "Flexible dates"} · Up to {selectedTrip.fellowship.capacity} travellers</p>
                     <p className="whitespace-pre-wrap">{selectedTrip.fellowship.introduction}</p>
                     <p>{selectedTrip.fellowship.budget
-                      ? `${selectedTrip.fellowship.budget.currency} ${selectedTrip.fellowship.budget.min}–${selectedTrip.fellowship.budget.max} per person`
+                      ? `${formatBudget(selectedTrip.fellowship.budget)} per person`
                       : "Budget undecided"}</p>
                   </div>
                 ) : <p>No itinerary yet. Dates, budget and route are still open.</p>}
@@ -625,9 +626,9 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
                       <p className="text-xs font-medium text-muted-foreground">Private fellowship plan · Only members can see this itinerary</p>
                       <p className="text-sm font-medium">
                         {selectedTrip.confirmedDatePolls?.length && selectedTrip.startDate && selectedTrip.endDate
-                          ? `Agreed dates: ${selectedTrip.startDate.slice(0, 10)} to ${selectedTrip.endDate.slice(0, 10)}`
+                          ? `Agreed dates: ${formatDateRange(selectedTrip.startDate, selectedTrip.endDate)}`
                           : selectedTrip.startDate && selectedTrip.endDate
-                            ? `Planned dates: ${selectedTrip.startDate.slice(0, 10)} to ${selectedTrip.endDate.slice(0, 10)}`
+                            ? `Planned dates: ${formatDateRange(selectedTrip.startDate, selectedTrip.endDate)}`
                             : "Dates still flexible"}
                       </p>
                     </div>

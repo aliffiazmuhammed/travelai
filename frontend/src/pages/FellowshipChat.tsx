@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/context/UserContext";
 import { useTripChatCrypto } from "@/hooks/useTripChatCrypto";
 import { useTripEvents } from "@/hooks/useTripEvents";
+import { formatDateTime } from "@/lib/format";
 import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
 
@@ -325,7 +326,7 @@ function Conversation({
                 >
                   <p className="mb-1 text-xs text-muted-foreground">
                     {row.isYou ? "You" : row.label} ·{" "}
-                    {new Date(row.createdAt).toLocaleString()}
+                    {formatDateTime(row.createdAt)}
                   </p>
                   <p
                     className={

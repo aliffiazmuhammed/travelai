@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Introduction from "@/components/Introduction";
 import { useAuth } from "@/context/UserContext";
 import Navbar from "@/components/Navbar";
+import { formatBudget, formatMonth, formatPace } from "@/lib/format";
 import { api } from "@/services/api";
 
 export default function Invitation() {
@@ -30,7 +31,7 @@ export default function Invitation() {
             <Link className="underline" to={"/travelers/" + encodeURIComponent(data.handle)}>@{data.handle}</Link>
           </p>
           <h1 className="font-display text-4xl">{data.title}</h1>
-          <p>{data.destination} · {data.month || "Flexible dates"} · {data.occupancy} of {data.capacity} travellers</p>
+          <p>{data.destination} · {data.month ? formatMonth(data.month) : "Flexible dates"} · {data.occupancy} of {data.capacity} travellers</p>
           <p className="whitespace-pre-wrap text-base leading-relaxed">{data.introduction}</p>
           {data.travelStyle && <section className="space-y-2 rounded-xl bg-muted p-4">
             <h2 className="font-semibold">About @{data.handle}</h2>
@@ -39,8 +40,8 @@ export default function Invitation() {
           <dl className="space-y-3 border-t pt-5">
             {[
               ["Starting from", data.origin],
-              ["Budget per person", data.budget ? [data.budget.currency, data.budget.min, "–", data.budget.max].join(" ") : "Undecided"],
-              ["Pace", data.pace], ["Shared interests", data.interests],
+              ["Budget per person", data.budget ? formatBudget(data.budget) : "Undecided"],
+              ["Pace", formatPace(data.pace)], ["Shared interests", data.interests],
               ["Languages", data.languages], ["To decide together", data.flexibleDetails],
             ].map(([label, value]) => value && <div key={label}>
               <dt className="text-sm text-muted-foreground">{label}</dt><dd>{value}</dd>
