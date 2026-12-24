@@ -1,0 +1,40 @@
+name: Factory · Next
+
+# When a PR merges, every `blocked` ticket whose dependencies are now all
+# closed is dispatched to the implementer. Plain shell: no agent runs here.
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  actions: write
+
+concurrency:
+  group: factory-next
+  cancel-in-progress: false
+
+jobs:
+  unblock:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Dispatch tickets whose dependencies have closed
+        run: |
+          set -euo pipefail
+          for n in $(gh issue list --repo "$REPO" --label blocked --state open --limit 100 --json number -q '.[].number'); do
+            body=$(gh issue view "$n" --repo "$REPO" --json body -q .body)
+            deps=$(printf '%s\n' "$body" | grep -i '^Depends on:' | grep -o '#[0-9]\+' | tr -d '#' || true)
+            ok=true
+            for d in $deps; do
+              [ "$(gh issue view "$d" --repo "$REPO" --json state -q .state)" = "OPEN" ] && ok=false
+            done
+            if $ok; then
+              echo "Dispatching #$n"
+              gh workflow run factory-implement.yml --repo "$REPO" -f issue="$n"
+            fi
+          done

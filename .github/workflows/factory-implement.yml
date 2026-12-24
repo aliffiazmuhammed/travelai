@@ -1,0 +1,104 @@
+name: Factory · Implement
+
+# Starts when a human labels a ticket `ready`, or when factory-next dispatches a
+# ticket whose dependencies have all closed.
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number to build
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: factory-implement-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  implement:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      # Placeholders the backend env schema needs at import time, as in ci.yml.
+      MONGODB_URI: mongodb://127.0.0.1:27017/travelai_factory
+      JWT_SECRET: factory-test-only-secret-not-used-outside-the-unit-suite
+      GEMINI_API_KEY: factory-test-placeholder
+    steps:
+      # Claims the ticket so a second run skips it, and holds it back while
+      # any ticket on its `Depends on:` line is still open.
+      - name: Claim the ticket
+        id: gate
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          if gh pr list --repo "$repo" --head "factory/issue-$ISSUE" --state open --json number -q '.[0].number' | grep -q .; then
+            echo "An open PR already exists for #$ISSUE; skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          state=$(gh issue view "$ISSUE" --repo "$repo" --json state -q .state)
+          if [ "$state" != "OPEN" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          body=$(gh issue view "$ISSUE" --repo "$repo" --json body -q .body)
+          deps=$(printf '%s\n' "$body" | grep -i '^Depends on:' | grep -o '#[0-9]\+' | tr -d '#' || true)
+          open=""
+          for d in $deps; do
+            s=$(gh issue view "$d" --repo "$repo" --json state -q .state)
+            [ "$s" = "OPEN" ] && open="$open #$d"
+          done
+          if [ -n "$open" ]; then
+            gh issue edit "$ISSUE" --repo "$repo" --remove-label ready --add-label blocked
+            gh issue comment "$ISSUE" --repo "$repo" --body "Waiting on$open. The factory starts this ticket when they close."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gh issue edit "$ISSUE" --repo "$repo" --remove-label ready --remove-label blocked --add-label in-progress
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.FACTORY_TOKEN }}
+          fetch-depth: 0
+
+      - if: steps.gate.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.gate.outputs.go == 'true'
+        name: Prepare the branch and dependencies
+        run: |
+          git config user.name "waytowalk-factory"
+          git config user.email "factory@users.noreply.github.com"
+          git checkout -b "factory/issue-$ISSUE"
+          npm ci
+
+      - if: steps.gate.outputs.go == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.FACTORY_TOKEN }}
+          prompt: |
+            Follow .github/factory/implement.md exactly.
+            Repository: ${{ github.repository }}. Ticket: #${{ env.ISSUE }}. Branch: factory/issue-${{ env.ISSUE }}.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 150
+            --allowedTools "Read,Glob,Grep,Edit,Write,MultiEdit,Bash(git:*),Bash(gh issue:*),Bash(gh pr:*),Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*)"
+
+      # The ticket is never left stuck in `in-progress` if the run dies.
+      - if: failure() && steps.gate.outputs.go == 'true'
+        name: Hand back to a human
+        run: |
+          gh issue edit "$ISSUE" --repo "${{ github.repository }}" --remove-label in-progress --add-label needs-human
+          gh issue comment "$ISSUE" --repo "${{ github.repository }}" --body "The implementer run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

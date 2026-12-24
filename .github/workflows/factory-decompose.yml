@@ -1,0 +1,39 @@
+name: Factory · Decompose
+
+# A human labels a spec issue `spec-approved` after the consensus discussion.
+# The run splits it into `proposed` tickets and never writes code.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+concurrency:
+  group: factory-decompose-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  decompose:
+    if: github.event.label.name == 'spec-approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.FACTORY_TOKEN }}
+          prompt: |
+            Follow .github/factory/decompose.md exactly.
+            Repository: ${{ github.repository }}. Spec issue: #${{ github.event.issue.number }}.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 60
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue:*),Bash(gh label:*)"
