@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 type PageHeaderProps = {
   /** Short uppercase line above the title, rendered with `.type-eyebrow`. */
   eyebrow?: React.ReactNode;
-  /** The page title. A short `<em>` phrase renders in Newsreader italic. */
+  /** The page title. A short `<em>` phrase leans (Recursive slant). */
   title: React.ReactNode;
   /** One or two sentences under the title, rendered with `.type-lead`. */
   lead?: React.ReactNode;

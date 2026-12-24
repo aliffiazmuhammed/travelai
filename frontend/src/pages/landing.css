@@ -107,24 +107,23 @@ body:has(.trail-home) {
   color: var(--walk-rust);
 }
 .trail-home :is(h1, h2) {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
+  font-variation-settings: "CASL" 1;
   color: inherit;
   font-weight: 800;
   font-size: clamp(4rem, 7.45vw, 7.75rem);
-  letter-spacing: -0.075em;
+  letter-spacing: -0.05em;
   line-height: 1.03;
   margin: 1.4rem 0 0;
 }
 .trail-home h1 em,
 .trail-home h2 em {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 480;
-  letter-spacing: -0.057em;
+  font-style: oblique 15deg;
+  letter-spacing: -0.05em;
   color: var(--green);
 }
 .trail-home h1 em {
-  font-size: 1.1em;
+  font-size: 0.98em;
   white-space: nowrap;
 }
 .trail-home h2 {

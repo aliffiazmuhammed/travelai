@@ -350,7 +350,7 @@ export function Journeys({
                   <span className="block text-sm text-muted-foreground">
                     {detail}
                   </span>
-                  <span className="mt-1 block font-display text-2xl group-hover:underline">
+                  <span className="mt-1 block font-display text-2xl font-bold tracking-tight group-hover:underline">
                     {title}
                   </span>
                 </button>

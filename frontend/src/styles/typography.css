@@ -1,7 +1,8 @@
 /*
  * C-23 / D-13 — the typography contract.
  *
- * Manrope carries UI and body copy; Newsreader carries display headings. The
+ * Manrope carries UI and body copy; Recursive (Casual axis on) carries display
+ * headings: page titles, section titles and card titles. The
  * families live here and only here: `tailwind.config.ts` points `font-sans` and
  * `font-display` at these variables, and no component may set its own family.
  *
@@ -11,7 +12,7 @@
  */
 :root {
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader Variable", Georgia, ui-serif, serif;
+  --font-display: "Recursive Variable", ui-rounded, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 }
 
@@ -37,33 +38,43 @@
   --type-eyebrow-tracking: 0.16em;
 }
 
+/* Recursive is drawn as a brush-like casual face only with its CASL axis at 1.
+   Every display-family surface turns it on; Manrope has no such axis and
+   ignores the setting. */
+.font-display,
+.type-page-title,
+.type-section-title,
+.type-card-title {
+  font-variation-settings: "CASL" 1;
+}
+
 @layer components {
   .type-page-title {
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     font-size: var(--walk-title);
     font-weight: 800;
-    line-height: 1.08;
-    letter-spacing: -0.055em;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
     overflow-wrap: break-word;
   }
+  /* The emphasised phrase leans: Recursive slant axis, same weight. */
   .type-page-title em {
-    font-family: var(--font-display);
-    font-weight: 480;
+    font-style: oblique 15deg;
     color: var(--walk-green);
   }
   .type-section-title {
     font-family: var(--font-display);
     font-size: 1.5rem;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.2;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
   .type-card-title {
     font-family: var(--font-display);
     font-size: 1.25rem;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.25;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
   .type-subhead {
     font-family: var(--font-sans);
