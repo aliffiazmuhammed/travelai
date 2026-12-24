@@ -2,12 +2,9 @@
 
 :root {
   --walk-ink: #112f2a;
-  --walk-green: #17604f;
   --walk-paper: #fbf9f1;
-  --walk-rust: #96401c;
   --walk-width: 80rem;
   --walk-gutter: clamp(1.25rem, 5vw, 5rem);
-  --walk-title: clamp(2.35rem, 5vw, 4.5rem);
   --walk-section: clamp(3rem, 5vw, 5rem);
   --walk-action: 3.125rem;
   --walk-radius: 1.5rem;
@@ -53,15 +50,7 @@ body:has(.partner-nav),
 body:has(.partner-nav) {
   overflow-x: clip;
 }
-.partner-nav ~ main :is(h1, .partner-banner h1),
-.partner-welcome h2 {
-  color: hsl(var(--foreground));
-  font-family: var(--font-sans);
-  line-height: 1.08;
-  letter-spacing: -0.055em;
-  font-weight: 800;
-}
-.partner-nav ~ main :is(h1, h2) em,
+.partner-nav ~ main h2 em,
 .partner-welcome em {
   font-family: var(--font-display);
   font-weight: 480;
@@ -99,17 +88,8 @@ body:has(.partner-nav) {
   padding: 0 5%;
 }
 .partner-banner h1,
-.partner-discovery h1,
-.partner-welcome h2 {
-  font-size: var(--walk-title);
+.partner-discovery h1 {
   margin-top: 0.9rem;
-}
-.partner-kicker {
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: var(--walk-rust);
 }
 .partner-discovery > div:first-child {
   flex: 1;
@@ -174,13 +154,13 @@ body:has(.partner-nav) {
 .partner-welcome .trail-art {
   width: min(90%, 52svh);
 }
+/* The sign-in scene panel is half the viewport, so its display line scales
+   with the panel rather than with the page title. */
 .partner-welcome h2 {
   font-size: clamp(2rem, 3.3vw, 4rem);
 }
 .dark
   :is(
-    .partner-kicker,
-    .partner-nav ~ main h1 em,
     .partner-welcome em,
     .partner-welcome .trail-art,
     .partner-discovery .trail-art,
@@ -204,7 +184,6 @@ body:has(.partner-nav) {
     width: min(32%, 138px);
   }
   .partner-discovery h1 {
-    font-size: clamp(1.95rem, 7vw, 3rem);
     width: 70%;
   }
   .partner-discovery h1 em {
@@ -221,8 +200,5 @@ body:has(.partner-nav) {
   }
   .partner-banner {
     padding: 0.8rem 0;
-  }
-  .partner-banner h1 {
-    font-size: clamp(2rem, 7vw, 3rem);
   }
 }

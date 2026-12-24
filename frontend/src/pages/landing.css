@@ -166,7 +166,6 @@ body:has(.trail-home) {
   position: absolute;
   bottom: 5%;
   color: #49605a;
-  font-size: 0.66rem;
 }
 .trail-next {
   color: var(--green);
