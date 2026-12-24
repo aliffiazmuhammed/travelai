@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '@/config';
+import { buildAccountDeletionRequestBody } from '@/lib/accountDeletion';
 import type {
   AccountBackupState,
   PasswordWrap,
@@ -526,10 +527,9 @@ class ApiClient {
     message: string;
     request: AccountDeletionRequest | null;
   }> {
-    const trimmed = reason?.trim();
     return this.request('/api/auth/account-deletion-request', {
       method: 'POST',
-      body: JSON.stringify(trimmed ? { reason: trimmed } : {}),
+      body: JSON.stringify(buildAccountDeletionRequestBody(reason)),
     });
   }
 

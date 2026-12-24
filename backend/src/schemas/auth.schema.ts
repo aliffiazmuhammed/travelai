@@ -52,7 +52,7 @@ export const resetPasswordSchema = z.object({
  */
 export const accountDeletionRequestSchema = z.object({
   confirm: z
-    .boolean()
+    .boolean({ error: 'Confirm that you want to request account deletion.' })
     .refine((value) => value === true, 'Confirm that you want to request account deletion.'),
   reason: z
     .string()

@@ -262,10 +262,14 @@ function AccountSettings() {
       setDeletionReason("");
       toast.success(result.message || "Your request is in.");
     } catch (error) {
-      setDeletionError(
+      // Keep the dialog open with the server's reason, and toast it too so the
+      // failure is visible even if the dialog is dismissed.
+      const message =
         (error instanceof Error && error.message) ||
-          "We couldn't record that request. Please try again.",
-      );
+        "We couldn't record that request. Please try again.";
+      setDeletionOpen(true);
+      setDeletionError(message);
+      toast.error(message);
     } finally {
       setDeletionBusy(false);
     }
