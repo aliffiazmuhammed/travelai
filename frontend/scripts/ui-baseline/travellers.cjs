@@ -198,12 +198,87 @@ async function run(base) {
         failures.push([path, "homepage API requests", requests]);
       console.log("checked", path, failures.length);
     }
+    await freshPublish(browser, base, failures);
     console.log(JSON.stringify(failures));
     assert.equal(failures.length, 0);
   } finally {
     await browser.close();
   }
 }
+// Issue #34: a brand-new account goes from /fellowships/new to a published
+// invitation in one flow, choosing its traveller handle on the review step.
+async function freshPublish(browser, base, failures) {
+  const ctx = await browser.newContext({
+    reducedMotion: "reduce",
+    serviceWorkers: "block",
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(9000);
+  page.on("pageerror", (e) => failures.push(["fresh publish", e.message]));
+  const fresh = { ...user, handle: undefined };
+  const saved = [];
+  await ctx.route("**/*", (r) => {
+    const req = r.request(),
+      u = new URL(req.url()),
+      p = u.pathname;
+    if (!p.startsWith("/api/"))
+      return u.origin === base ? r.continue() : r.abort();
+    if (p === "/api/auth/csrf") return r.fulfill({ json: { csrfToken: "t" } });
+    if (p === "/api/auth/me") return r.fulfill({ json: { user: fresh } });
+    if (p === "/api/auth/profile/handle-available") {
+      const handle = u.searchParams.get("handle");
+      return r.fulfill({
+        json: { success: true, handle, available: handle !== "anya", reason: handle === "anya" ? "taken" : undefined },
+      });
+    }
+    if (p === "/api/auth/profile" && req.method() === "PATCH") {
+      fresh.handle = req.postDataJSON().handle;
+      saved.push(fresh.handle);
+      return r.fulfill({ json: { success: true, user: fresh } });
+    }
+    if (p === "/api/fellowships" && req.method() === "POST")
+      return r.fulfill({ json: { id: trip._id, rev: 1 } });
+    if (p.endsWith("/recruitment"))
+      return fresh.handle
+        ? r.fulfill({ json: { recruitment: "open", rev: 2 } })
+        : r.fulfill({
+            status: 400,
+            json: { message: "Choose a traveller handle in your profile first.", code: "HANDLE_REQUIRED" },
+          });
+    return r.fulfill({ json: fixture(p) });
+  });
+  try {
+    await page.goto(base + "/fellowships/new");
+    await page.getByLabel("Journey title").fill("Coffee and trails");
+    await page.getByLabel("Destination or activity").fill("Coorg");
+    await page.getByLabel("Your invitation").fill("A weekend on the trails.");
+    await page.getByRole("button", { name: "Choose your group" }).click();
+    await page.getByRole("button", { name: "Review invitation" }).click();
+    const field = page.getByLabel("Choose your traveller handle");
+    await field.waitFor();
+    // Publishing without a handle is stopped on the page, with focus on the field.
+    await page.getByRole("button", { name: "Publish invitation" }).click();
+    await page.getByRole("alert").filter({ hasText: "Choose a handle to publish." }).waitFor();
+    assert(await field.evaluate((el) => el === document.activeElement), "handle focus");
+    await field.fill("anya");
+    await page.getByText("That handle is already taken.").waitFor();
+    await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    const violations = await page.evaluate(async () =>
+      (await window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } }))
+        .violations.map((v) => v.id + " " + v.nodes.map((n) => n.target.join(" ")).join(", ")),
+    );
+    for (const v of violations) failures.push(["fresh publish", v]);
+    await field.fill("@Anya_Walks");
+    await page.getByText("That handle is available.").waitFor();
+    await page.getByRole("button", { name: "Publish invitation" }).click();
+    await page.waitForURL(base + "/fellowships/" + trip._id);
+    assert.deepEqual(saved, ["anya_walks"]);
+    console.log("checked fresh-account publish", failures.length);
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function previewBuild() {
   const { preview } = await import("vite");
   const server = await preview({

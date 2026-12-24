@@ -18,6 +18,15 @@ import {
   type IdeaSession,
 } from "@/lib/fellowshipDraft";
 import { api } from "@/services/api";
+import { PublishHandleField } from "@/components/fellowship/PublishHandleField";
+import { useHandleAvailability } from "@/hooks/useHandleAvailability";
+import {
+  handleProblem,
+  handleReturnState,
+  isHandleRequired,
+  normalizeHandle,
+  publishFailure,
+} from "@/lib/travellerHandle";
 import type { Trip } from "@/types/trip";
 
 export default function FellowshipDraft() {
@@ -95,13 +104,25 @@ function IdeaEditor({
   trip?: Trip;
 }) {
   const client = useQueryClient();
-  const [recovery, setRecovery] = useState("");
+  const { user, updateProfile } = useAuth();
+  const [recovery, setRecovery] = useState<{
+    id: string;
+    message: string;
+    needsHandle: boolean;
+  } | null>(null);
   const canPublish =
     !!owner &&
     recruitment &&
     !trip?.cancelledAt &&
     trip?.status !== "ongoing" &&
     trip?.status !== "completed";
+  const needsHandle = canPublish && !user?.handle;
+  const [handle, setHandle] = useState("");
+  const [handleError, setHandleError] = useState("");
+  const handleInput = useRef<HTMLInputElement>(null);
+  const recoveryHeading = useRef<HTMLHeadingElement>(null);
+  const chosenHandle = normalizeHandle(handle);
+  const handleCheck = useHandleAvailability(needsHandle ? chosenHandle : "");
   const navigate = useNavigate();
   const location = useLocation();
   const key = owner ? `fellowship:${owner}:${trip?._id ?? "new"}` : guestKey;
@@ -138,6 +159,14 @@ function IdeaEditor({
   useEffect(() => {
     heading.current?.focus();
   }, [step]);
+  useEffect(() => {
+    if (recovery) recoveryHeading.current?.focus();
+  }, [recovery]);
+
+  function failHandle(message: string) {
+    setHandleError(message);
+    requestAnimationFrame(() => handleInput.current?.focus());
+  }
 
   function field(name: keyof IdeaForm) {
     return {
@@ -180,6 +209,20 @@ function IdeaEditor({
         });
         return;
       }
+      if (publish && needsHandle) {
+        const problem = handleProblem(chosenHandle, handleCheck.result);
+        if (problem) return failHandle(problem);
+        busy.current = true;
+        setSaving(true);
+        try {
+          await updateProfile({ handle: chosenHandle });
+        } catch (err) {
+          return failHandle(
+            (err instanceof Error && err.message) ||
+              "We couldn’t save your handle. Please try again.",
+          );
+        }
+      }
       busy.current = true;
       setSaving(true);
       if (trip && !session.baseRev)
@@ -208,8 +251,12 @@ function IdeaEditor({
             void client.invalidateQueries({ queryKey: [name] });
           }
           navigate("/fellowships/" + saved.id, { replace: true });
-        } catch {
-          setRecovery(saved.id);
+        } catch (err) {
+          setRecovery({
+            id: saved.id,
+            message: publishFailure(err),
+            needsHandle: isHandleRequired(err),
+          });
         }
         return;
       }
@@ -229,16 +276,31 @@ function IdeaEditor({
   if (recovery)
     return (
       <section className="mx-auto max-w-lg space-y-5">
-        <h1 className="font-display text-3xl">Your journey was saved</h1>
+        <h1
+          ref={recoveryHeading}
+          tabIndex={-1}
+          className="font-display text-3xl outline-none"
+        >
+          Your journey was saved
+        </h1>
         <p role="alert">
-          We couldn’t confirm publication. Check the invitation in My journeys
-          before trying again.
+          {recovery.message}
+          {recovery.needsHandle && " Then publish from My journeys."}
         </p>
-        <Button asChild>
-          <Link to="/dashboard" state={{ ideaId: recovery }} replace>
-            Check invitation
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          {recovery.needsHandle && (
+            <Button asChild>
+              <Link to="/profile" state={handleReturnState(recovery.id)}>
+                Choose your handle
+              </Link>
+            </Button>
+          )}
+          <Button asChild variant={recovery.needsHandle ? "outline" : "default"}>
+            <Link to="/dashboard" state={{ ideaId: recovery.id }} replace>
+              Check invitation
+            </Link>
+          </Button>
+        </div>
       </section>
     );
 
@@ -328,6 +390,20 @@ function IdeaEditor({
                   ? "Save your idea in My journeys. Publishing is currently unavailable."
                   : "Publishing lets anyone see your handle, invitation, preferences and group size. Leave out contact details and exact meeting points."}
             </p>
+            {needsHandle && (
+              <PublishHandleField
+                ref={handleInput}
+                value={handle}
+                onChange={(value) => {
+                  setHandle(value);
+                  setHandleError("");
+                }}
+                checking={handleCheck.busy}
+                availability={handleCheck.result}
+                error={handleError}
+                disabled={saving}
+              />
+            )}
             {canPublish && trip?.recruitment === "paused" && (
               <p className="text-sm">
                 Publishing again closes pending introductions.

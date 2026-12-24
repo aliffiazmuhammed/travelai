@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "@/services/api";
 import type { Trip } from "@/types/trip";
 import { Button } from "@/components/ui/button";
+import { handleReturnState, isHandleRequired } from "@/lib/travellerHandle";
 
 export function RecruitmentControls({ trip, enabled, onChange }: {
   trip: Trip;
@@ -13,6 +14,7 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needsHandle, setNeedsHandle] = useState(false);
   const client = useQueryClient();
   const expired = useInvitationExpired(trip);
   const paused = trip.recruitment === "paused";
@@ -34,12 +36,14 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
     if (action === "close" && !window.confirm("Close this invitation and end pending requests? Members keep access to the trip.")) return;
     setBusy(true);
     setError("");
+    setNeedsHandle(false);
     try {
       onChange(await api.setRecruitment(trip._id, trip.rev, action));
       for (const key of ["host-introductions", "fellowships", "invitation"]) {
         void client.invalidateQueries({ queryKey: [key] });
       }
     } catch (e) {
+      setNeedsHandle(isHandleRequired(e));
       setError(e instanceof Error ? e.message : "Could not change publication. Try again.");
     } finally {
       setBusy(false);
@@ -74,6 +78,7 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
       {open && <Button variant="outline" onClick={() => change("pause")}>Pause invitation</Button>}
       {(open || paused) && <Button variant="outline" onClick={() => change("close")}>Close invitation</Button>}
     </fieldset>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{error}{needsHandle && <> <Link className="underline" to="/profile"
+      state={handleReturnState(trip._id)}>Choose your handle</Link></>}</p>}
   </div>;
 }
