@@ -34,11 +34,16 @@ const EMERALD: [number, number, number] = [5, 120, 100];
 const rs = (n: number) =>
   `Rs. ${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
+/** jsPDF text() chokes on rare control chars (U+0000–U+001F and U+007F). */
+const isControlChar = (ch: string) => {
+  const code = ch.charCodeAt(0);
+  return code <= 0x1f || code === 0x7f;
+};
+
 const clean = (s: string) =>
-  String(s ?? "")
-    .replace(/₹/g, "Rs.")
-    // jsPDF text() chokes on rare control chars
-    .replace(/[\u0000-\u001F\u007F]/g, "");
+  Array.from(String(s ?? "").replace(/₹/g, "Rs."))
+    .filter((ch) => !isControlChar(ch))
+    .join("");
 
 interface Ctx {
   doc: jsPDF;
@@ -277,7 +282,7 @@ function drawDay(ctx: Ctx, day: ItineraryData["day_by_day_itinerary"][number]) {
     if (loc || (cost != null && cost > 0)) blockH += 5;
     const estDesc =
       desc
-        ? (doc as any).splitTextToSize(clean(desc), CONTENT_W - 6, {}).length * 4.2
+        ? (doc.splitTextToSize(clean(desc), CONTENT_W - 6, {}) as string[]).length * 4.2
         : 0;
     blockH += estDesc;
 
@@ -353,7 +358,7 @@ function drawDay(ctx: Ctx, day: ItineraryData["day_by_day_itinerary"][number]) {
     ].filter(Boolean) as [string, string][];
 
     const tipLines = proTip
-      ? ((doc as any).splitTextToSize(clean(proTip), CONTENT_W - 16, {}).length as number)
+      ? (doc.splitTextToSize(clean(proTip), CONTENT_W - 16, {}) as string[]).length
       : 0;
     const boxH = rows.length * 6.5 + (tipLines ? tipLines * 4.4 + 7 : 5);
     ensureSpace(ctx, boxH + 6);

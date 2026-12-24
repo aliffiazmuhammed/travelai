@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import type { Trip } from "@/types/trip";
+import { errorMessage } from "@/lib/errorMessage";
 
 const PLAN_PATH = "/plan";
 
@@ -52,11 +53,13 @@ const SharedTrip: React.FC = () => {
         setError(null);
         const data = await api.getSharedTrip(shareId);
         setTrip(data);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load shared trip:", err);
         setError(
-          err.message ||
+          errorMessage(
+            err,
             "This shared itinerary could not be found or may have been revoked by the author."
+          )
         );
       } finally {
         setLoading(false);

@@ -35,6 +35,7 @@ import { useAuth } from "@/context/UserContext";
 import { avatarSrc, initialsFor } from "@/lib/avatar";
 import type { ItineraryData } from "@/types/trip";
 import type { TripPublicationSnapshot, TripPublicationState } from "@/types/gallery";
+import { errorMessage } from "@/lib/errorMessage";
 
 interface ShareExportModalProps {
   isOpen: boolean;
@@ -264,13 +265,15 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
           ? "Public gallery listing saved."
           : "Trip removed from the gallery."
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to update gallery publication:", err);
       setPublishError(
-        err?.message ||
-          (nextPublished
+        errorMessage(
+          err,
+          nextPublished
             ? "We could not publish this trip. Please try again."
-            : "We could not unpublish this trip. Please try again.")
+            : "We could not unpublish this trip. Please try again."
+        )
       );
     } finally {
       setPublishBusy(false);
@@ -309,9 +312,9 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
       onShareIdChange?.(undefined);
       setConfirmRevokeOpen(false);
       toast.success("Public link revoked — old URLs no longer work.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to revoke share link:", err);
-      toast.error(err.message || "Failed to revoke the public link.");
+      toast.error(errorMessage(err, "Failed to revoke the public link."));
     } finally {
       setRevokingShare(false);
     }
@@ -328,9 +331,9 @@ export const ShareExportModal: React.FC<ShareExportModalProps> = ({
       setShareId(res.shareId);
       onShareIdChange?.(res.shareId);
       toast.success("Shareable link generated successfully!");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to generate share link:", err);
-      toast.error(err.message || "Failed to generate link.");
+      toast.error(errorMessage(err, "Failed to generate link."));
     } finally {
       setLoadingShare(false);
     }

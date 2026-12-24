@@ -215,6 +215,21 @@ function auditQueryString(params: PlatformAuditQuery): string {
  * Milestone 6 uses `code === 'REV_CONFLICT'` for the optimistic-concurrency
  * flow (`docs/roadmap-milestone-6-collaboration.md` §3.6).
  */
+/** Fields any failed JSON response may carry; each is checked before use. */
+interface ApiErrorBody {
+  details?: unknown;
+  error?: unknown;
+  message?: unknown;
+  code?: unknown;
+  currentRev?: unknown;
+}
+
+/** The parts of a trip-shaped payload that rev tracking reads. */
+interface RevShape {
+  _id?: unknown;
+  rev?: unknown;
+}
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -273,15 +288,17 @@ class ApiClient {
   private tripRevs = new Map<string, number>();
 
   /** Records a fresher rev from any trip-shaped payload (`_id` + `rev`). */
-  private noteRev(payload: any): void {
+  private noteRev(payload: unknown): void {
     if (Array.isArray(payload)) {
       payload.forEach((item) => this.noteRev(item));
       return;
     }
-    const trip = payload?.trip;
-    const id = payload?._id ?? trip?._id;
+    if (typeof payload !== 'object' || payload === null) return;
+    const shape = payload as RevShape & { trip?: RevShape | null };
+    const trip = typeof shape.trip === 'object' && shape.trip !== null ? shape.trip : undefined;
+    const id = shape._id ?? trip?._id;
     const rev =
-      typeof payload?.rev === 'number' ? payload.rev : typeof trip?.rev === 'number' ? trip.rev : undefined;
+      typeof shape.rev === 'number' ? shape.rev : typeof trip?.rev === 'number' ? trip.rev : undefined;
     if (id && typeof rev === 'number') {
       this.tripRevs.set(String(id), rev);
     }
@@ -371,7 +388,7 @@ class ApiClient {
       );
     }
 
-    let data: any = {};
+    let data: unknown = {};
     try {
       data = await response.json();
     } catch {
@@ -388,11 +405,13 @@ class ApiClient {
     }
 
     if (!response.ok) {
-      const detailMsg = Array.isArray(data.details) && data.details.length > 0 ? data.details[0] : '';
+      const body: ApiErrorBody = typeof data === 'object' && data !== null ? (data as ApiErrorBody) : {};
+      const detailMsg =
+        Array.isArray(body.details) && typeof body.details[0] === 'string' ? body.details[0] : '';
       const message =
         detailMsg ||
-        data.error ||
-        data.message ||
+        (typeof body.error === 'string' ? body.error : '') ||
+        (typeof body.message === 'string' ? body.message : '') ||
         (response.status >= 500
           ? 'Something went wrong on our end. Please try again in a few moments.'
           : 'Request could not be completed. Please try again.');
@@ -401,7 +420,12 @@ class ApiClient {
       if (ApiClient.isCsrfRecovery(response.status, message)) {
         this.csrfToken = null;
       }
-      throw new ApiError(message, response.status, data?.code, data?.currentRev);
+      throw new ApiError(
+        message,
+        response.status,
+        typeof body.code === 'string' ? body.code : undefined,
+        typeof body.currentRev === 'number' ? body.currentRev : undefined
+      );
     }
 
     // E4: rev tracking. Every trip-shaped payload carries `rev`; remember the
@@ -411,7 +435,7 @@ class ApiClient {
       this.noteRev(data);
     }
 
-    return data;
+    return data as T;
   }
 
   /**
@@ -2421,18 +2445,16 @@ class ApiClient {
           'The connection closed before your itinerary was ready. Nothing was saved — please try again.'
         );
       }
-    } catch (err: any) {
-      if (aborted() || err?.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (aborted() || (err instanceof Error && err.name === 'AbortError')) return;
 
+      const message = err instanceof Error ? err.message : '';
       const isNetwork =
-        err.message &&
-        (err.message.includes('fetch') ||
-          err.message.includes('Network') ||
-          err.message.includes('connection'));
+        message.includes('fetch') || message.includes('Network') || message.includes('connection');
       callbacks.onError(
         isNetwork
           ? 'Connection interrupted while generating your itinerary. Please check your internet connection and try again.'
-          : err.message || 'Unable to complete itinerary generation. Please try again.'
+          : message || 'Unable to complete itinerary generation. Please try again.'
       );
     }
   }
@@ -2512,7 +2534,7 @@ class ApiClient {
 
   async updateTrip(
     id: string,
-    updates: { title?: string; status?: string; tripDetails?: any }
+    updates: { title?: string; status?: string; tripDetails?: ItineraryData }
   ): Promise<Trip> {
     return this.request(`/api/itinerary/${id}`, {
       method: 'PUT',
@@ -2918,11 +2940,7 @@ class ApiClient {
   async activateAgencyAccount(
     token: string,
     payload: { password: string; name?: string }
-  ): Promise<{
-    success: boolean;
-    user: any;
-    agency: any;
-  }> {
+  ): Promise<AgencyAuthSession> {
     return this.request(
       `/api/agency/auth/activate/${encodeURIComponent(token.trim())}`,
       {

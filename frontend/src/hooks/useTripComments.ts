@@ -3,6 +3,7 @@ import { api } from '@/services/api';
 import type { TripComment, TripDecision, TripPoll } from '@/types';
 import { appFeatures } from '@/hooks/useTripEvents';
 import type { CommentFrame, DecisionFrame, PollFrame, TypingFrame } from '@/hooks/useTripEvents';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * Trip comments state (Milestone 6 §19.7 / §20, sprint F6b).
@@ -415,8 +416,8 @@ export function useTripComments(
       try {
         const result = await api.getTripDecisions(tripId);
         if (alive) setState((prev) => ({ ...prev, decisions: result.decisions || [] }));
-      } catch (err: any) {
-        console.error('decisions: initial load failed', err?.message || err);
+      } catch (err: unknown) {
+        console.error('decisions: initial load failed', errorMessage(err, String(err)));
       }
     })();
     return () => {
@@ -485,8 +486,8 @@ export function useTripComments(
       try {
         const result = await api.getTripPolls(tripId);
         if (alive) setState((prev) => ({ ...prev, polls: result.polls || [] }));
-      } catch (err: any) {
-        console.error('polls: initial load failed', err?.message || err);
+      } catch (err: unknown) {
+        console.error('polls: initial load failed', errorMessage(err, String(err)));
       }
     })();
     return () => {
@@ -570,10 +571,10 @@ export function useTripComments(
           nextCursor: result.nextCursor ?? null,
           status: 'ready',
         }));
-      } catch (err: any) {
+      } catch (err: unknown) {
         bootstrapped.current = false; // allow a retry on the next tab open
         setState((prev) => ({ ...prev, status: 'error' }));
-        console.error('comments: initial load failed', err?.message || err);
+        console.error('comments: initial load failed', errorMessage(err, String(err)));
       }
     })();
   }, [tripId]);
@@ -598,9 +599,9 @@ export function useTripComments(
           loadingEarlier: false,
         };
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setState((prev) => ({ ...prev, loadingEarlier: false }));
-      console.error('comments: load-earlier failed', err?.message || err);
+      console.error('comments: load-earlier failed', errorMessage(err, String(err)));
     } finally {
       loadingEarlierRef.current = false;
     }

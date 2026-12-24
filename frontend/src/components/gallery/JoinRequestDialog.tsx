@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, UserPlus } from "lucide-react";
 import { avatarSrc, initialsFor } from "@/lib/avatar";
 import type { GalleryTrip, TripJoinRequest } from "@/types/gallery";
+import { errorMessage } from "@/lib/errorMessage";
 
 interface JoinRequestDialogProps {
   open: boolean;
@@ -56,9 +57,9 @@ export const JoinRequestDialog: React.FC<JoinRequestDialogProps> = ({
       toast.success("Request sent — the owner will see it in their trip.");
       onSubmitted(result.request);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
-        err?.message || "That request could not be sent. Please try again."
+        errorMessage(err, "That request could not be sent. Please try again.")
       );
     } finally {
       setSending(false);
