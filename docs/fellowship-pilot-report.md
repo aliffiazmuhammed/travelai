@@ -47,6 +47,8 @@ All 9 checks exited `0` (see [fellowship-regression-matrix.md](fellowship-regres
 - **Pilot window:** TBD
 - **Rollback owner:** TBD
 
+**How to fill in the funnel rows:** run the [pilot funnel report](fellowship-metrics.md#pilot-funnel-report-41) for the pilot window, for example `npm run metrics:fellowship --workspace=backend -- --from=<start> --to=<end>`, or call `GET /api/admin/fellowship-metrics?from=<start>&to=<end>` as a platform admin. It gives matched searches, introductions answered within 48h and two-way conversations within 72h against the PRD targets. "Groups confirming a next step" is not recorded as an event; take it from manual follow-up. No pilot results have been recorded yet.
+
 | Signal | Result | Interpretation |
 |---|---|---|
 | Useful discovery (`matched` / total excluding outages) | TBD | Low = missing supply (recruit hosts before tuning ranking) |
