@@ -728,7 +728,7 @@ export const MyTripsView: React.FC<MyTripsViewProps> = ({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
+              <h2 className="type-section-title text-foreground">
                 Recently deleted
               </h2>
               <Badge variant="outline" className="text-xs">
@@ -991,7 +991,7 @@ export const MyTripsView: React.FC<MyTripsViewProps> = ({
                 {trips.length} Agency Trips
               </Badge>
             </div>
-            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="type-section-title mt-1 text-foreground">
               {heading ?? "Agency trips"}
             </h2>
           </div>
@@ -1432,7 +1432,7 @@ export const MyTripsView: React.FC<MyTripsViewProps> = ({
         <section className="space-y-3 pt-2">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" aria-hidden="true" />
-            <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
+            <h2 className="type-section-title text-foreground">
               Shared with me
             </h2>
             <Badge variant="outline" className="text-xs">

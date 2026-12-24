@@ -42,10 +42,10 @@ export function WorkspaceHeader({
         My journeys
       </Link>
       <div>
-        <p className="partner-kicker break-words">
+        <p className="type-eyebrow break-words">
           {trip.fellowship?.destination}
         </p>
-        <h1 className="mt-2 break-words font-display text-3xl sm:text-4xl">
+        <h1 className="type-page-title mt-3 text-foreground">
           {trip.title || trip.tripDetails?.trip_title || "Your fellowship"}
         </h1>
       </div>

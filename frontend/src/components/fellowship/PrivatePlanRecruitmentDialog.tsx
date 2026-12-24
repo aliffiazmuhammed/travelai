@@ -125,7 +125,7 @@ export function PrivatePlanRecruitmentDialog({
     <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">
+          <DialogTitle className="font-display text-2xl font-bold tracking-tight">
             Invite fellow travellers to this plan
           </DialogTitle>
           <DialogDescription>

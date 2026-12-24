@@ -1,7 +1,8 @@
 /*
  * C-23 / D-13 — the typography contract.
  *
- * Manrope carries UI and body copy; Newsreader carries display headings. The
+ * Manrope carries UI and body copy; Recursive (Casual axis on) carries display
+ * headings: page titles, section titles and card titles. The
  * families live here and only here: `tailwind.config.ts` points `font-sans` and
  * `font-display` at these variables, and no component may set its own family.
  *
@@ -11,6 +12,115 @@
  */
 :root {
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader Variable", Georgia, ui-serif, serif;
+  --font-display: "Recursive Variable", ui-rounded, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+/*
+ * Type roles. Pages pick a role, not a size: headings use these classes (or
+ * `components/layout/PageHeader`) instead of hand-written `font-display
+ * text-3xl` stacks. `npm run ui:check` fails on an h1/h2 that carries
+ * `font-display` or a raw `text-xl`…`text-7xl` size in traveller UI.
+ *
+ * They live in Tailwind's components layer, so a utility on the same element
+ * (colour, margin, `text-center`) still wins, and the base heading reset does
+ * not.
+ */
+:root {
+  --walk-green: #17604f;
+  --walk-rust: #96401c;
+  /* Traveller page title. Below 760px the compact step keeps long titles to
+     two lines beside the trail art. */
+  --walk-title: clamp(2.35rem, 5vw, 4.5rem);
+  --walk-title-compact: clamp(2rem, 7vw, 3rem);
+  --walk-title-card: clamp(1.75rem, 3vw, 2.25rem);
+  --type-eyebrow-size: 0.72rem;
+  --type-eyebrow-tracking: 0.16em;
+}
+
+/* Recursive is drawn as a brush-like casual face only with its CASL axis at 1.
+   Every display-family surface turns it on; Manrope has no such axis and
+   ignores the setting. */
+.font-display,
+.type-page-title,
+.type-section-title,
+.type-card-title {
+  font-variation-settings: "CASL" 1;
+}
+
+@layer components {
+  .type-page-title {
+    font-family: var(--font-display);
+    font-size: var(--walk-title);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    overflow-wrap: break-word;
+  }
+  /* The emphasised phrase leans: Recursive slant axis, same weight. */
+  .type-page-title em {
+    font-style: oblique 15deg;
+    color: var(--walk-green);
+  }
+  .type-section-title {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .type-card-title {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .type-subhead {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+  .type-eyebrow {
+    font-family: var(--font-sans);
+    font-size: var(--type-eyebrow-size);
+    font-weight: 800;
+    line-height: 1rem;
+    text-transform: uppercase;
+    letter-spacing: var(--type-eyebrow-tracking);
+    color: var(--walk-rust);
+  }
+  .type-lead {
+    font-size: 1rem;
+    line-height: 1.625;
+  }
+  .type-body {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .type-meta {
+    font-size: 0.75rem;
+    line-height: 1.1rem;
+  }
+  .dark .type-page-title em,
+  .dark .type-eyebrow {
+    color: #ffcb9b;
+  }
+  @media (max-width: 760px) {
+    .type-page-title {
+      font-size: var(--walk-title-compact);
+    }
+  }
+  @media (max-width: 639px) {
+    .type-section-title {
+      font-size: 1.25rem;
+    }
+  }
+  /* A page title inside a narrow card (sign-in, password reset) keeps the
+     page-title voice at a size the card can hold on one or two lines. */
+  .type-page-title.type-page-title--card {
+    font-size: var(--walk-title-card);
+  }
 }

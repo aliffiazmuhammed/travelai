@@ -42,18 +42,37 @@ Light input outlines use 145 14% 75%. Pair primary and status backgrounds with t
 
 ## Typography
 
-[Typography variables](../frontend/src/styles/typography.css) map to Tailwind families. [App entry](../frontend/src/main.tsx) loads local variable fonts. The traveller stylesheet adds Newsreader optical-size italic. Keep the logo as artwork.
+[Typography variables](../frontend/src/styles/typography.css) map to Tailwind families. [App entry](../frontend/src/main.tsx) loads local variable fonts. Recursive loads with its weight, Casual and slant axes (`@fontsource-variable/recursive/standard.css`). Keep the logo as artwork.
 
 | Role | Treatment |
 | --- | --- |
 | UI and body | Manrope Variable, ui-sans-serif, system-ui, sans-serif. Use 14–16 px for forms and reading, 12 px for supporting metadata. |
-| Display | Newsreader Variable, Georgia, ui-serif, serif. Use for editorial headings and selected card titles around 20–24 px. |
-| Homepage hero | Manrope with italic emphasis. Size `clamp(4rem, 7.45vw, 7.75rem)`, changing to `clamp(3.2rem, 14vw, 5rem)` at 760 px and below. Emphasis scales to 1.1em. |
+| Display | Recursive Variable with `"CASL" 1` (brush-drawn casual), ui-rounded, system-ui, sans-serif. Page titles, section titles and card titles. Any element using `font-display` gets the Casual axis automatically; give it a weight of 600 or more. |
+| Homepage hero | Recursive Casual 800, tracking −0.05em, with slanted (15°) emphasis. Size `clamp(4rem, 7.45vw, 7.75rem)`, changing to `clamp(3.2rem, 14vw, 5rem)` at 760 px and below. Emphasis scales to 0.98em. |
 | Homepage introduction | `clamp(1rem, 1.32vw, 1.23rem)`. Eyebrows use 0.72rem, weight 800, uppercase and 0.16em tracking. |
-| Traveller page title | `--walk-title` uses `clamp(2.35rem, 5vw, 4.5rem)`. Manrope 800, line height 1.08, tracking −0.055em. A short green phrase can use Newsreader italic 480. |
+| Traveller page title | `--walk-title` uses `clamp(2.35rem, 5vw, 4.5rem)`, stepping to `--walk-title-compact` (`clamp(2rem, 7vw, 3rem)`) at 760 px and below. Recursive Casual 800, line height 1.05, tracking −0.035em. A short green phrase leans 15° (Recursive slant axis). |
 | Technical text | `--font-mono` uses the system monospace stack. Reserve for codes and technical values. |
 
 Use sentence case. Allow long names, currencies and translated labels to wrap. Keep body copy short enough to scan, with full details available when needed.
+
+### Type roles
+
+Pick a role, not a size. The [role classes](../frontend/src/styles/typography.css) sit in Tailwind's components layer, so colour, margin and alignment utilities still apply on top.
+
+| Class | Use | Treatment |
+| --- | --- | --- |
+| `type-page-title` | The one h1 on a traveller page, including auth and error pages | Page-title row above; `em` gives the slanted phrase. Add `type-page-title--card` (`--walk-title-card`, `clamp(1.75rem, 3vw, 2.25rem)`) when the title sits inside a narrow card, such as sign-in and password reset |
+| `type-section-title` | Major sections of a page, and titles of state cards (not found, unavailable) | Recursive Casual 700, 1.5rem (1.25rem below 640 px), line height 1.2, tracking −0.02em |
+| `type-card-title` | Titles of cards and panels inside a section | Recursive Casual 700, 1.25rem |
+| `type-subhead` | A Manrope label that heads a figure or small group | Manrope 700, 1rem |
+| `type-eyebrow` | Short uppercase line above a title | 0.72rem, 800, uppercase, 0.16em tracking, rust (peach in dark) |
+| `type-lead` / `type-body` / `type-meta` | Intro paragraph / reading copy / supporting metadata | 16 px / 14 px / 12 px |
+
+`text-overline` shares the eyebrow's size and tracking for small uppercase labels such as table headers; weight and colour stay with the caller. Use the shadcn `Label` and `Button` sizes as they are, without text-size or weight overrides.
+
+[PageHeader](../frontend/src/components/layout/PageHeader.tsx) renders eyebrow, title, lead and actions with these roles. Its ref reaches the heading, so a page can move focus there after a step change. Use the role classes directly when a header layout is bespoke (auth cards, the trip hero). Admin and agency consoles and the homepage keep their own type.
+
+`npm run ui:check` fails when an h1 or h2 in traveller UI sets `font-display` or a raw `text-xl`…`text-7xl` size instead of a role.
 
 ## Layout and components
 

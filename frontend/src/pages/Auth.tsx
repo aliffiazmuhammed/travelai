@@ -219,7 +219,7 @@ const Auth = () => {
             <img src="/brand/waytowalk-logo-name.svg" alt="waytowalk" width="160" />
           </Link>
           <Trail compact />
-          <h2>Every trail starts <em>together.</em></h2>
+          <h2 className="type-page-title">Every trail starts <em>together.</em></h2>
           <p>Meet travel partners, share an idea and make a plan.</p>
         </aside>
       )}
@@ -267,7 +267,7 @@ const Auth = () => {
             </div>
 
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-card-foreground sm:text-3xl">
+              <h1 className="type-page-title type-page-title--card text-card-foreground">
                 {isLogin ? "Welcome back" : "Create your account"}
               </h1>
               <CardDescription className="mx-auto max-w-xs text-sm leading-relaxed">
@@ -420,7 +420,7 @@ const Auth = () => {
                           rel="noopener noreferrer"
                           className="rounded-sm font-semibold text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
-                          Terms of Service
+                          Terms of service
                         </Link>{" "}
                         and{" "}
                         <Link
@@ -429,7 +429,7 @@ const Auth = () => {
                           rel="noopener noreferrer"
                           className="rounded-sm font-semibold text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
-                          Privacy Policy
+                          Privacy policy
                         </Link>
                         .
                       </p>
@@ -460,7 +460,7 @@ const Auth = () => {
                   type="submit"
                   variant="hero"
                   size="lg"
-                  className="mt-1 w-full rounded-xl font-semibold"
+                  className="mt-1 w-full rounded-xl"
                   disabled={loading}
                 >
                   {loading ? (

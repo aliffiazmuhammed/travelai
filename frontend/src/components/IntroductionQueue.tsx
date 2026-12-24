@@ -48,7 +48,7 @@ export function IntroductionQueue({ trip, enabled, onDecision }: {
 
   return <section className="space-y-4 rounded-xl bg-muted/40 p-4" aria-label="Introductions">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-display text-xl font-semibold">Introductions</h2>
+      <h2 className="type-section-title">Introductions</h2>
       <span className="text-sm">{count} of {capacity} travellers</span>
     </div>
     {notice && <p role="status">{notice}</p>}

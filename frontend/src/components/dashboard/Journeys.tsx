@@ -273,8 +273,8 @@ export function Journeys({
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="partner-banner">
         <div>
-          <p className="partner-kicker">Your travel space</p>
-          <h1>
+          <p className="type-eyebrow">Your travel space</p>
+          <h1 className="type-page-title">
             My <em>journeys</em>
           </h1>
         </div>
@@ -350,7 +350,7 @@ export function Journeys({
                   <span className="block text-sm text-muted-foreground">
                     {detail}
                   </span>
-                  <span className="mt-1 block font-display text-2xl group-hover:underline">
+                  <span className="mt-1 block font-display text-2xl font-bold tracking-tight group-hover:underline">
                     {title}
                   </span>
                 </button>

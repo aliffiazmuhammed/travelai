@@ -45,7 +45,7 @@ export default function FellowshipChat() {
           !trip.data.role ||
           trip.isError ? (
           <div role="alert" className="space-y-3">
-            <h1 className="text-2xl">Chat unavailable</h1>
+            <h1 className="type-section-title">Chat unavailable</h1>
             <p>
               Only current members can open this conversation. Check your
               connection or return to My trips.
@@ -285,7 +285,7 @@ function Conversation({
           ) : !rows.length ? (
             <div className="py-2 text-center">
               <JourneyIllustration scene="fire" />
-              <h2 className="mt-2 font-display text-xl font-semibold">
+              <h2 className="type-card-title mt-2">
                 {trip.role === "viewer"
                   ? "No messages yet"
                   : "Say hello to your fellowship"}

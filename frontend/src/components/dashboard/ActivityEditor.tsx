@@ -127,7 +127,7 @@ export const ActivityEditor: React.FC<ActivityEditorProps> = ({
         <DialogHeader>
           <DialogTitle className="text-xl font-black flex items-center gap-2">
             <Type className="w-4 h-4 text-primary" />
-            Edit Activity
+            Edit activity
             <span className="text-xs font-semibold text-muted-foreground">
               Day {day}
             </span>

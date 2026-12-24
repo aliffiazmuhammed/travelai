@@ -98,8 +98,8 @@ export default function Fellowships() {
       >
         <header className="partner-discovery">
           <div className="min-w-0">
-            <p className="partner-kicker">Open fellowships</p>
-            <h1>
+            <p className="type-eyebrow">Open fellowships</p>
+            <h1 className="type-page-title">
               Find your <em>travel partners.</em>
             </h1>
             {showSearch && (
@@ -401,7 +401,7 @@ export default function Fellowships() {
                         </span>
                       </div>
                       <div>
-                        <h2 className="line-clamp-2 font-display text-2xl font-semibold">
+                        <h2 className="type-card-title line-clamp-2">
                           {group.title}
                         </h2>
                         <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">

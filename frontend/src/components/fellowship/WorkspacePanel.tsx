@@ -26,7 +26,7 @@ export function WorkspacePanel({
     return (
       <section className="mx-auto max-w-2xl space-y-4 rounded-3xl border bg-card p-6 text-center">
         <JourneyIllustration scene={section==="expenses"?"wallet":"map"}/>
-        <h2 className="font-display text-2xl">
+        <h2 className="type-section-title">
           {section === "expenses"
             ? "Expenses open with the itinerary"
             : "No itinerary yet"}

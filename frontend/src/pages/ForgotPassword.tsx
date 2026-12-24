@@ -172,7 +172,7 @@ const ForgotPassword = () => {
 
           <Card className="w-full overflow-hidden rounded-3xl border-border/70 bg-card shadow-card">
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-card-foreground sm:text-3xl">
+              <h1 className="type-page-title type-page-title--card text-card-foreground">
                 {!resetAvailable
                   ? "Reset by email isn't available"
                   : message
@@ -295,7 +295,7 @@ const ForgotPassword = () => {
                     type="submit"
                     variant="hero"
                     size="lg"
-                    className="mt-1 w-full rounded-xl font-semibold"
+                    className="mt-1 w-full rounded-xl"
                     disabled={sending}
                   >
                     {sending ? (

@@ -323,7 +323,7 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
     <div className="space-y-6 animate-fade-in">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="type-subhead text-muted-foreground">
             Total spent · {base}
           </h2>
           <p className="break-words font-display text-3xl font-semibold tabular-nums">
@@ -520,7 +520,7 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base font-black flex items-center gap-2">
                     <HandCoins className="w-4 h-4 text-primary" />
-                    Settle Up
+                    Settle up
                   </CardTitle>
                   <CardDescription className="text-xs">
                     See each traveller’s share and suggested transfers.
@@ -733,7 +733,7 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-black flex items-center gap-2">
                   <HandCoins className="w-4 h-4 text-primary" />
-                  Currency &amp; Rates
+                  Currency &amp; rates
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Pick the currency you settle up in. Logged expenses are

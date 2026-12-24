@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, LockKeyhole, Users } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -280,7 +281,7 @@ function IdeaEditor({
         <h1
           ref={recoveryHeading}
           tabIndex={-1}
-          className="font-display text-3xl outline-none"
+          className="type-page-title text-foreground outline-none"
         >
           Your journey was saved
         </h1>
@@ -308,20 +309,23 @@ function IdeaEditor({
   return (
     <div className="mx-auto max-w-2xl">
       <form onSubmit={submit} className="space-y-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-          {trip ? "Edit fellowship" : "Start a fellowship"} · {step} of 3
-        </p>
-        <h1
+        <PageHeader
           ref={heading}
-          tabIndex={-1}
-          className="font-display text-4xl tracking-tight scroll-mt-28 outline-none"
-        >
-          {step === 1
-            ? "Where to next?"
-            : step === 2
-              ? "Who’s coming along?"
-              : "Review your invitation"}
-        </h1>
+          eyebrow={
+            <>
+              {trip ? "Edit fellowship" : "Start a fellowship"} · {step} of 3
+            </>
+          }
+          title={
+            step === 1
+              ? "Where to next?"
+              : step === 2
+                ? "Who’s coming along?"
+                : "Review your invitation"
+          }
+          titleClassName="scroll-mt-28 outline-none"
+          headingProps={{ tabIndex: -1 }}
+        />
         <ol className="flex gap-2 text-sm" aria-label="Fellowship steps">
           {["Journey", "Group", "Review"].map((label, index) => (
             <li
@@ -350,7 +354,7 @@ function IdeaEditor({
               <p className="flex items-center gap-2 text-sm font-semibold">
                 <LockKeyhole className="size-4" /> Invitation preview
               </p>
-              <h2 className="break-words font-display text-3xl">
+              <h2 className="type-section-title break-words">
                 {values.title || "Your journey"}
               </h2>
               <p className="break-words text-sm text-muted-foreground">

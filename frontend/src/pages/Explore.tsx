@@ -114,7 +114,7 @@ const FilterMenu = ({
           type="button"
           aria-label={`${label}: ${selected ? selected.label : "any"}`}
           className={cn(
-            "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+            "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
             selected
               ? "border-primary/40 bg-primary/5 text-primary"
               : "border-border/80 bg-card text-foreground/80 hover:border-primary/30 hover:text-foreground"
@@ -221,13 +221,13 @@ const ExploreCard = ({ trip, past }: { trip: GalleryTripSummary; past?: boolean 
         aria-label={`Open ${trip.title}`}
         className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 after:absolute after:inset-0 after:content-['']"
       >
-        <h3 className="line-clamp-2 font-display text-xl font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
+        <h3 className="type-card-title line-clamp-2 text-foreground transition-colors group-hover:text-primary">
           {trip.title}
         </h3>
       </Link>
 
       {trip.summary && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="type-body line-clamp-2 text-muted-foreground">
           {trip.summary}
         </p>
       )}
@@ -464,7 +464,7 @@ const Explore = () => {
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="container mx-auto max-w-6xl flex-1 px-4 pb-20 pt-24">
-        <div className="partner-banner"><div><p className="partner-kicker">Traveller gallery</p><h1>Shared <em>journeys.</em></h1></div><Trail compact /></div>
+        <div className="partner-banner"><div><p className="type-eyebrow">Traveller gallery</p><h1 className="type-page-title">Shared <em>journeys.</em></h1></div><Trail compact /></div>
         <header className="mx-auto max-w-3xl text-center">
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
             Real trips, shared by the people who planned them. Ask to join one
@@ -577,14 +577,14 @@ const Explore = () => {
               </div>
               {slowLoad ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3">
-                  <p className="text-xs leading-5 text-muted-foreground">
+                  <p className="type-body text-muted-foreground">
                     This is taking longer than usual. Your connection may be slow.
                   </p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="rounded-xl text-xs font-bold"
+                    className="rounded-xl"
                     onClick={() => setReloadKey((key) => key + 1)}
                   >
                     Try again
@@ -611,7 +611,7 @@ const Explore = () => {
                     ? "No finished trips to copy yet"
                     : "No trips have been shared yet"}
               </p>
-              <p className="mx-auto max-w-md text-xs text-muted-foreground">
+              <p className="type-body mx-auto max-w-md text-muted-foreground">
                 {hasFilters
                   ? "Maybe try a wider search, a different trip length, or clear them?"
                   : isPast
@@ -623,7 +623,7 @@ const Explore = () => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-xl text-xs font-bold"
+                  className="rounded-xl"
                   onClick={clearFilters}
                 >
                   Clear filters
@@ -633,7 +633,7 @@ const Explore = () => {
                   type="button"
                   variant="hero"
                   size="sm"
-                  className="gap-1.5 rounded-xl text-xs font-bold"
+                  className="gap-1.5 rounded-xl"
                   onClick={() => setView("live")}
                 >
                   <Compass className="h-3.5 w-3.5" />
@@ -644,7 +644,7 @@ const Explore = () => {
                   asChild
                   variant="hero"
                   size="sm"
-                  className="gap-1.5 rounded-xl text-xs font-bold"
+                  className="gap-1.5 rounded-xl"
                 >
                   <Link to="/plan">
                     <Sparkles className="h-3.5 w-3.5" />
@@ -680,7 +680,7 @@ const Explore = () => {
                     size="sm"
                     onClick={goToPrevious}
                     disabled={page <= 1}
-                    className="h-10 gap-1.5 rounded-xl px-4 text-xs font-bold"
+                    className="h-10 gap-1.5 rounded-xl px-4"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Previous
@@ -691,7 +691,7 @@ const Explore = () => {
                     size="sm"
                     onClick={goToNext}
                     disabled={!hasMore}
-                    className="h-10 gap-1.5 rounded-xl border-primary/40 px-4 text-xs font-bold text-primary hover:bg-primary/5 disabled:border-border disabled:text-muted-foreground"
+                    className="h-10 gap-1.5 rounded-xl border-primary/40 px-4 text-primary hover:bg-primary/5 disabled:border-border disabled:text-muted-foreground"
                   >
                     Next
                     <ChevronRight className="h-4 w-4" />

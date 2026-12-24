@@ -345,12 +345,14 @@ All colors MUST be HSL.
 }
 
 @layer utilities {
-  /* C-10: the 11px step exists only as an uppercase overline that repeats the
-     adjacent label. Everything else floors at 12px (`text-xs`). */
+  /* C-10: the sub-12px step exists only as an uppercase overline that repeats
+     the adjacent label. It shares the eyebrow's size and tracking
+     (`styles/typography.css`); weight and colour stay with the caller. A
+     section eyebrow uses `.type-eyebrow`. Everything else floors at 12px. */
   .text-overline {
-    font-size: 11px;
+    font-size: var(--type-eyebrow-size);
     line-height: 1rem;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--type-eyebrow-tracking);
     text-transform: uppercase;
   }
 

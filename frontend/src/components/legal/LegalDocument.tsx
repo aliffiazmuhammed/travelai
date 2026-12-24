@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import { PageHeader } from "@/components/layout/PageHeader";
 import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { LEGAL_LAST_UPDATED, type LegalSection } from "@/content/legal";
 import { SUPPORT_RESPONSE_TIME } from "@/content/support";
@@ -68,20 +69,19 @@ const LegalDocument = ({
             Back to waytowalk
           </Link>
 
-          <header className="mt-6 max-w-2xl">
-            <p className="text-overline font-semibold text-primary">
-              Legal
-            </p>
-            <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl">
-              {title}
-            </h1>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              {description}
-            </p>
-            <p className="mt-4 text-xs font-medium text-muted-foreground">
-              Last updated {LEGAL_LAST_UPDATED} · Version {version}
-            </p>
-          </header>
+          <PageHeader
+            className="mt-6"
+            eyebrow="Legal"
+            title={title}
+            lead={
+              <>
+                {description}
+                <span className="type-meta mt-4 block font-medium">
+                  Last updated {LEGAL_LAST_UPDATED} · Version {version}
+                </span>
+              </>
+            }
+          />
 
           {/* Mobile: one collapsible list that does not push the document down. */}
           <details className="group mt-8 rounded-2xl border border-border/60 bg-card px-4 py-3 lg:hidden">
@@ -123,7 +123,7 @@ const LegalDocument = ({
                 >
                   <h2
                     id={`${section.id}-heading`}
-                    className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
+                    className="type-section-title text-foreground"
                   >
                     {section.title}
                   </h2>

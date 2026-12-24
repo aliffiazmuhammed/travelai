@@ -38,7 +38,7 @@ class ErrorBoundary extends Component<Props, State> {
             <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto">
               <AlertTriangle className="w-8 h-8 text-destructive" />
             </div>
-            <h2 className="text-2xl font-bold text-foreground">Something went wrong</h2>
+            <h2 className="type-section-title text-foreground">Something went wrong</h2>
             <p className="text-muted-foreground">
               An unexpected error occurred. Please try refreshing the page or returning home.
             </p>
@@ -56,7 +56,7 @@ class ErrorBoundary extends Component<Props, State> {
                 size="lg"
                 className="w-full sm:w-auto"
               >
-                Refresh Page
+                Refresh page
               </Button>
               <Button
                 variant="outline"
@@ -67,7 +67,7 @@ class ErrorBoundary extends Component<Props, State> {
                 size="lg"
                 className="w-full sm:w-auto"
               >
-                Return to Home
+                Return to home
               </Button>
             </div>
           </div>

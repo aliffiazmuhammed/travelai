@@ -131,7 +131,7 @@ const ExistingTripManualPlanner: React.FC<{ tripId: string; userId: string }> = 
           <p role="status">Loading group details…</p>
         ) : query.isError || !trip ? (
           <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6">
-            <h1 className="font-display text-2xl font-semibold">Trip unavailable</h1>
+            <h1 className="type-section-title">Trip unavailable</h1>
             <p className="text-sm text-muted-foreground">
               {failure === "denied"
                 ? PRIVATE_JOURNEY_COPY
@@ -148,7 +148,7 @@ const ExistingTripManualPlanner: React.FC<{ tripId: string; userId: string }> = 
           </div>
         ) : !canEdit ? (
           <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6">
-            <h1 className="font-display text-2xl font-semibold">Edit access required</h1>
+            <h1 className="type-section-title">Edit access required</h1>
             <p className="text-sm text-muted-foreground">
               Only the host or an editor can create or replace this group’s itinerary.
             </p>
@@ -713,13 +713,13 @@ const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> =
       >
         {/* Page Header */}
         <header className="text-center">
-          <p className="text-xs font-semibold tracking-wide text-primary">
+          <p className="type-eyebrow">
             {isAgencyMode ? "Agency trip planner" : "Plan a trip"}
           </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+          <h1 className="type-page-title mt-3 text-foreground">
             {pageHeading}
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="type-lead mx-auto mt-4 max-w-xl text-muted-foreground">
             {isAgencyMode
               ? `Start from scratch or generate an itinerary for ${agencyName || "your agency"}.`
               : "One message is enough — you can change every detail later."}
@@ -728,7 +728,7 @@ const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> =
 
         {pendingDraft && (
           <div className="mt-6 rounded-xl border border-border bg-card p-4 sm:p-6">
-            <h2 className="break-words text-xl font-semibold">{pendingDraft.name}</h2>
+            <h2 className="type-card-title break-words">{pendingDraft.name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {pendingSavedAt && !Number.isNaN(pendingSavedAt.getTime())
                 ? `Last saved ${format(pendingSavedAt, "d MMM yyyy, p")}`
@@ -998,7 +998,7 @@ const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> =
                 variant="outline"
                 onClick={handleBack}
                 disabled={currentStep === 1}
-                className="h-11 rounded-xl border-border/80 bg-card px-4 text-xs font-semibold gap-1.5"
+                className="h-11 rounded-xl border-border/80 bg-card px-4 gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>Back</span>
@@ -1011,7 +1011,7 @@ const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> =
                   disabled={!stepValid}
                   aria-describedby={stepHint ? "wizard-step-hint" : undefined}
                   onClick={handleNext}
-                  className="h-11 rounded-xl px-5 text-xs font-bold gap-1.5 shadow-soft"
+                  className="h-11 rounded-xl px-5 gap-1.5 shadow-soft"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-4 w-4" />
@@ -1021,7 +1021,7 @@ const TripPlannerWizard: React.FC<TripPlannerProps & { storageScope: string }> =
                   type="button"
                   variant="ghost"
                   onClick={() => setResetOpen(true)}
-                  className="h-11 rounded-xl px-4 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-foreground"
+                  className="h-11 rounded-xl px-4 gap-1.5 text-muted-foreground hover:text-foreground"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Start over</span>

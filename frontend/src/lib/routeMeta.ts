@@ -150,7 +150,7 @@ const RULES: RouteMetaRule[] = [
   {
     matches: exact("/terms"),
     meta: {
-      title: "Terms of Service · waytowalk",
+      title: "Terms of service · waytowalk",
       description:
         "The rules for using waytowalk: your account, trips, agencies and the assistant.",
     },
@@ -158,7 +158,7 @@ const RULES: RouteMetaRule[] = [
   {
     matches: exact("/privacy"),
     meta: {
-      title: "Privacy Policy · waytowalk",
+      title: "Privacy policy · waytowalk",
       description:
         "What waytowalk collects, why, and the controls you have over your data.",
     },

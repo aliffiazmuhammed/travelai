@@ -53,7 +53,7 @@ const PasswordField: React.FC<{
     <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
       <Label
         htmlFor={id}
-        className="text-xs font-semibold text-foreground sm:text-sm"
+        className="text-foreground"
       >
         {label}
       </Label>
@@ -296,11 +296,9 @@ function AccountSettings() {
           <ArrowLeft className="size-4" aria-hidden />
           Traveller profile
         </Link>
-        <h1 className="font-display text-4xl">Account settings</h1>
+        <h1 className="type-page-title text-foreground">Account settings</h1>
         <section className="rounded-2xl border bg-card p-5 sm:p-7">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            Sign-in email
-          </h2>
+          <h2 className="type-section-title">Sign-in email</h2>
           <p className="mt-1 break-all font-semibold">{user.email}</p>
         </section>
         <details className="rounded-2xl border bg-card p-5 sm:p-7">
@@ -371,7 +369,7 @@ function AccountSettings() {
               <Button
                 type="submit"
                 disabled={passwordBusy}
-                className="h-11 w-full shrink-0 rounded-xl px-5 text-sm font-semibold sm:w-auto"
+                className="h-11 w-full shrink-0 rounded-xl px-5 sm:w-auto"
               >
                 {passwordBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                 Update password
@@ -441,7 +439,7 @@ function AccountSettings() {
                       variant="outline"
                       disabled={blocksBusy === block.userId}
                       onClick={() => void handleUnblock(block)}
-                      className="h-11 shrink-0 gap-1 rounded-lg px-2.5 text-xs font-semibold"
+                      className="h-11 shrink-0 gap-1 rounded-lg px-2.5"
                     >
                       {blocksBusy === block.userId && (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -464,7 +462,7 @@ function AccountSettings() {
                 <Trash2 className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 space-y-1">
-                <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
+                <h2 className="type-section-title text-foreground">
                   Delete account
                 </h2>
                 {pendingDeletion ? (
@@ -514,7 +512,7 @@ function AccountSettings() {
                 setDeletionError(null);
                 setDeletionOpen(true);
               }}
-              className="h-10 w-full shrink-0 rounded-xl border-destructive/40 text-xs font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive sm:w-auto disabled:text-muted-foreground"
+              className="h-10 w-full shrink-0 rounded-xl border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive sm:w-auto disabled:text-muted-foreground"
             >
               {pendingDeletion ? "Request pending" : "Delete account"}
             </Button>
@@ -548,7 +546,7 @@ function AccountSettings() {
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="deletion-reason" className="text-xs font-semibold">
+            <Label htmlFor="deletion-reason">
               Why are you leaving?{" "}
               <span className="font-normal text-muted-foreground">
                 (optional)

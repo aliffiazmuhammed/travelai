@@ -3,7 +3,10 @@ import { cn } from '@/lib/utils';
 
 export type PageHeaderRealm = 'public' | 'traveller' | 'agency' | 'admin';
 
-/** Title steps. The ladder is fixed so adjacent screens cannot drift apart. */
+/**
+ * Title steps for the agency and admin consoles. Traveller and public pages
+ * ignore the step and use the page-title role, so they cannot drift apart.
+ */
 export type PageHeaderSize = 'sm' | 'md' | 'lg' | 'xl';
 
 const titleSize: Record<PageHeaderSize, string> = {
@@ -63,6 +66,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 }) => {
   const isAgency = realm === 'agency';
   const isAdmin = realm === 'admin';
+  const isConsole = isAgency || isAdmin;
+  const titleClass = isAgency
+    ? cn(titleSize[size], 'font-display font-medium leading-[1.12] tracking-[-0.01em] text-agency-ink')
+    : isAdmin
+      ? cn(titleSize[size], 'font-semibold tracking-tight text-foreground')
+      : 'type-page-title text-foreground';
 
   return (
     <header className={cn('space-y-4', className)}>
@@ -79,12 +88,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             {eyebrow ? (
               <p
                 className={cn(
-                  'flex items-center gap-1.5 text-xs font-semibold tracking-wide',
-                  isAgency
-                    ? 'text-agency-accent-ink'
-                    : isAdmin
-                      ? 'text-admin-accent-ink'
-                      : 'text-primary'
+                  'flex items-center gap-1.5',
+                  !isConsole
+                    ? 'type-eyebrow'
+                    : isAgency
+                      ? 'text-xs font-semibold tracking-wide text-agency-accent-ink'
+                      : 'text-xs font-semibold tracking-wide text-admin-accent-ink'
                 )}
               >
                 {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden /> : null}
@@ -95,15 +104,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               <h1
                 id={id}
                 tabIndex={headingTabIndex}
-                className={cn(
-                  titleSize[size],
-                  'flex flex-wrap items-center gap-2 scroll-mt-24',
-                  isAgency
-                    ? 'font-display font-medium leading-[1.12] tracking-[-0.01em] text-agency-ink'
-                    : isAdmin
-                      ? 'font-semibold tracking-tight text-foreground'
-                      : 'font-display font-semibold leading-tight tracking-tight text-foreground'
-                )}
+                className={cn(titleClass, 'flex flex-wrap items-center gap-2 scroll-mt-24')}
               >
                 {title}
               </h1>
@@ -112,7 +113,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             {description ? (
               <p
                 className={cn(
-                  'max-w-2xl text-sm leading-6',
+                  'max-w-2xl',
+                  isConsole ? 'text-sm leading-6' : 'type-lead',
                   isAgency
                     ? 'text-agency-muted'
                     : 'text-muted-foreground',
