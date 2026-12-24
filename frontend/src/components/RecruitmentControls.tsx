@@ -55,10 +55,13 @@ export function RecruitmentControls({ trip, enabled, onChange }: {
       {closed ? "Invitation closed" : open && expired ? "Invitation expired" : paused ? "Invitation paused"
         : open ? full ? "Group full" : "Open to travellers" : "Ready to invite other travellers?"}
     </h2>
-    {open && !expired ? <p>
-      {enabled ? <Link className="underline" to={"/fellowships/" + trip._id}>View public invitation</Link>
-        : "Recruitment is currently unavailable."} Pause before editing.
-    </p> : <>
+    {open && !expired ? <div className="space-y-1">
+      <p>
+        {enabled ? <Link className="underline" to={"/fellowships/" + trip._id}>View public invitation</Link>
+          : "Recruitment is currently unavailable."}
+      </p>
+      <p className="text-sm text-muted-foreground">Pause the invitation before editing trip details.</p>
+    </div> : <>
 
       <p className="text-sm">Anyone with the link can see the details above, group count,
         your <Link to="/profile" className="underline">traveller handle</Link> and any preferences below.

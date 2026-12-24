@@ -229,14 +229,14 @@ export default function Navbar() {
         </div>
       </header>
       <nav className="walk-bottom" aria-label="Main">
-        {tabs.map(({ path, label }) => {
+        {tabs.map(({ path, label, name }) => {
           const Icon = icons[path];
           return (
             <Link
               key={path}
               to={path}
               aria-current={current(path)}
-              aria-label={path === startPath ? "Start a fellowship" : undefined}
+              aria-label={name}
             >
               <span className={path === startPath ? "walk-plus" : undefined}>
                 <Icon size={21} aria-hidden />

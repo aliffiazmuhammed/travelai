@@ -316,14 +316,23 @@ test('a private idea becomes a two-person discussion without publishing a trip',
     });
     assert.equal(response.status, status);
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    return response.json() as Promise<{ items: { tripId: string; isMember: boolean; request: { status: string } }[] }>;
+    return response.json() as Promise<{ items: { tripId: string; title: string | null; isMember: boolean; request: { status: string } }[] }>;
   }
   assert.equal((await fetch(sentUrl)).status, 401);
   const pair = await Promise.all([send(), send()]);
   assert.deepEqual(pair.map(r => r.status).sort(), [201, 409]);
   const receipt = (await call('applicant', path, 200)).request;
   assert.equal(receipt.message, introduction.message);
-  assert.equal((await sentBy('applicant')).items[0].request.status, 'pending');
+  const sentReceipt = (await sentBy('applicant')).items[0];
+  assert.equal(sentReceipt.request.status, 'pending');
+  // A public invitation's title is already visible, so the receipt shows it.
+  assert.equal(sentReceipt.title, idea.title);
+  // Once the invitation leaves public view, the receipt no longer names it.
+  await Trip.collection.updateOne(key, { $set: { 'moderation.hiddenAt': new Date() } });
+  const hiddenReceipt = (await sentBy('applicant')).items[0];
+  assert.equal(hiddenReceipt.title, null);
+  assert.equal(hiddenReceipt.request.status, 'pending');
+  await Trip.collection.updateOne(key, { $unset: { moderation: 1 } });
   assert.deepEqual(await sentBy('outsider'), empty);
   assert.deepEqual(await sentBy('host'), empty);
   await sentBy('outsider', '?requesterId=' + applicant, 400);
@@ -363,6 +372,7 @@ test('a private idea becomes a two-person discussion without publishing a trip',
   assert.equal(accepted.items.length, 1);
   assert.equal(accepted.items[0].isMember, true);
   assert.equal(accepted.items[0].request.status, 'approved');
+  assert.equal(accepted.items[0].title, idea.title);
   assert.doesNotMatch(JSON.stringify(accepted), /requesterId|decidedBy|members|travelStyle/);
   assert.equal((await call('applicant', detail, 200)).role, 'commenter');
   await call('applicant', approve, 403, {});

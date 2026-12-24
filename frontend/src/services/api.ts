@@ -3302,7 +3302,7 @@ class ApiClient {
 
   sentIntroductions(page: number) {
     return this.request<{
-      items: { tripId: string; request: TripJoinRequest; isMember: boolean }[];
+      items: { tripId: string; title: string | null; request: TripJoinRequest; isMember: boolean }[];
       hasMore: boolean;
     }>("/api/fellowships/me/introductions?page=" + page);
   }

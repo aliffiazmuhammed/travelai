@@ -135,22 +135,25 @@ function Sent({ userId, trips }: { userId: string; trips: Trip[] }) {
           )}
         </JourneyEmpty>
       )}
-      {query.data.items.map(({ tripId, request, isMember }) => {
+      {query.data.items.map(({ tripId, title, request, isMember }) => {
         const member =
           isMember &&
           trips.find(
             (t) => t._id === tripId && (t.isIdeaDraft || t.fellowship),
           );
+        const sent =
+          "Introduction sent " +
+          new Date(request.createdAt).toLocaleDateString();
+        const heading = title || (member && member.title) || "";
         return (
           <article
             key={tripId}
             className="space-y-2 rounded-xl border bg-card p-5"
           >
-            <h2 className="font-semibold">
-              {(member && member.title) ||
-                "Introduction sent " +
-                  new Date(request.createdAt).toLocaleDateString()}
-            </h2>
+            <h2 className="break-words font-semibold">{heading || sent}</h2>
+            {heading && (
+              <p className="text-sm text-muted-foreground">{sent}</p>
+            )}
             <p className="break-words text-muted-foreground">
               {request.message}
             </p>

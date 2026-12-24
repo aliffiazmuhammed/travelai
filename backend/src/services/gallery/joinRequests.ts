@@ -304,9 +304,25 @@ export async function sentIntroductions(requesterId: string, page: number) {
   const items = await Promise.all(groups.slice(0, limit).map(async group => {
     const tripId = String(group._id);
     const { request, isMember } = await getJoinRequestState(tripId, requesterId, true);
-    return { tripId, request, isMember };
+    return { tripId, title: await receiptTitle(tripId, requesterId, isMember), request, isMember };
   }));
   return { items, hasMore: groups.length > limit };
+}
+
+// The title is shown only where the applicant could read it anyway: on the
+// trip they now belong to, or on an invitation that is public right now.
+// A paused, closed or hidden invitation keeps its title private.
+async function receiptTitle(tripId: string, requesterId: string, isMember: boolean): Promise<string | null> {
+  if (isMember) {
+    const trip = await Trip.findOne({ _id: tripId, isDeleted: { $ne: true }, 'members.userId': requesterId })
+      .select('title').lean<{ title?: string }>();
+    return trip?.title || null;
+  }
+  const invitation = await invitationForRequest(tripId);
+  if (invitation) return invitation.pitch.title || null;
+  const shared = await Trip.findOne({ _id: tripId, $and: publicTripClauses({ includePast: true }) })
+    .select('title').lean<{ title?: string }>();
+  return shared?.title || null;
 }
 
 /** The caller's latest request plus enough state to render the join button. */

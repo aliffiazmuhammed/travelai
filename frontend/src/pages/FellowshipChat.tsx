@@ -222,7 +222,9 @@ function Conversation({
     <>
       <WorkspaceHeader trip={trip} active="chat" />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <aside className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
+        {/* On small screens the conversation comes first so the composer is
+            reachable without scrolling past decisions and safety tools. */}
+        <aside className="order-last min-w-0 space-y-3 lg:order-none lg:col-start-2 lg:row-start-1">
           {!trip.cancelledAt &&
             (trip.status === "draft" || trip.status === "planned") && (
               <GroupDates
@@ -353,7 +355,9 @@ function Conversation({
           ) : (
             <form
               onSubmit={send}
-              className="flex items-end gap-2 border-t pt-4"
+              // Sticks above the mobile bottom navigation: --walk-bar is the
+              // nav height plus the safe-area inset (0 where there's no nav).
+              className="sticky bottom-[var(--walk-bar,0px)] z-10 -mx-4 -mb-4 flex items-end gap-2 rounded-b-2xl border-t bg-card px-4 pb-4 pt-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6"
             >
               <div className="min-w-0 flex-1">
                 <label htmlFor="message" className="sr-only">
