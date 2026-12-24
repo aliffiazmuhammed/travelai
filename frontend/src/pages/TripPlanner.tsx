@@ -11,6 +11,8 @@ import {
   parseISO,
 } from "date-fns";
 import Navbar from "@/components/Navbar";
+import { PRIVATE_JOURNEY_COPY } from "@/lib/accessDenied";
+import { accessFailureOf } from "@/lib/asyncError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -117,6 +119,7 @@ const ExistingTripManualPlanner: React.FC<{ tripId: string; userId: string }> = 
   });
   const trip = query.data;
   const canEdit = trip?.role === "owner" || trip?.role === "editor";
+  const failure = query.error ? accessFailureOf(query.error) : "denied";
 
   return (
     <div className="min-h-screen bg-gradient-hero flex flex-col">
@@ -130,10 +133,16 @@ const ExistingTripManualPlanner: React.FC<{ tripId: string; userId: string }> = 
           <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6">
             <h1 className="font-display text-2xl font-semibold">Trip unavailable</h1>
             <p className="text-sm text-muted-foreground">
-              We couldn’t open this trip. Check your connection or return to your journeys.
+              {failure === "denied"
+                ? PRIVATE_JOURNEY_COPY
+                : failure === "offline"
+                  ? "We couldn’t open this trip. Check your connection and try again."
+                  : "We couldn’t open this trip. Try again."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void query.refetch()}>Try again</Button>
+              {failure !== "denied" && (
+                <Button variant="outline" onClick={() => void query.refetch()}>Try again</Button>
+              )}
               <Button asChild variant="ghost"><Link to="/dashboard">Back to My trips</Link></Button>
             </div>
           </div>

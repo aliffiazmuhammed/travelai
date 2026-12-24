@@ -5,7 +5,7 @@ import { usePartnerAccess } from "@/hooks/usePartnerAccess";
 import { Button } from "@/components/ui/button";
 
 export function PartnerNotice({ access }: { access: ReturnType<typeof usePartnerAccess> }) {
-  const { status, retry, checking } = access;
+  const { status, retry, checking, offline } = access;
   if (status === "loading") return <p role="status">Checking partner access...</p>;
   const disabled = status === "disabled";
   const invited = status === "invitation";
@@ -16,7 +16,8 @@ export function PartnerNotice({ access }: { access: ReturnType<typeof usePartner
     <p className="text-sm leading-relaxed text-muted-foreground">
       {disabled ? "Agency sign-in and new applications are unavailable. You can still browse the travel directory."
         : invited ? "Use the link in your invitation to join your team. If you need a link, ask the workspace owner to invite you."
-        : "Check your connection and try again."}
+        : offline ? "Check your connection and try again."
+        : "Partner access isn't available right now. Try again later."}
     </p>
     {disabled ? <Button asChild><Link to="/agencies">Browse agencies</Link></Button>
       : invited ? <Button asChild><Link to="/agency/login">Agency sign in</Link></Button>

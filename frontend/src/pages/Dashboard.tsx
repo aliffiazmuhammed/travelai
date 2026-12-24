@@ -20,6 +20,8 @@ import { IntroductionQueue } from "@/components/IntroductionQueue";
 import { RecruitmentControls } from "@/components/RecruitmentControls";
 import { useFellowshipConfig } from "@/hooks/useFellowshipConfig";
 import { isRevConflict, toastConflict } from "@/lib/conflicts";
+import { PRIVATE_JOURNEY_COPY } from "@/lib/accessDenied";
+import { accessFailureOf } from "@/lib/asyncError";
 import type { Trip, ItineraryData, TripFeedback } from "@/types/trip";
 import type { TripPublicationState } from "@/types/gallery";
 
@@ -35,6 +37,27 @@ const PrivatePlanRecruitmentDialog = lazy(() =>
     default: module.PrivatePlanRecruitmentDialog,
   }))
 );
+
+/** A fellowship that failed to open or is missing from the viewer's list. No
+ * error means the list loaded without it: not a member, or it was removed. */
+function FellowshipUnavailable({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const failure = error ? accessFailureOf(error) : "denied";
+  return (
+    <div role="alert" className="space-y-4">
+      <p>
+        {failure === "denied"
+          ? PRIVATE_JOURNEY_COPY
+          : failure === "offline"
+            ? "This fellowship didn't load. Check your connection and try again."
+            : "This fellowship didn't load. Try again."}
+      </p>
+      {failure !== "denied" && (
+        <Button variant="outline" className="mr-4" onClick={onRetry}>Try again</Button>
+      )}
+      <Link className="underline" to="/dashboard">My journeys</Link>
+    </div>
+  );
+}
 
 function Dashboard({workspaceId}: {workspaceId:string | null}) {
   const location = useLocation();
@@ -65,6 +88,9 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
   const [recruitDialogOpen, setRecruitDialogOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<unknown | null>(null);
+  // Last failed full-trip fetch, so a fellowship link can tell a private or
+  // removed journey apart from a dropped connection.
+  const [openError, setOpenError] = useState<unknown | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
   // Milestone 6 §3.8: role → UI gating. Cosmetic only — the server enforces.
@@ -215,8 +241,10 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
       }
       setOpenJoinQueue(showJoinQueue && detail.role === "owner" && detail.workspace !== "agency");
       setSelectedTrip(detail);
+      setOpenError(null);
     } catch (err) {
       console.error("Failed to open trip:", err);
+      setOpenError(err);
       toast.error((err instanceof Error && err.message) || "Could not open this trip. Please try again.");
     } finally {
       setOpeningDetail(false);
@@ -510,11 +538,7 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
             onRetry={() => void loadTrips(true)}
           />
         ) : workspaceId && !selectedTrip ? (
-          <div role="alert" className="space-y-4">
-            <p>This fellowship is unavailable. Check your connection and membership.</p>
-            <Button variant="outline" onClick={() => void loadTrips()}>Try again</Button>
-            <Link className="ml-4 underline" to="/dashboard">My journeys</Link>
-          </div>
+          <FellowshipUnavailable error={loadError ?? openError} onRetry={() => void loadTrips()} />
         ) : selectedTrip ? (
           /* SINGLE TRIP DETAIL VIEW */
           <div className="space-y-6">

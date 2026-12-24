@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { applyPageMeta } from "@/lib/meta";
-import { Compass, Sparkles, Home, ArrowLeft } from "lucide-react";
+import { Compass, Users, Home, ArrowLeft } from "lucide-react";
 
 const NotFound: React.FC = () => {
   const location = useLocation();
@@ -76,9 +76,9 @@ const NotFound: React.FC = () => {
               variant="hero"
               className="h-11 w-full gap-2 rounded-xl px-6 text-xs font-bold shadow-sm sm:w-auto"
             >
-              <Link to="/plan">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Plan an Adventure</span>
+              <Link to="/fellowships">
+                <Users className="h-4 w-4" aria-hidden="true" />
+                <span>Find travel partners</span>
               </Link>
             </Button>
           </div>
