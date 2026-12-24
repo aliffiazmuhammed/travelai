@@ -158,13 +158,13 @@ const Hero = ({
             />
           </svg>
 
-          <span className="absolute bottom-[104px] left-4 rounded-2xl bg-[#F7F3EA] px-4 py-3 text-xs font-bold tracking-[0.12em] text-[#173F35] sm:bottom-6 sm:left-6">
+          <span className="absolute bottom-[104px] left-4 rounded-2xl bg-background px-4 py-3 text-xs font-bold tracking-[0.12em] text-primary sm:bottom-6 sm:left-6">
             GO FURTHER, TOGETHER
           </span>
 
           <div
             style={heroColumns}
-            className="absolute inset-x-4 bottom-4 grid min-h-[76px] grid-cols-[repeat(var(--hero-cols),minmax(0,1fr))] overflow-hidden rounded-[20px] border border-white/50 bg-[#F7F3EA]/95 shadow-hover sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[590px] sm:grid-cols-[repeat(var(--hero-cols),minmax(0,1fr))_54px]"
+            className="absolute inset-x-4 bottom-4 grid min-h-[76px] grid-cols-[repeat(var(--hero-cols),minmax(0,1fr))] overflow-hidden rounded-[20px] border border-white/50 bg-background/95 shadow-hover sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[590px] sm:grid-cols-[repeat(var(--hero-cols),minmax(0,1fr))_54px]"
           >
             {discoveryItems.map((item) => (
               <Link

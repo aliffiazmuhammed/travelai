@@ -1,7 +1,7 @@
 
 :root {
   --walk-ink: #112f2a;
-  --walk-paper: #fbf9f1;
+  --walk-paper: #eff2e8;
   --walk-width: 80rem;
   --walk-gutter: clamp(1.25rem, 5vw, 5rem);
   --walk-section: clamp(3rem, 5vw, 5rem);
@@ -30,19 +30,19 @@
 
 /* The traveller palette follows the personal navbar, leaving admin pages alone. */
 html:not(.dark) :is(body:has(.partner-nav), .partner-auth) {
-  --background: 48 56% 96%;
-  --card: 48 65% 99%;
+  --background: 78 28% 93%;
+  --card: 0 0% 100%;
   --foreground: 166 47% 13%;
   --primary: 166 47% 16%;
   --muted-foreground: 166 14% 34%;
-  --border: 145 14% 84%;
-  --input: 145 14% 75%;
+  --border: 79 24% 82%;
+  --input: 80 18% 70%;
 }
 body:has(.partner-nav),
 .partner-auth {
   background-image: radial-gradient(
     ellipse 55% 380px at 80% 120px,
-    #f6b86220,
+    #ffffffa6,
     transparent
   );
 }

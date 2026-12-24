@@ -110,13 +110,13 @@ function factRows(facts: EmailFact[] | undefined): string {
     .filter((fact) => fact.value)
     .map(
       (fact) => `<tr>
-        <td style="padding:9px 15px;font-size:12px;color:#52665f;border-bottom:1px solid #d9e1dc;">${escapeHtml(fact.label)}</td>
-        <td style="padding:9px 15px;font-size:13px;font-weight:600;color:#173f35;text-align:right;border-bottom:1px solid #d9e1dc;">${escapeHtml(fact.value)}</td>
+        <td style="padding:9px 15px;font-size:12px;color:#52665f;border-bottom:1px solid #d5dcc6;">${escapeHtml(fact.label)}</td>
+        <td style="padding:9px 15px;font-size:13px;font-weight:600;color:#173f35;text-align:right;border-bottom:1px solid #d5dcc6;">${escapeHtml(fact.value)}</td>
       </tr>`
     )
     .join('');
   if (!rows) return '';
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 20px;background:#f7f3ea;border:1px solid #d9e1dc;border-radius:12px;border-collapse:separate;overflow:hidden;">${rows}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 20px;background:#eff2e8;border:1px solid #d5dcc6;border-radius:12px;border-collapse:separate;overflow:hidden;">${rows}</table>`;
 }
 
 function layout(input: LayoutInput): string {
@@ -141,10 +141,10 @@ function layout(input: LayoutInput): string {
     : '';
 
   return `<!doctype html>
-<html><body style="margin:0;padding:0;background:#f7f3ea;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f3ea;padding:26px 12px;">
+<html><body style="margin:0;padding:0;background:#eff2e8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eff2e8;padding:26px 12px;">
   <tr><td align="center">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #d9e1dc;border-radius:16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #d5dcc6;border-radius:16px;">
       <tr><td style="padding:22px 28px 0;">
         <div style="font-family:${BODY_FONT};font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:lowercase;color:#173f35;">waytowalk</div>
       </td></tr>

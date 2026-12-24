@@ -28,7 +28,7 @@ export interface Palette {
 }
 
 const light: Palette = {
-  background: '#f7f3ea',
+  background: '#eff2e8',
   foreground: '#1d2925',
   card: '#ffffff',
   cardForeground: '#1d2925',
@@ -37,16 +37,16 @@ const light: Palette = {
   primaryGlow: '#9dbcb4',
   secondary: '#9dbcb4',
   secondaryForeground: '#173f35',
-  muted: '#e4eae7',
+  muted: '#e3e8d8',
   mutedForeground: '#52665f',
   accent: '#e87656',
   accentForeground: '#173f35',
   destructive: '#ca2b2b',
   destructiveForeground: '#ffffff',
-  border: '#d9e1dc',
+  border: '#d5dcc6',
   ring: '#173f35',
-  skeletonBase: '#ebe6db',
-  skeletonHighlight: '#faf7f0',
+  skeletonBase: '#e2e6d8',
+  skeletonHighlight: '#f7f9f2',
   shadow: '#24423b',
 };
 

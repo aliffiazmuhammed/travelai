@@ -6,7 +6,7 @@ body:has(.trail-home) {
   --ink: var(--walk-ink);
   --green: var(--walk-green);
   background:
-    radial-gradient(ellipse at 77% 12%, #fff1d8, transparent 33%),
+    radial-gradient(ellipse at 77% 12%, #fafcf5, transparent 33%),
     var(--walk-paper);
   color: var(--ink);
   min-height: 100vh;
@@ -209,7 +209,7 @@ body:has(.trail-home) {
     top: 100%;
     right: 0;
     flex-direction: column;
-    background: #fffdf6;
+    background: #ffffff;
     padding: 1.4rem;
     border-radius: 20px;
     box-shadow: 0 10px 40px #15382b26;

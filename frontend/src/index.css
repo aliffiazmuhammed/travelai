@@ -10,7 +10,7 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 41.5 44.8% 94.3%;
+    --background: 78 28% 93%;
     --foreground: 160 17.1% 13.7%;
 
     --card: 0 0% 100%;
@@ -26,7 +26,7 @@ All colors MUST be HSL.
     --secondary: 164.5 18.8% 67.6%;
     --secondary-foreground: 165 46.5% 16.9%;
 
-    --muted: 142.5 11.8% 90.7%;
+    --muted: 79 26% 88%;
     --muted-foreground: 159 10.9% 36.1%;
 
     --accent: 13.2 76% 62.4%;
@@ -47,7 +47,7 @@ All colors MUST be HSL.
     --success-foreground: 0 0% 100%;
 
     --warning: 32 95% 44%;
-    --warning-ink: 26 90% 37%;
+    --warning-ink: 26 90% 35%;
     --warning-foreground: 20 90% 10%;
 
     --info: 201 96% 32%;
@@ -70,8 +70,8 @@ All colors MUST be HSL.
     --admin-accent-ink: 243 75% 45%;
     --admin-accent-foreground: 0 0% 100%;
 
-    --border: 142.5 11.8% 86.7%;
-    --input: 142.5 11.8% 86.7%;
+    --border: 79 24% 82%;
+    --input: 79 24% 82%;
     --ring: 165 46.5% 16.9%;
 
     --sidebar-background: 0 0% 100%;
@@ -80,14 +80,14 @@ All colors MUST be HSL.
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 164.5 18.8% 90%;
     --sidebar-accent-foreground: 165 46.5% 16.9%;
-    --sidebar-border: 142.5 11.8% 86.7%;
+    --sidebar-border: 79 24% 82%;
     --sidebar-ring: 165 46.5% 16.9%;
 
     --radius: 0.75rem;
 
     --gradient-sky: hsl(165 46.5% 16.9%);
     --gradient-sunrise: hsl(13.2 76% 62.4%);
-    --gradient-hero: hsl(41.5 44.8% 94.3%);
+    --gradient-hero: hsl(78 28% 93%);
 
     --shadow-soft: 0 4px 20px -4px hsl(165 30% 20% / 0.09);
     --shadow-card: 0 8px 30px -6px hsl(165 30% 20% / 0.10);
@@ -96,8 +96,8 @@ All colors MUST be HSL.
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
     /* Content-loading skeletons (concept 02) */
-    --skeleton-base: 41.5 30% 89%;
-    --skeleton-highlight: 41.5 50% 96%;
+    --skeleton-base: 79 22% 87%;
+    --skeleton-highlight: 78 30% 96%;
   }
 
   .dark {
@@ -180,9 +180,9 @@ All colors MUST be HSL.
   /* Agency realm. The selector lives on <html>, so portalled sheets, dialogs
      and toasts inherit the same skin as the workspace. */
   [data-theme="agency"] {
-    --agency-canvas: 41.5 44.8% 94.3%;
+    --agency-canvas: 78 28% 93%;
     --agency-panel: 0 0% 100%;
-    --agency-line: 142.5 11.8% 86.7%;
+    --agency-line: 79 24% 82%;
     --agency-ink: 160 17.1% 13.7%;
     --agency-muted: 159 10.9% 36.1%;
     --agency-soft: 164.5 18.8% 90%;
@@ -191,7 +191,7 @@ All colors MUST be HSL.
     --agency-accent-ink: 165 46.5% 16.9%;
     --agency-accent-foreground: 41.5 44.8% 94.3%;
 
-    --background: 41.5 44.8% 94.3%;
+    --background: 78 28% 93%;
     --foreground: 160 17.1% 13.7%;
 
     --card: 0 0% 100%;
@@ -206,15 +206,15 @@ All colors MUST be HSL.
     --secondary: 164.5 18.8% 67.6%;
     --secondary-foreground: 165 46.5% 16.9%;
 
-    --muted: 142.5 11.8% 90.7%;
+    --muted: 79 26% 88%;
     --muted-foreground: 159 10.9% 36.1%;
 
     --accent: 13.2 76% 62.4%;
     --accent-ink: 13 75% 38%;
     --accent-foreground: 165 46.5% 12%;
 
-    --border: 142.5 11.8% 86.7%;
-    --input: 142.5 11.8% 86.7%;
+    --border: 79 24% 82%;
+    --input: 79 24% 82%;
     --ring: 165 46.5% 16.9%;
   }
 
