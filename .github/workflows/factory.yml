@@ -94,6 +94,7 @@ jobs:
   next:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
     uses: aliffiaz/agent-factory/.github/workflows/next.yml@v1
+    secrets: inherit
 
   # A comment containing /bro from someone with write access asks an
   # agent for a change (on a PR) or ticket edits and answers (on an issue).
