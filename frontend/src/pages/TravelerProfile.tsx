@@ -206,15 +206,15 @@ const TravelerProfile = () => {
               <AlertCircle className="h-8 w-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="font-display text-2xl font-semibold text-foreground">
-                Traveler not found
+              <h2 className="type-section-title text-foreground">
+                Traveller not found
               </h2>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="type-body text-muted-foreground">
                 {error ||
                   "That handle doesn't seem to belong to anyone — it may be mistyped, or no longer public."}
               </p>
             </div>
-            <Button asChild variant="hero" className="h-11 gap-2 rounded-2xl px-6 text-xs font-bold">
+            <Button asChild variant="hero" className="h-11 gap-2 rounded-2xl px-6">
               <Link to="/">
                 <Sparkles className="h-4 w-4" />
                 Back to waytowalk
@@ -241,7 +241,7 @@ const TravelerProfile = () => {
                 </Avatar>
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <h1 className="break-words font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                  <h1 className="type-page-title text-foreground">
                     {traveler.name}
                   </h1>
                   <p className="text-sm font-medium text-muted-foreground">
@@ -340,7 +340,7 @@ const TravelerProfile = () => {
                 <div className="min-w-0">
                   <h2
                     id="traveler-trips-heading"
-                    className="font-display text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl"
+                    className="type-section-title text-foreground"
                   >
                     Trips they've shared
                   </h2>
@@ -427,7 +427,7 @@ const TravelerProfile = () => {
                   Build your own day-by-day plan with waytowalk.
                 </p>
               </div>
-              <Button asChild variant="hero" size="sm" className="h-9 gap-1.5 rounded-xl text-xs font-bold">
+              <Button asChild variant="hero" size="sm" className="h-9 gap-1.5 rounded-xl">
                 <Link to="/plan">
                   Plan a trip
                   <ArrowRight className="h-3.5 w-3.5" />

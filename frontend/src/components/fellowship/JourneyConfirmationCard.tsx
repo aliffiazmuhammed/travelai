@@ -84,8 +84,8 @@ export function JourneyConfirmationCard({
       className="space-y-3 rounded-2xl border bg-card p-5"
     >
       <div className="space-y-1">
-        <h2 className="font-display text-xl font-semibold">Record this journey privately</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="type-card-title">Record this journey privately</h2>
+        <p className="type-body text-muted-foreground">
           Voluntary and private — never turned into a public rating or recap.{" "}
           {savedCount > 0 ? `${savedCount} confirmed so far.` : ""}
         </p>

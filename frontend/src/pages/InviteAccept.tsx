@@ -238,7 +238,7 @@ const InviteAccept: React.FC = () => {
               <AlertTriangle className="h-7 w-7" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+              <h1 className="type-section-title text-foreground">
                 Invitation unavailable
               </h1>
               <p className="text-xs leading-relaxed text-muted-foreground">{error}</p>
@@ -259,11 +259,11 @@ const InviteAccept: React.FC = () => {
                 <Mail className="h-6 w-6" aria-hidden="true" />
               </div>
 
-              <p className="mt-4 text-overline font-semibold text-primary">
+              <p className="type-eyebrow mt-4">
                 You're invited
               </p>
 
-              <h1 className="mt-2 break-words text-balance font-display text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl">
+              <h1 className="type-page-title mt-3 text-balance text-foreground">
                 Join {preview.trip.title}
               </h1>
 

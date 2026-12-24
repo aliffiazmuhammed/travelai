@@ -173,7 +173,7 @@ export function ManualPlanForm({
         <p className="text-xs font-semibold tracking-wide text-primary">
           Same group · {memberCount} {memberCount === 1 ? "traveller" : "travellers"}
         </p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="type-page-title text-foreground">
           Create manual itinerary
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -360,7 +360,7 @@ export function ManualPlanForm({
               {uiMode === "draft" && (
                 <div className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold">Days ({values.days.length})</h2>
+                    <h2 className="type-card-title">Days ({values.days.length})</h2>
                     <Button
                       type="button"
                       variant="outline"

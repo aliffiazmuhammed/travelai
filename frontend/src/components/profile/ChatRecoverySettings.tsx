@@ -190,7 +190,7 @@ export function ChatRecoverySettings() {
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="min-w-0 space-y-1">
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <h2 className="type-section-title text-foreground">
             Advanced: chat backup &amp; recovery
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">

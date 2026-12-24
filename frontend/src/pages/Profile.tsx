@@ -252,7 +252,7 @@ const Profile = () => {
         className="container mx-auto max-w-5xl px-4 pt-24 pb-16"
       >
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-4xl">
+          <h1 className="type-page-title text-foreground">
             My <em>profile</em>
           </h1>
           <Link
@@ -309,7 +309,7 @@ const Profile = () => {
             <div hidden={styleActive} className="space-y-6">
               <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-7">
                 <div className="space-y-1">
-                  <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="type-section-title text-foreground">
                     Name and photo
                   </h2>
                   <p className="text-sm leading-relaxed text-muted-foreground">
@@ -333,7 +333,7 @@ const Profile = () => {
                         size="sm"
                         onClick={handlePickPhoto}
                         disabled={photoBusy}
-                        className="h-9 w-full gap-1.5 rounded-full px-3 text-xs font-semibold"
+                        className="h-9 w-full gap-1.5 rounded-full px-3"
                       >
                         {photoBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -375,10 +375,7 @@ const Profile = () => {
                       onSubmit={handleSaveName}
                       className="space-y-2"
                     >
-                      <Label
-                        htmlFor="display-name"
-                        className="text-xs font-semibold"
-                      >
+                      <Label htmlFor="display-name">
                         Display name
                       </Label>
                       <div className="flex flex-col gap-2 sm:flex-row">
@@ -401,7 +398,7 @@ const Profile = () => {
                         <Button
                           type="submit"
                           disabled={nameBusy || !nameChanged}
-                          className="h-11 w-full shrink-0 rounded-xl px-5 text-sm font-semibold sm:w-auto"
+                          className="h-11 w-full shrink-0 rounded-xl px-5 sm:w-auto"
                         >
                           {nameBusy && (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -432,7 +429,7 @@ const Profile = () => {
               </section>
               <section className="min-w-0 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-7">
                 <div className="space-y-1">
-                  <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="type-section-title text-foreground">
                     Public introduction
                   </h2>
                   <p className="text-sm leading-relaxed text-muted-foreground">
@@ -447,10 +444,7 @@ const Profile = () => {
                   className="mt-6 space-y-5"
                 >
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="traveler-handle"
-                      className="text-xs font-semibold"
-                    >
+                    <Label htmlFor="traveler-handle">
                       Your handle
                     </Label>
                     <div className="flex items-center overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background">
@@ -525,10 +519,7 @@ const Profile = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label
-                      htmlFor="traveler-bio"
-                      className="text-xs font-semibold"
-                    >
+                    <Label htmlFor="traveler-bio">
                       Bio
                     </Label>
                     <Textarea
@@ -569,7 +560,7 @@ const Profile = () => {
                     <Button
                       type="submit"
                       disabled={identityBusy || !identityChanged}
-                      className="h-11 w-full rounded-xl px-5 text-sm font-semibold sm:w-auto"
+                      className="h-11 w-full rounded-xl px-5 sm:w-auto"
                     >
                       {identityBusy && (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -596,7 +587,7 @@ const Profile = () => {
             </section>
           </div>
           <aside className="min-w-0 space-y-4 rounded-2xl border bg-card p-6 lg:sticky lg:top-24">
-            <p className="partner-kicker">Saved profile</p>
+            <p className="type-eyebrow">Saved profile</p>
             <div className="flex items-center gap-3">
               <Avatar className="size-14 shrink-0">
                 <AvatarImage src={avatarSrc(user.avatarUrl)} alt="" />
@@ -605,7 +596,7 @@ const Profile = () => {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 break-words">
-                <h2 className="font-display text-2xl">
+                <h2 className="type-card-title">
                   {user.name || "Traveller"}
                 </h2>
                 {user.handle && (

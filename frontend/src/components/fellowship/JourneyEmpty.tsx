@@ -233,7 +233,7 @@ export function JourneyEmpty({
     <div className="mx-auto max-w-xl space-y-3 rounded-3xl border bg-card px-5 py-6 text-center sm:py-8">
       <JourneyIllustration scene={scene} />
       <div role="status" className="space-y-2 break-words">
-        <h2 className="font-display text-2xl font-semibold">{title}</h2>
+        <h2 className="type-section-title">{title}</h2>
         {description && (
           <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted-foreground">
             {description}

@@ -576,7 +576,7 @@ function Dashboard({workspaceId}: {workspaceId:string | null}) {
             ) : selectedTrip.isIdeaDraft ? (
               <section className="mx-auto max-w-5xl space-y-4 rounded-2xl border bg-card p-6" aria-label="Journey overview">
                 <p className="text-sm text-muted-foreground">Private trip · Only members can see the plan</p>
-                {!selectedTrip.fellowship && <h1 className="font-display text-3xl">{selectedTrip.title}</h1>}
+                {!selectedTrip.fellowship && <h1 className="type-page-title text-foreground">{selectedTrip.title}</h1>}
                 <p className="font-medium">{selectedTrip.confirmedDatePolls?.length && selectedTrip.startDate && selectedTrip.endDate
                   ? "Agreed dates: " + formatDateRange(selectedTrip.startDate, selectedTrip.endDate)
                   : "Still to decide: travel dates"}</p>

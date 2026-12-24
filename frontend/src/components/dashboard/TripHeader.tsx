@@ -251,7 +251,7 @@ export const TripHeader: React.FC<TripHeaderProps> = ({
 
             <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {!fellowshipWorkspace && <h1 className="min-w-0 font-display text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl lg:text-4xl">
+                {!fellowshipWorkspace && <h1 className="type-page-title min-w-0 text-foreground">
                   {data.trip_title}
                 </h1>}
 

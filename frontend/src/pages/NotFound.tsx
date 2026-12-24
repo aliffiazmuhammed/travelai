@@ -44,10 +44,10 @@ const NotFound: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-              Lost in the Clouds
+            <h1 className="type-page-title text-foreground">
+              Lost in the <em>clouds</em>
             </h1>
-            <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <p className="type-body mx-auto max-w-md text-muted-foreground">
               It looks like your compass took an unexpected detour. This path
               doesn&rsquo;t exist on our travel map:
             </p>
@@ -63,18 +63,18 @@ const NotFound: React.FC = () => {
             <Button
               asChild
               variant="outline"
-              className="h-11 w-full gap-2 rounded-xl px-5 text-xs font-semibold sm:w-auto"
+              className="h-11 w-full gap-2 rounded-xl px-5 sm:w-auto"
             >
               <Link to="/">
                 <Home className="h-4 w-4" aria-hidden="true" />
-                <span>Back to Home</span>
+                <span>Back to home</span>
               </Link>
             </Button>
 
             <Button
               asChild
               variant="hero"
-              className="h-11 w-full gap-2 rounded-xl px-6 text-xs font-bold shadow-sm sm:w-auto"
+              className="h-11 w-full gap-2 rounded-xl px-6 shadow-sm sm:w-auto"
             >
               <Link to="/fellowships">
                 <Users className="h-4 w-4" aria-hidden="true" />

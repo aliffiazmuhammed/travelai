@@ -61,10 +61,10 @@ export const StepWhen: React.FC<StepWhenProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+        <h2 className="type-section-title text-foreground">
           When are you going?
         </h2>
-        <p className="text-xs text-muted-foreground sm:text-sm">
+        <p className="type-body text-muted-foreground">
           Pick exact dates, or start from a rough preset
         </p>
       </div>

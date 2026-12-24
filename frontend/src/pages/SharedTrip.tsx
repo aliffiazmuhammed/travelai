@@ -161,7 +161,7 @@ const SharedTrip: React.FC = () => {
               <AlertCircle className="h-7 w-7" aria-hidden />
             </div>
             <div className="space-y-2">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+              <h1 className="type-section-title text-foreground">
                 Itinerary not found
               </h1>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -208,7 +208,7 @@ const SharedTrip: React.FC = () => {
           <div className="space-y-8 sm:space-y-10">
             <header className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_32rem]">
               <div className="min-w-0">
-                <h1 className="break-words font-display text-3xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                <h1 className="type-page-title text-foreground">
                   {title}
                 </h1>
 

@@ -24,17 +24,17 @@ export default function Invitation() {
     <main id="main-content" className="mx-auto max-w-2xl px-5 pb-12 pt-24">
       {loading || isLoading ? <p role="status">Loading invitation…</p>
         : isError || !data ? <div role="alert">
-          <h1 className="text-2xl">Invitation unavailable</h1>
+          <h1 className="type-section-title">Invitation unavailable</h1>
           <Link className="underline" to="/">Back home</Link>
         </div> : <article className="partner-card space-y-5 break-words rounded-2xl border bg-card p-6 sm:p-10">
           <p className="text-sm font-medium text-muted-foreground">Meet your travel partners · Hosted by{" "}
             <Link className="underline" to={"/travelers/" + encodeURIComponent(data.handle)}>@{data.handle}</Link>
           </p>
-          <h1 className="font-display text-4xl">{data.title}</h1>
+          <h1 className="type-page-title text-foreground">{data.title}</h1>
           <p>{data.destination} · {data.month ? formatMonth(data.month) : "Flexible dates"} · {data.occupancy} of {data.capacity} travellers</p>
           <p className="whitespace-pre-wrap text-base leading-relaxed">{data.introduction}</p>
           {data.travelStyle && <section className="space-y-2 rounded-xl bg-muted p-4">
-            <h2 className="font-semibold">About @{data.handle}</h2>
+            <h2 className="type-section-title">About @{data.handle}</h2>
             <StylePreview style={data.travelStyle} />
           </section>}
           <dl className="space-y-3 border-t pt-5">

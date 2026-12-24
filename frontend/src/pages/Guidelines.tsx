@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SUPPORT_RESPONSE_TIME } from "@/content/support";
 import { applyPageMeta } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -102,7 +102,7 @@ const SectionCard = ({
       <div className="min-w-0 flex-1 space-y-3">
         <h2
           id={`${id}-heading`}
-          className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
+          className="type-section-title text-foreground"
         >
           {title}
         </h2>
@@ -160,11 +160,13 @@ const Guidelines = () => {
 
         <div className="container relative mx-auto max-w-6xl px-4">
           <PageHeader
-            realm="public"
-            size="xl"
             eyebrow="Community"
-            title="Travel well, together."
-            description="A few things that keep shared trips safe and worth joining."
+            title={
+              <>
+                Travel well, <em>together.</em>
+              </>
+            }
+            lead="A few things that keep shared trips safe and worth joining."
           />
 
           {/* Small screens get a swipeable version of the same anchor list. */}
@@ -338,7 +340,7 @@ const Guidelines = () => {
                     <div className="min-w-0 space-y-1">
                       <h2
                         id="something-feels-off-heading"
-                        className="font-display text-xl font-semibold tracking-tight text-foreground"
+                        className="type-section-title text-foreground"
                       >
                         Something feels off?
                       </h2>
@@ -357,7 +359,7 @@ const Guidelines = () => {
                     asChild
                     variant="outline"
                     size="sm"
-                    className="h-10 shrink-0 gap-1.5 self-start rounded-full border-primary/40 px-5 text-xs font-bold text-primary hover:bg-primary/5 sm:self-auto"
+                    className="h-10 shrink-0 gap-1.5 self-start rounded-full border-primary/40 px-5 text-primary hover:bg-primary/5 sm:self-auto"
                   >
                     <Link to="/explore">
                       Browse the gallery

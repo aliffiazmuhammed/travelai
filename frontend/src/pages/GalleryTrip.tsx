@@ -525,7 +525,7 @@ const GalleryTrip = () => {
               <AlertCircle className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <h1 className="text-xl font-black text-foreground">
+              <h1 className="type-section-title text-foreground">
                 {notFound ? "This trip isn't here anymore" : "Something went wrong"}
               </h1>
               <p className="text-xs text-muted-foreground leading-relaxed">
@@ -535,13 +535,13 @@ const GalleryTrip = () => {
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
-              <Button asChild variant="hero" className="rounded-2xl h-11 px-6 text-xs font-bold gap-2">
+              <Button asChild variant="hero" className="rounded-2xl h-11 px-6 gap-2">
                 <Link to="/explore">
                   <Compass className="w-4 h-4" />
                   See other shared trips
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="rounded-2xl h-11 px-6 text-xs font-bold">
+              <Button asChild variant="outline" className="rounded-2xl h-11 px-6">
                 <Link to="/">Back to waytowalk</Link>
               </Button>
             </div>
@@ -609,7 +609,7 @@ const GalleryTrip = () => {
           <header className="relative z-10 -mt-16 rounded-3xl border border-border/60 bg-card p-6 shadow-sm sm:-mt-20 sm:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 flex-1 space-y-4">
-                <h1 className="break-words font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
+                <h1 className="type-page-title text-foreground">
                   {trip.title}
                 </h1>
 
@@ -696,7 +696,7 @@ const GalleryTrip = () => {
                     <Button
                       asChild
                       variant="hero"
-                      className="h-11 w-full rounded-2xl px-5 text-xs font-bold sm:w-auto"
+                      className="h-11 w-full rounded-2xl px-5 sm:w-auto"
                     >
                       <Link to="/dashboard" state={{ tripId: trip._id }}>
                         <CheckCircle2 className="h-4 w-4" />
@@ -715,7 +715,7 @@ const GalleryTrip = () => {
                         size="sm"
                         disabled={joinBusy}
                         onClick={() => void handleWithdraw()}
-                        className="h-8 w-full rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive"
+                        className="h-8 w-full rounded-xl text-muted-foreground hover:text-destructive"
                       >
                         {joinBusy ? "Withdrawing…" : "Withdraw request"}
                       </Button>
@@ -729,7 +729,7 @@ const GalleryTrip = () => {
                       type="button"
                       variant="hero"
                       onClick={handleJoinClick}
-                      className="h-11 w-full rounded-2xl px-5 text-xs font-bold sm:w-auto"
+                      className="h-11 w-full rounded-2xl px-5 sm:w-auto"
                     >
                       <UserPlus className="h-4 w-4" />
                       Ask to join
@@ -746,7 +746,7 @@ const GalleryTrip = () => {
                     variant="outline"
                     disabled={cloning}
                     onClick={handleClone}
-                    className="h-11 w-full rounded-2xl px-5 text-xs font-bold sm:w-auto"
+                    className="h-11 w-full rounded-2xl px-5 sm:w-auto"
                   >
                     {cloning ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -814,7 +814,7 @@ const GalleryTrip = () => {
               {/* Day by day */}
               <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-7">
                 <div className="space-y-1">
-                  <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                  <h2 className="type-section-title text-foreground">
                     Day by day
                   </h2>
                   <p className="text-xs text-muted-foreground">
@@ -973,7 +973,7 @@ const GalleryTrip = () => {
                 >
                   {stays.length > 0 && (
                     <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
-                      <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-foreground">
+                      <h2 className="type-card-title flex items-center gap-2 text-foreground">
                         <Bed
                           className="h-4 w-4 text-primary"
                           aria-hidden="true"
@@ -1026,7 +1026,7 @@ const GalleryTrip = () => {
 
                   {eats.length > 0 && (
                     <section className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
-                      <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-foreground">
+                      <h2 className="type-card-title flex items-center gap-2 text-foreground">
                         <Utensils
                           className="h-4 w-4 text-primary"
                           aria-hidden="true"
@@ -1065,7 +1065,7 @@ const GalleryTrip = () => {
 
               {itinerary.highlights.length > 0 && (
                 <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-foreground">
+                  <h2 className="type-card-title flex items-center gap-2 text-foreground">
                     <Sparkles
                       className="h-4 w-4 text-primary"
                       aria-hidden="true"
@@ -1088,7 +1088,7 @@ const GalleryTrip = () => {
 
               {trip.customRoutes.length > 0 && (
                 <section className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-foreground">
+                  <h2 className="type-card-title flex items-center gap-2 text-foreground">
                     <Route
                       className="h-4 w-4 text-primary"
                       aria-hidden="true"
@@ -1118,10 +1118,10 @@ const GalleryTrip = () => {
 
               <section className="space-y-4">
                 <div className="space-y-1">
-                  <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                  <h2 className="type-section-title text-foreground">
                     Practicalities &amp; safety
                   </h2>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="type-body text-muted-foreground">
                     Weather, local transport and safety notes from the itinerary.
                   </p>
                 </div>
@@ -1141,7 +1141,7 @@ const GalleryTrip = () => {
               >
                 <h2
                   id="trip-facts-heading"
-                  className="font-display text-xl font-semibold tracking-tight text-foreground"
+                  className="type-card-title text-foreground"
                 >
                   Trip facts
                 </h2>
@@ -1215,7 +1215,7 @@ const GalleryTrip = () => {
               <button
                 type="button"
                 onClick={handleReportClick}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-destructive"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-destructive"
               >
                 <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                 Report this trip
@@ -1224,7 +1224,7 @@ const GalleryTrip = () => {
               <Button
                 asChild
                 variant="outline"
-                className="h-11 w-full rounded-2xl text-xs font-bold"
+                className="h-11 w-full rounded-2xl"
               >
                 <Link to="/plan">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />

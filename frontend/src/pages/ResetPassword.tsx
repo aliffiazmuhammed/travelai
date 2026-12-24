@@ -173,7 +173,7 @@ const ResetPassword = () => {
 
           <Card className="w-full overflow-hidden rounded-3xl border-border/70 bg-card shadow-card">
             <CardHeader className="space-y-2 px-5 pb-5 pt-7 text-center sm:px-8 sm:pt-8">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-card-foreground sm:text-3xl">
+              <h1 className="type-page-title text-card-foreground">
                 {linkState === "invalid"
                   ? "This link has expired"
                   : linkState === "retry"
@@ -219,7 +219,7 @@ const ResetPassword = () => {
                       your account.
                     </p>
                   </div>
-                  <Button asChild variant="hero" size="lg" className="w-full rounded-xl font-semibold">
+                  <Button asChild variant="hero" size="lg" className="w-full rounded-xl">
                     <Link to="/forgot-password">
                       Send a new link
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -240,7 +240,7 @@ const ResetPassword = () => {
                       type="button"
                       variant="hero"
                       size="lg"
-                      className="w-full rounded-xl font-semibold"
+                      className="w-full rounded-xl"
                       onClick={() => setCheckAttempt((attempt) => attempt + 1)}
                     >
                       <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -257,7 +257,7 @@ const ResetPassword = () => {
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <p>Your journeys and group chats are ready when you are.</p>
                   </div>
-                  <Button asChild variant="hero" size="lg" className="w-full rounded-xl font-semibold">
+                  <Button asChild variant="hero" size="lg" className="w-full rounded-xl">
                     <Link to="/dashboard">
                       Go to your dashboard
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -329,7 +329,7 @@ const ResetPassword = () => {
                     type="submit"
                     variant="hero"
                     size="lg"
-                    className="mt-1 w-full rounded-xl font-semibold"
+                    className="mt-1 w-full rounded-xl"
                     disabled={saving}
                   >
                     {saving ? (

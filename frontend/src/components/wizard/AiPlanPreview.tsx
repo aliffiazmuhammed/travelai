@@ -313,7 +313,7 @@ export function AiPlanPreview({
             <p className="text-xs font-medium text-primary">
               Preview only · Not saved to your group yet
             </p>
-            <h2 className="font-display text-xl font-semibold">{proposal.title}</h2>
+            <h2 className="type-card-title">{proposal.title}</h2>
             <p className="text-xs text-muted-foreground">
               {proposal.durationDays} {proposal.durationDays === 1 ? "day" : "days"}
               {proposal.budgetPerPerson

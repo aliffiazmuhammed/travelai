@@ -161,7 +161,7 @@ export const PublicItinerary: React.FC<PublicItineraryProps> = ({
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-start justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
-                    <h2 className="font-display text-base font-semibold leading-tight text-foreground">
+                    <h2 className="type-card-title text-foreground">
                       Route map
                     </h2>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">

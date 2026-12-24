@@ -35,11 +35,11 @@ export default function Welcome() {
         className="container mx-auto max-w-4xl space-y-7 px-5 pb-20 pt-24 text-center sm:space-y-10"
       >
         <header className="mx-auto max-w-xl space-y-3">
-          <p className="partner-kicker">Welcome to Waytowalk</p>
-          <h1 className="font-display text-4xl sm:text-5xl">
+          <p className="type-eyebrow">Welcome to waytowalk</p>
+          <h1 className="type-page-title">
             Who will you <em>travel with?</em>
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="type-lead text-muted-foreground">
             A fellowship is a small group of travellers who choose a
             destination, make plans and share costs together.
           </p>
@@ -70,7 +70,7 @@ export default function Welcome() {
                   <JourneyIllustration scene={choice.scene} />
                 </div>
                 <div className="space-y-2">
-                  <h2 className="font-display text-xl font-semibold sm:text-2xl">
+                  <h2 className="type-card-title">
                     {choice.label}{" "}
                     <ArrowRight
                       aria-hidden

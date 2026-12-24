@@ -273,8 +273,8 @@ export function Journeys({
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="partner-banner">
         <div>
-          <p className="partner-kicker">Your travel space</p>
-          <h1>
+          <p className="type-eyebrow">Your travel space</p>
+          <h1 className="type-page-title">
             My <em>journeys</em>
           </h1>
         </div>

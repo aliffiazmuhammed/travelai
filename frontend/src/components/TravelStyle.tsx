@@ -56,7 +56,7 @@ export function TravelStyleEditor({ userId }: { userId: string }) {
 
   return <form id="travel-style" tabIndex={-1} aria-label="Travel preferences" className="space-y-5 outline-none" onSubmit={save}>
     <div className="space-y-2">
-      <h2 className="font-display text-2xl font-semibold">How you travel</h2>
+      <h2 className="type-section-title">How you travel</h2>
       <p className="text-sm text-muted-foreground">All fields are optional and private by default. Public details appear on your traveller page and invitations you host. Introduction details appear on pending requests, including those already sent.</p>
       <p className="text-sm">Enter a value to choose who sees it. Use a city or region only. Leave out addresses, contact details and links.</p>
     </div>
