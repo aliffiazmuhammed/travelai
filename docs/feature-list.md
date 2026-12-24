@@ -68,7 +68,8 @@ This is the complete inventory of what the product does today, grouped by the pe
 | Group dates, manual planning & AI preview | 🟡 | Encrypted date-poll confirmation, in-place blank/draft manual plan (`PUT /api/itinerary/:id/plan`), optional AI preview (`POST /api/itinerary/:id/plan/ai-preview`), opt-in private-plan recruitment. |
 | Mobile fellowship parity | 🟡 | Discovery, introductions, hosting, queue, E2EE chat, foreground sync and credential-free web handoff. |
 | Lifecycle, private confirmations & funnel metrics | 🟡 | Departure closure, cancellation notices, balance retention, deduplicated private confirmations, fresh repeat ideas, privacy-safe 90-day funnel metrics. |
-| Pilot expansion decision & M7 partner tools | ⛔ | Pending pilot approval and live cohort observation; see `docs/fellowship-pilot-report.md`. |
+| M7 partner tools | 🟡 | Private partner application tracking, single-use activation links and minimal-brief group help requests are implemented. Not to be rolled out until live pilot evidence confirms demand; see `docs/fellowship-pilot-report.md`. |
+| Pilot expansion decision | 🟡 | Pending pilot approval and live cohort observation; see `docs/fellowship-pilot-report.md`. |
 
 ## 4. Traveller — sharing and discovery
 
@@ -258,6 +259,7 @@ This is the complete inventory of what the product does today, grouped by the pe
 | Tenant isolation | ✅ | Every agency query carries the tenant id; cross-tenant ids return 404. |
 | Route coverage test | ✅ | Walks the Express router and fails if a trip-scoped route lacks a guard. |
 | Health endpoint | ✅ | Reports feature flags, live tiers, storage and renderer mode. |
+| Transactional email | ✅ | Resend mailer in `backend/src/services/mail/` with a database outbox and retries: password resets, trip and agency invites, enquiry and proposal updates, application decisions and lifecycle reminders. Off unless `EMAIL_ENABLED` and `RESEND_API_KEY` are set. |
 | Kill switches | ✅ | `AGENCY_WORKSPACE_ENABLED`, `PLATFORM_ADMIN_ENABLED`; surfaces answer 404 without data loss. |
 | Audit trails | ✅ | Platform and tenant, append-only, no secrets in metadata. |
 | Backup/rollback runbook | ✅ | Documented; realm migration has a restore procedure. |
@@ -277,7 +279,6 @@ This is the complete inventory of what the product does today, grouped by the pe
 | Not built | Why |
 |---|---|
 | Payments, checkout, subscriptions, GST invoices, receipts | No gateway or billing domain exists; plan limits are enforced but not charged. |
-| Transactional email and notifications | Invites, password handoff and proposals are copy-link by design; no mailer in the stack. |
 | Self-serve agency signup, trials and upgrades | Agencies are provisioned by the platform operator; self-service was retired on purpose. |
 | Full CRM (pipelines, tasks, commissions) | Out of scope for the first release. |
 | Accounting and GST invoice generation | Separate concern from quoting. |
@@ -289,7 +290,7 @@ This is the complete inventory of what the product does today, grouped by the pe
 | Bookings and deposits | The product sells proposals, not inventory. |
 | Reviews, ratings, likes, follows, DMs | Deliberately excluded from the gallery and directory. |
 | White-label domains and mobile apps | Later-stage concerns. |
-| Production SLA | The current hosting is a free-tier pilot environment. |
+| Production SLA | `render.yaml` targets a paid Render plan, but no uptime commitment is made to users. |
 
 ---
 

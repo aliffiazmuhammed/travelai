@@ -1,7 +1,7 @@
 # Multi-User Fellowship Regression Matrix (Phase 39 / Issue #32)
 
 > Tracks [Issue #32](https://github.com/aliffiazmuhammed/travelai/issues/32) (`[M8 · Phase 39] Automate multi-user fellowship regression tests`).  
-> Automated unit + isolated MongoDB regression checks run on `codex/39-multiuser-regression-tests`. **Playwright browser E2E is not installed in this repository yet** and is noted honestly below.
+> Automated unit + isolated MongoDB regression checks run on `codex/39-multiuser-regression-tests`. Playwright is a frontend dev dependency, but no multi-user browser E2E suite exists yet (see §4).
 
 ## 1. Automated Suites Currently Running
 
@@ -11,12 +11,13 @@
 | Isolated MongoDB multi-user journey | `npm run test:fellowship --workspace=backend` | Separate HTTP sessions for **host**, **applicant**, and **outsider**: discovery, ranking, empty alternatives, introductions, approval, private chat, blocking, cancellation, journey confirmation, repeat idea, and metric payload sanitization |
 | Frontend fellowship unit tests | `npm run test:fellowship --workspace=frontend` | Draft prefill, resume isolation, manual/AI plan payloads |
 | Frontend typecheck, build & budgets | `npm run typecheck --workspace=frontend`, `build`, `ui:budget` | Type safety & bundle ceiling (`dashboard JS <= 960 KiB`) |
+| Frontend traveller route check | `npm run ui:travellers --workspace=frontend` (after `build`) | Playwright, one signed-in browser with mocked API responses: each traveller route renders a heading at 320 px without page errors. Not run in CI |
 | Mobile typecheck & unit tests | `npm run typecheck:mobile`, `npm --prefix mobile run test:fellowship` | Query pairing, receipts, credential-free handoff URLs, agreed-date labels, UTC trip days |
 
 ## 2. Flag-On / Flag-Off Safety & Rollback Rehearsal
 
-- **Flags default off** (`ENABLE_FELLOWSHIP_CREATION=false`, `ENABLE_FELLOWSHIP_RECRUITMENT=false`, `ENABLE_FELLOWSHIP_NAVIGATION=false`).
-- With flags off, discovery returns `404`, creation returns `404`, and nav remains unchanged — while existing trips, private plans, and agency workspaces stay untouched.
+- **Flags default on.** `parseFellowshipFlag` in `backend/src/config/features.ts` treats an unset `ENABLE_FELLOWSHIP_CREATION`, `ENABLE_FELLOWSHIP_RECRUITMENT` or `ENABLE_FELLOWSHIP_NAVIGATION` as true. Only an explicit non-truthy value (for example `false`) turns one off.
+- With flags explicitly off, discovery returns `404`, creation returns `404`, and nav remains unchanged — while existing trips, private plans, and agency workspaces stay untouched.
 - **Rollback steps:**
   1. Set all three `ENABLE_FELLOWSHIP_*` flags to `false` and restart the backend.
   2. Confirm `/api/fellowships/config` returns `{ enabled: false, recruitment: false, navigation: false }`.
@@ -29,4 +30,4 @@
 
 ## 4. Pending Browser E2E Follow-Up (Playwright)
 
-Playwright is not currently in `package.json` dependencies. Before live pilot rollout (`#16`), add Playwright with separate browser contexts for host, applicant, and outsider across desktop and mobile viewports (flags on and off) in `.github/workflows/ci.yml`.
+Playwright (`playwright` in `frontend/package.json` devDependencies) currently drives only the single-user, mocked-API `ui:travellers` check. Before live pilot rollout (`#16`), add a Playwright suite with separate browser contexts for host, applicant, and outsider across desktop and mobile viewports (flags on and off) in `.github/workflows/ci.yml`.
