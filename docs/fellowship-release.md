@@ -34,3 +34,16 @@ Keep recruitment off during investigation. Check the member list and the applica
 Run `npm run verify`, `npm run typecheck:mobile` and `npm run test:fellowship --workspace=backend` from the repository root. The last command needs a local `mongod` and starts a disposable database. It exercises both sides of an interrupted approval and changes flags only inside the test process.
 
 For the optional browser rehearsal, build the frontend, then set `PREVIEW_ROLLBACK=1` for the journey command only. Use the printed host, applicant and outsider URLs. The outsider's receipt is at the printed URL without `/chat`. POST to `http://127.0.0.1:5071/__finish` to advance from internal mode to rollback, wait for the next set of URLs, then reload. POST again to finish and check the test result. Each phase times out after ten minutes.
+
+## Production launch checklist
+
+`render.yaml` carries the launch flags. These steps need an operator with access to the Render dashboard and the production database. Record who ran each step and when in the release log.
+
+1. **Domain.** Confirm the production domain, point it at the Render service, and set `FRONTEND_URL` to its exact origin (no trailing slash). Add `ALLOWED_EXTRA_ORIGINS` only if a second domain serves the app.
+2. **Secrets.** Set every `sync: false` value in the dashboard: `MONGODB_URI`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDINARY_URL`, `RESEND_API_KEY` and `EMAIL_FROM`. `EMAIL_FROM` must use a domain verified in Resend.
+3. **Plan.** Confirm the service runs on the paid `starter` plan, not `free`.
+4. **Migrations.** Against the production database, run each script with `--dry-run` first where it supports it, read the output, then run it for real: `npm run migrate:members --workspace=backend`, `npm run migrate:trip-visibility --workspace=backend` and `npm run migrate:account-realms --workspace=backend`. If `migrate:account-realms` reports legacy agency memberships, stop and choose a flag with the product owner. `--purge-legacy-memberships` deletes data.
+5. **Never seed production.** Do not run `seed:gallery` or `seed:directory` against the production database.
+6. **Admin.** Run `npm run bootstrap:platform-admin --workspace=backend -- --email <ops address>` with the production `MONGODB_URI`. The temporary password is printed once. Sign in at `/admin`, set a new password and open the reports queue.
+7. **Health.** After the deploy, check `GET /api/health` shows `platform.enabled: true`, `agency.enabled: false` and `receiptStorage.durable: true`. Health has no email field, so confirm email by requesting a password reset for a test account. Check `GET /api/fellowships/config` shows `enabled`, `recruitment` and `navigation` as true.
+8. **Record.** Paste the checked `/api/health` and `/api/fellowships/config` responses, without secrets, into `docs/fellowship-pilot-report.md` with the date and build ID.
