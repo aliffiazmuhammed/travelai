@@ -919,16 +919,18 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                   </ul>
                 </div>
 
-                {/* Transport Card */}
-                <div className="p-3.5 rounded-2xl bg-success/10 dark:bg-success/20 border border-success/50 dark:border-success/40 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-success-ink text-xs font-bold uppercase tracking-wider">
-                    <Car className="w-3.5 h-3.5" />
-                    <span>Transit Routes</span>
+                {/* Transport Card: only what the group entered, never a guess. */}
+                {dayData.transport.join("").trim() && (
+                  <div className="p-3.5 rounded-2xl bg-success/10 dark:bg-success/20 border border-success/50 dark:border-success/40 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-success-ink text-xs font-bold uppercase tracking-wider">
+                      <Car className="w-3.5 h-3.5" />
+                      <span>Transit Routes</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-medium">
+                      {dayData.transport.join(" • ")}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground font-medium">
-                    {dayData.transport.join(" • ") || "Local cab & walking"}
-                  </p>
-                </div>
+                )}
               </div>
 
               {/* Day Pro-Tip Banner */}

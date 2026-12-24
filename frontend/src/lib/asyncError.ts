@@ -1,4 +1,5 @@
 import { ApiError } from "@/services/api";
+import { accessFailure, type AccessFailure } from "@/lib/accessDenied";
 
 /**
  * C-05: one reading of a failed request for every list surface. Pages render
@@ -68,4 +69,10 @@ export function describeAsyncError(
     title: "Something went wrong",
     description: message || `${sentence(subject)} could not be loaded. Try again.`,
   };
+}
+
+/** Reads `accessFailure` from a caught error: 403/404 deny, fetch failures are offline. */
+export function accessFailureOf(error: unknown): AccessFailure {
+  if (error instanceof ApiError) return accessFailure(error.status);
+  return error instanceof Error ? "offline" : "other";
 }
