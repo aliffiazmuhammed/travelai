@@ -7,6 +7,24 @@ import { api } from "@/services/api";
 import type { Trip, TripPoll } from "@/types/trip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+type PendingDates = {
+  pollId: string;
+  option: string;
+  start: string;
+  end: string;
+  salt: string;
+};
 
 async function optionDigest(range: string, salt: string) {
   const bytes = new TextEncoder().encode(
@@ -38,6 +56,7 @@ export function GroupDates({
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingDates, setPendingDates] = useState<PendingDates | null>(null);
   const canConfirm = trip.role === "owner" || trip.role === "editor";
   const ready = crypto.status === "ready" && !busy && !failed;
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -194,24 +213,15 @@ export function GroupDates({
                             size="sm"
                             disabled={!ready || !trip.rev || start < tomorrow}
                             aria-label={"Confirm " + option}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  "Set group dates to " +
-                                    option +
-                                    "? This updates the invitation month and may shorten recruitment.",
-                                )
-                              ) {
-                                void act(() =>
-                                  api.confirmGroupDates(trip._id, poll._id, {
-                                    start,
-                                    end,
-                                    salt,
-                                    baseRev: trip.rev!,
-                                  }),
-                                );
-                              }
-                            }}
+                            onClick={() =>
+                              setPendingDates({
+                                pollId: poll._id,
+                                option,
+                                start,
+                                end,
+                                salt,
+                              })
+                            }
                           >
                             Confirm dates
                           </Button>
@@ -325,6 +335,52 @@ export function GroupDates({
         )}
         {error && !composing && <p role="alert">{error}</p>}
       </div>
+      <AlertDialog
+        open={!!pendingDates}
+        onOpenChange={(value) => {
+          if (!value) setPendingDates(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm these dates for everyone?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDates && (
+                <>
+                  The group’s dates become{" "}
+                  <span className="font-medium text-foreground">
+                    {travelRange(pendingDates.option)}
+                  </span>
+                  . This updates the invitation month and may shorten
+                  recruitment.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not yet</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!ready || !trip.rev}
+              onClick={() => {
+                const chosen = pendingDates;
+                const baseRev = trip.rev;
+                setPendingDates(null);
+                if (!chosen || !baseRev) return;
+                void act(() =>
+                  api.confirmGroupDates(trip._id, chosen.pollId, {
+                    start: chosen.start,
+                    end: chosen.end,
+                    salt: chosen.salt,
+                    baseRev,
+                  }),
+                );
+              }}
+            >
+              Confirm dates
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </details>
   );
 }

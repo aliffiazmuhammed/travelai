@@ -45,6 +45,27 @@ test("mobile destinations respect session and available features", () => {
   );
 });
 
+test("every mobile tab has an accessible name containing its visible label", () => {
+  for (const signedIn of [true, false]) {
+    const tabs = mobileLinks(signedIn, true, true);
+    for (const tab of tabs) {
+      assert.ok(tab.name, "missing name for " + tab.path);
+      assert.ok(
+        tab.name.toLowerCase().includes(tab.label.toLowerCase()),
+        tab.name + " should contain " + tab.label,
+      );
+    }
+  }
+  assert.deepEqual(
+    mobileLinks(true, true, true).map((i) => i.name),
+    ["Discover", "My journeys", "Start a fellowship", "Messages", "Profile"],
+  );
+  assert.deepEqual(
+    mobileLinks(false, true, true).map((i) => i.name),
+    ["Discover", "Start a fellowship", "Plan privately"],
+  );
+});
+
 test("chat and itinerary routes highlight only their owning destination", () => {
   for (const [pathname, expected] of [
     ["/fellowships/a/chat", "Messages"],

@@ -78,7 +78,10 @@ export function AppImage({
       alt={alt}
       loading={priority ? "eager" : "lazy"}
       decoding="async"
-      fetchPriority={priority ? "high" : "auto"}
+      // React 18 warns on the camelCase `fetchPriority` prop and doesn't
+      // forward it; the lowercase DOM attribute passes through untouched.
+      // Spread keeps TypeScript from rejecting the unknown attribute name.
+      {...{ fetchpriority: priority ? "high" : "auto" }}
       onLoad={(event) => {
         setLoaded(true);
         onLoad?.(event);

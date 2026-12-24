@@ -134,7 +134,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
             Reporting <strong className="text-foreground">{targetLabel}</strong>.
-            We won’t tell the person who reported them.
+            We won’t tell them who reported them.
             {requestId && " A copy of this introduction will go to moderators."}
             {fellowship && targetType === "trip" && " Moderators will receive a copy of this invitation."}
             {fellowship && !requestId && targetType === "profile" && " Chat messages are not attached. Describe the problem in your note."}

@@ -24,12 +24,19 @@ export function mobileLinks(
   creation: boolean,
   messaging: boolean,
 ) {
+  // `label` is the short visible tab text; `name` is the full accessible name.
+  // Each name contains its visible label so voice control still matches it.
+  const tab = (link: { label: string; path: string }, label = link.label) => ({
+    ...link,
+    label,
+    name: link.label,
+  });
   return [
-    discover,
-    ...(signedIn ? [{ ...journeys, label: "Journeys" }] : []),
-    ...(creation ? [{ ...start, label: "Start" }] : []),
-    ...(signedIn && messaging ? [messages] : []),
-    signedIn ? profile : { ...plan, label: "Plan" },
+    tab(discover),
+    ...(signedIn ? [tab(journeys, "Journeys")] : []),
+    ...(creation ? [tab(start, "Start")] : []),
+    ...(signedIn && messaging ? [tab(messages)] : []),
+    signedIn ? tab(profile) : tab(plan, "Plan"),
   ];
 }
 
