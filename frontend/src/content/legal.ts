@@ -11,6 +11,8 @@
  * service does not support (no bookings, payments, or guaranteed availability).
  */
 
+import { SUPPORT_EMAIL, SUPPORT_RESPONSE_TIME } from './support';
+
 export const LEGAL_VERSIONS = {
   terms: '2026-11-17',
   privacy: '2026-11-17',
@@ -107,7 +109,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: 'contact-terms',
     title: '10. Contact',
     paragraphs: [
-      'Questions about these terms can be sent to the waytowalk team through the contact details published on the waytowalk website. Include the email address on your account so we can find the right record.',
+      `Questions about these terms can be sent to the waytowalk team at ${SUPPORT_EMAIL}. Include the email address on your account so we can find the right record. ${SUPPORT_RESPONSE_TIME}`,
     ],
   },
 ];
@@ -181,7 +183,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: '8. Your choices and rights',
     paragraphs: [
       'You can view and edit your profile and trip content in the app, export a trip, withdraw marketing consent, and ask us to delete your account. Depending on where you live, you may also have the right to request a copy of your data, correct it, restrict or object to some processing, or complain to a data-protection authority.',
-      'To make a request, contact the waytowalk team through the contact details on the waytowalk website. We may need to verify that the account belongs to you before we act.',
+      `To make a request, email the waytowalk team at ${SUPPORT_EMAIL}. We may need to verify that the account belongs to you before we act. ${SUPPORT_RESPONSE_TIME}`,
     ],
   },
   {
@@ -196,7 +198,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: '10. Changes and contact',
     paragraphs: [
       'We will update the date at the top of this page when the policy changes. If a change materially affects how we use your data, we will give reasonable notice in the product or by email before it takes effect.',
-      'Questions about privacy can be sent to the waytowalk team through the contact details published on the waytowalk website.',
+      `Questions about privacy can be sent to the waytowalk team at ${SUPPORT_EMAIL}. ${SUPPORT_RESPONSE_TIME}`,
     ],
   },
 ];

@@ -23,6 +23,8 @@ export interface AuthConfig {
   consentRequired: boolean;
   legal: LegalConfig;
   password: PasswordPolicy;
+  /** False when the server cannot send email, so no reset link will arrive. */
+  passwordReset: { available: boolean };
 }
 
 export const DEFAULT_LEGAL_CONFIG: LegalConfig = {
@@ -55,6 +57,12 @@ function parsePasswordPolicy(value: unknown): PasswordPolicy {
       ? candidate.requirements
       : DEFAULT_PASSWORD_POLICY.requirements,
   };
+}
+
+/** Optional in the response: an older server only ever offered reset by email. */
+export function parsePasswordResetAvailable(value: unknown): boolean {
+  if (!value || typeof value !== "object") return true;
+  return (value as Record<string, unknown>).available !== false;
 }
 
 /** Reads `/api/auth/config`; throws on a malformed response so callers can keep the defaults. */
@@ -91,5 +99,6 @@ export async function fetchAuthConfig(signal?: AbortSignal): Promise<AuthConfig>
       privacyPath: candidate.privacyPath,
     },
     password: parsePasswordPolicy(record.password),
+    passwordReset: { available: parsePasswordResetAvailable(record.passwordReset) },
   };
 }

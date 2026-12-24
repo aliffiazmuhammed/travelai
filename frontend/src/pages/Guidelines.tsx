@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
+import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { SUPPORT_RESPONSE_TIME } from "@/content/support";
 import { applyPageMeta } from "@/lib/meta";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -344,6 +346,10 @@ const Guidelines = () => {
                         If you see behaviour that looks unsafe, suspicious or
                         against these guidelines, report it from the trip or
                         profile page. Reporting is private.
+                      </p>
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        For anything urgent, or that a report cannot cover,
+                        email <SupportEmailLink />. {SUPPORT_RESPONSE_TIME}
                       </p>
                     </div>
                   </div>

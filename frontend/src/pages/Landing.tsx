@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import camp from "@/assets/landing-group-camp.jpg";
 import Trail from "@/components/Trail";
+import { SUPPORT_MAILTO } from "@/content/support";
 import "./landing.css";
 
 const steps = [
@@ -201,6 +202,7 @@ export default function Landing() {
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
           <Link to="/fellowships">Travel partners</Link>
+          <a href={SUPPORT_MAILTO}>Contact</a>
         </footer>
       </div>
     </>

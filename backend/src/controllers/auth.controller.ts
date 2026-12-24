@@ -17,6 +17,7 @@ import {
 } from '../config/authPolicy.js';
 import { env } from '../config/env.js';
 import { PASSWORD_POLICY } from '../services/auth/passwordPolicy.js';
+import { mailIsConfigured } from '../services/mail/mailer.js';
 
 export { getCsrfToken } from '../middleware/csrf.middleware.js';
 export { getCookieOptions, SESSION_DURATION_MS };
@@ -43,6 +44,9 @@ export const getAuthConfig = catchAsync(async (_req: AuthenticatedRequest, res: 
     // Clients render the same floor and copy the API enforces. Numbers only;
     // the common-password list stays server-side.
     password: PASSWORD_POLICY,
+    // Reset links go out by email only. When mail is off, clients say so
+    // instead of promising a message that never arrives (#36).
+    passwordReset: { available: mailIsConfigured() },
   });
 });
 

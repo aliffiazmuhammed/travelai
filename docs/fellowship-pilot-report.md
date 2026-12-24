@@ -58,6 +58,13 @@ All 9 checks exited `0` (see [fellowship-regression-matrix.md](fellowship-regres
 | Confirmed journeys (`JourneyConfirmation` qualified count) | TBD | Low = planning/commitment gap |
 | Safety incidents (reports, blocks, cancellations, unresolved cases) | TBD | Any severe unresolved case = pause |
 
+### Safety and support contact
+
+- **Support address:** [alifmgdi@gmail.com](mailto:alifmgdi@gmail.com), shown on `/terms`, `/privacy`, `/guidelines`, the site footer and the report dialog (source: `frontend/src/content/support.ts`). Published expectation: a reply within two working days.
+- **Report responder:** TBD — owner to fill
+- **Backup responder:** TBD — owner to fill
+- [ ] Responder and backup named, and both can read the support inbox and the admin report queue
+
 ### Expansion decision
 - [ ] **Go** — evidence supports expanding to a second region/cohort
 - [ ] **Revise** — address identified supply, conversion, or safety gaps first
