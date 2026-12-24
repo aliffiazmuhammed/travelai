@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { api } from "@/services/api";
 import { toast } from "sonner";
 import { AlertTriangle, Flag, Loader2 } from "lucide-react";
@@ -206,7 +207,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
             <Link to="/guidelines" className="font-bold text-primary hover:underline">
               community guidelines
             </Link>
-            .
+            . Need help with something else? Email <SupportEmailLink />.
           </p>
         </div>
 

@@ -47,6 +47,13 @@ All 9 checks exited `0` (see [fellowship-regression-matrix.md](fellowship-regres
 - **Pilot window:** TBD
 - **Rollback owner:** TBD
 
+### Safety and support contact
+
+- **Support address:** [alifmgdi@gmail.com](mailto:alifmgdi@gmail.com), shown on `/terms`, `/privacy`, `/guidelines`, the site footer and the report dialog (source: `frontend/src/content/support.ts`). Published expectation: a reply within two working days.
+- **Report responder:** TBD — owner to fill
+- **Backup responder:** TBD — owner to fill
+- [ ] Responder and backup named, and both can read the support inbox and the admin report queue
+
 | Signal | Result | Interpretation |
 |---|---|---|
 | Useful discovery (`matched` / total excluding outages) | TBD | Low = missing supply (recruit hosts before tuning ranking) |

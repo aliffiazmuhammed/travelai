@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import SupportEmailLink from "@/components/support/SupportEmailLink";
 import { LEGAL_LAST_UPDATED, type LegalSection } from "@/content/legal";
+import { SUPPORT_RESPONSE_TIME } from "@/content/support";
 import { applyPageMeta } from "@/lib/meta";
 
 interface LegalDocumentProps {
@@ -145,6 +147,12 @@ const LegalDocument = ({
                   </div>
                 </section>
               ))}
+
+              <div className="rounded-3xl border border-border/60 bg-card p-5 text-sm text-muted-foreground sm:p-6">
+                <p>
+                  Questions? Email <SupportEmailLink />. {SUPPORT_RESPONSE_TIME}
+                </p>
+              </div>
 
               <div className="flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <p>Read the other policy as well.</p>
