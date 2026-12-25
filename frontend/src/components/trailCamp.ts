@@ -1,10 +1,13 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { camp, easeBetween, walkerPose, walkers } from "@/lib/trailStory";
+import type { TrailPalette, trailLights } from "./trailPalette";
+
+type TrailLight = (typeof trailLights)[keyof typeof trailLights];
 
 // Small solid shapes share draw calls and the island's lighting. The group
 // is only allocated for the homepage, never for compact illustrations.
-export function createTrailCamp(island: T.Mesh) {
+export function createTrailCamp(island: T.Mesh, palette: () => TrailPalette) {
   const material = new T.MeshStandardMaterial({
     flatShading: true,
     roughness: 1,
@@ -24,7 +27,7 @@ export function createTrailCamp(island: T.Mesh) {
     new T.MeshBasicMaterial(),
     4,
   );
-  const glow = new T.PointLight(0xff8a32, 0, 1.65, 2);
+  const glow = new T.PointLight(0xf08a5d, 0, 1.65, 2);
   glow.position.set(camp.x, 0.34, camp.z);
   island.add(boxes, rocks, flames, glow);
   boxes.castShadow = boxes.receiveShadow = true;
@@ -58,24 +61,32 @@ export function createTrailCamp(island: T.Mesh) {
     mesh.setMatrixAt(i, matrix.multiplyMatrices(root.matrix, part.matrix));
     mesh.setColorAt(i, color.set(tint));
   }
-  for (let i = 0; i < rocks.count; i++) {
-    const angle = (i * Math.PI * 2) / rocks.count;
-    shape(
-      rocks,
-      i,
-      i % 2 ? "#736659" : "#514d47",
-      camp.x + 0.235 * Math.cos(angle),
-      0.043,
-      camp.z + 0.235 * Math.sin(angle),
-      0.08,
-      0.058,
-      0.07,
-      0,
-      angle,
-    );
+  // The fire ring never moves; it is redrawn only when the theme changes.
+  function recolor() {
+    const p = palette();
+    for (let i = 0; i < rocks.count; i++) {
+      const angle = (i * Math.PI * 2) / rocks.count;
+      shape(
+        rocks,
+        i,
+        p.rocks[i % 2],
+        camp.x + 0.235 * Math.cos(angle),
+        0.043,
+        camp.z + 0.235 * Math.sin(angle),
+        0.08,
+        0.058,
+        0.07,
+        0,
+        angle,
+      );
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+    if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
   }
+  recolor();
 
-  function pose(progress: number) {
+  function pose(progress: number, light: TrailLight) {
+    const p = palette();
     let index = 0;
     walkers.forEach((walker, i) => {
       const { x, z, turn, stride, scale } = walkerPose(walker, progress);
@@ -84,15 +95,15 @@ export function createTrailCamp(island: T.Mesh) {
       root.rotation.y = turn;
       root.scale.setScalar(scale);
       root.updateMatrix();
-      const skin = ["#ae663c", "#7e482e", "#edb078", "#bf7c55"][i];
-      const hat = ["#194339", "#833524", "#233449", "#ffb034"][i];
-      const { coat } = walker;
+      const skin = p.skins[i];
+      const hat = p.hats[i];
+      const coat = p.coats[i];
       for (const side of [-1, 1]) {
         const swing = side * stride * 0.52;
         shape(
           boxes,
           index++,
-          "#302824",
+          p.boots,
           side * 0.032,
           0.497,
           0.087,
@@ -103,7 +114,7 @@ export function createTrailCamp(island: T.Mesh) {
         shape(
           boxes,
           index++,
-          "#2b4551",
+          p.trousers,
           side * 0.065,
           0.337,
           0.074,
@@ -114,7 +125,7 @@ export function createTrailCamp(island: T.Mesh) {
         shape(
           boxes,
           index++,
-          "#473129",
+          p.hair,
           side * 0.07,
           0.505,
           -0.016,
@@ -125,7 +136,7 @@ export function createTrailCamp(island: T.Mesh) {
         shape(
           boxes,
           index++,
-          "#253e45",
+          p.legs,
           side * 0.052,
           0.13,
           swing * 0.094,
@@ -137,7 +148,7 @@ export function createTrailCamp(island: T.Mesh) {
         shape(
           boxes,
           index++,
-          "#362d28",
+          p.shoes,
           side * 0.052,
           0.036,
           swing * 0.19 + 0.02,
@@ -173,8 +184,8 @@ export function createTrailCamp(island: T.Mesh) {
       shape(boxes, index++, skin, 0, 0.495, 0.016, 0.148, 0.15, 0.14);
       shape(boxes, index++, hat, 0, 0.565, 0.008, 0.18, 0.086, 0.164);
       shape(boxes, index++, hat, 0, 0.54, 0.112, 0.18, 0.024, 0.072);
-      shape(boxes, index++, "#22444b", 0, 0.325, -0.12, 0.15, 0.19, 0.113);
-      shape(boxes, index++, "#c18a4d", 0, 0.421, -0.13, 0.18, 0.064, 0.09);
+      shape(boxes, index++, p.pack, 0, 0.325, -0.12, 0.15, 0.19, 0.113);
+      shape(boxes, index++, p.bedroll, 0, 0.421, -0.13, 0.18, 0.064, 0.09);
     });
     boxes.count = index + 3;
     root.position.set(camp.x, 0, camp.z);
@@ -182,12 +193,13 @@ export function createTrailCamp(island: T.Mesh) {
     root.scale.setScalar(1);
     root.updateMatrix();
     const dusk = easeBetween(progress, 0.07, 0.46);
-    glow.intensity = dusk * (0.46 + progress * 0.25);
+    glow.color.setHex(light.glow);
+    glow.intensity = dusk * (0.46 + progress * 0.25) * light.fireBoost;
     for (let i = 0; i < 3; i++) {
       shape(
         boxes,
         index++,
-        "#693924",
+        p.firewood,
         0,
         0.072 + i * 0.019,
         0,
@@ -202,7 +214,7 @@ export function createTrailCamp(island: T.Mesh) {
       shape(
         flames,
         i,
-        "#ff671a",
+        p.flame,
         (i - 1) * 0.076,
         0.104 + height / 2,
         0,
@@ -214,7 +226,7 @@ export function createTrailCamp(island: T.Mesh) {
         (1 - i) * 0.21,
       );
     }
-    shape(flames, 3, "#ffdf57", 0, 0.222, 0.061, 0.092, 0.245, 0.093);
+    shape(flames, 3, p.flameCore, 0, 0.222, 0.061, 0.092, 0.245, 0.093);
     for (const mesh of [boxes, flames]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -230,5 +242,5 @@ export function createTrailCamp(island: T.Mesh) {
     flames.material.dispose();
     glow.dispose();
   }
-  return { pose, dispose };
+  return { pose, recolor, dispose };
 }

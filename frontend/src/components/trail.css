@@ -23,12 +23,34 @@
   position: absolute;
   inset: 86% 12% 0;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #584a3044, transparent 68%);
+  background: radial-gradient(ellipse, #1f3a3240, transparent 68%);
   filter: blur(9px);
 }
+/* The halo behind the island: a pale Lichen sky with Trail Coral warmth at
+   the crown by day, a deep sage dusk with the same ember at night. */
 .trail-sun {
   position: absolute;
   inset: 12% 10% 8%;
   border-radius: 50%;
-  background: linear-gradient(#ffd898, #ffe6b5 23%, #ffeccf00 76%);
+  background:
+    radial-gradient(circle at 50% 18%, #f6c4b2a6, #f6c4b200 42%),
+    linear-gradient(#dfe8d6, #e9efe1 30%, #eff2e800 76%);
+}
+.dark .trail-sun {
+  background:
+    radial-gradient(circle at 50% 18%, #e8765640, #e8765600 44%),
+    linear-gradient(#2f5246, #24443a 34%, #1a362e00 78%);
+}
+.dark .trail-art::before {
+  background: radial-gradient(ellipse, #00000059, transparent 68%);
+}
+/* Paper plane: white sail and a coral-tinted fold. */
+.trail-plane-sail {
+  fill: #ffffff;
+}
+.trail-plane-fold {
+  fill: #f4b3a0;
+}
+.dark .trail-plane-sail {
+  fill: #eff2e8;
 }
