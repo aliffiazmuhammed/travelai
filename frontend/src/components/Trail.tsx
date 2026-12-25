@@ -52,8 +52,8 @@ export default function Trail({ compact = false }: { compact?: boolean }) {
           strokeLinejoin="round"
           strokeWidth="2"
         >
-          <path fill="#fffdf4" d="M0 0L47 -14L21 20L16 6Z" />
-          <path fill="#ffc4a5" d="M16 6L47 -14L19 11L14 19Z" />
+          <path className="trail-plane-sail" d="M0 0L47 -14L21 20L16 6Z" />
+          <path className="trail-plane-fold" d="M16 6L47 -14L19 11L14 19Z" />
         </g>
         <path
           d="M440 114q9 -4 15 4q1 -10 12 -13m3 35q7 -4 12 3q1 -8 9 -10m-56 16q5 -2 8 2q1 -6 7 -7"

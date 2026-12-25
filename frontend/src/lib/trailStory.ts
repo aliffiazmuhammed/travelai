@@ -24,7 +24,6 @@ export const walkers = [
     from: [1.4, 2.36],
     via: [0.63, 1.75],
     to: [1.02, 1.31],
-    coat: "#ff6a25",
   },
   {
     start: 0.51,
@@ -32,7 +31,6 @@ export const walkers = [
     from: [1.13, 0],
     via: [1.48, 0.42],
     to: [1.53, 0.8],
-    coat: "#ffcb34",
   },
   {
     start: 0.57,
@@ -40,7 +38,6 @@ export const walkers = [
     from: [2.4, 0.25],
     via: [2.36, 0.9],
     to: [2.06, 1.31],
-    coat: "#29babc",
   },
   {
     start: 0.66,
@@ -48,7 +45,6 @@ export const walkers = [
     from: [1.42, 2.42],
     via: [1.38, 2.1],
     to: [1.56, 1.86],
-    coat: "#d94a52",
   },
 ] as const;
 
